@@ -707,6 +707,26 @@ export default function Checkout() {
     return `${symbol}${formattedNumber}`;
   };
 
+  const formatLocalDirect = (
+    localAmount: number
+  ) => {
+    const isHKD =
+      selectedCurrency === 'HKD';
+
+    const formattedNumber =
+      localAmount.toLocaleString(
+        'en-US',
+        {
+          minimumFractionDigits:
+            isHKD ? 0 : 2,
+          maximumFractionDigits:
+            isHKD ? 0 : 2,
+        }
+      );
+
+    return `${symbol}${formattedNumber}`;
+  };
+
   /*
    * =========================================================
    * COUNTRY
@@ -847,7 +867,7 @@ export default function Checkout() {
 
   /*
    * =========================================================
-   * SUBTOTAL
+   * SUBTOTAL (PER-UNIT LOCAL ROUNDING TO MATCH BACKEND)
    * =========================================================
    */
 
@@ -863,6 +883,29 @@ export default function Checkout() {
           getProductPriceUSD(
             item.product.price
           ) *
+            (item.quantity || 1)
+        );
+      },
+      0
+    );
+
+  const localSubtotalMinor =
+    items.reduce(
+      (acc, item) => {
+        if (!item?.product) {
+          return acc;
+        }
+
+        const unitLocal =
+          calculateLocalAmount(
+            getProductPriceUSD(
+              item.product.price
+            )
+          );
+
+        return (
+          acc +
+          Math.round(unitLocal * 100) *
             (item.quantity || 1)
         );
       },
@@ -952,9 +995,7 @@ export default function Checkout() {
       }
 
       const currentSubtotalLocal =
-        calculateLocalAmount(
-          normalizedSubtotalUSD
-        );
+        localSubtotalMinor / 100;
 
       if (
         coupon.min_spend &&
@@ -1081,35 +1122,36 @@ export default function Checkout() {
    * =========================================================
    */
 
-  let discountAmountUSD = 0;
+  let localDiscountMinor = 0;
 
   if (appliedCoupon) {
     if (
       appliedCoupon.discountType ===
       'percentage'
     ) {
-      discountAmountUSD =
-        (
-          normalizedSubtotalUSD *
-          appliedCoupon.discountValue
-        ) /
-        100;
+      localDiscountMinor =
+        Math.round(
+          localSubtotalMinor *
+            (appliedCoupon.discountValue /
+              100)
+        );
     } else {
-      discountAmountUSD =
-        appliedCoupon.currency &&
-        appliedCoupon.currency !==
-          'USD'
-          ? appliedCoupon.discountValue /
-            rate
-          : appliedCoupon.discountValue;
+      localDiscountMinor =
+        Math.min(
+          Math.round(
+            appliedCoupon.discountValue *
+              100
+          ),
+          localSubtotalMinor
+        );
     }
   }
 
-  const discountedSubtotalUSD =
+  const localTaxableMinor =
     Math.max(
       0,
-      normalizedSubtotalUSD -
-        discountAmountUSD
+      localSubtotalMinor -
+        localDiscountMinor
     );
 
   /*
@@ -1203,16 +1245,28 @@ export default function Checkout() {
       ? 0
       : 7.99;
 
-  const baseTaxUSD =
-    discountedSubtotalUSD === 0
+  const localShippingMinor =
+    baseShippingUSD === 0
       ? 0
-      : discountedSubtotalUSD *
-        taxRate;
+      : Math.round(
+          calculateLocalAmount(
+            baseShippingUSD
+          ) * 100
+        );
 
-  const baseTotalUSD =
-    discountedSubtotalUSD +
-    baseShippingUSD +
-    baseTaxUSD;
+  const localTaxMinor =
+    Math.round(
+      localTaxableMinor *
+        taxRate
+    );
+
+  const localTotalMinor =
+    Math.max(
+      0,
+      localTaxableMinor +
+        localShippingMinor +
+        localTaxMinor
+    );
 
   const wordCount =
     form.notes.trim()
@@ -1415,16 +1469,6 @@ export default function Checkout() {
         ? 'paid'
         : 'pending';
 
-    const localTotalAmount =
-      calculateLocalAmount(
-        baseTotalUSD
-      );
-
-    const localDiscountAmount =
-      calculateLocalAmount(
-        discountAmountUSD
-      );
-
     try {
       let activeSession =
         await getCheckoutSession();
@@ -1494,14 +1538,13 @@ export default function Checkout() {
             : null,
 
         discount_amount:
-          Math.round(
-            localDiscountAmount * 100
-          ),
+          localDiscountMinor,
+
+        shipping:
+          localShippingMinor,
 
         total_amount:
-          Math.round(
-            localTotalAmount * 100
-          ),
+          localTotalMinor,
 
         items: items.map(
           (item) => {
@@ -1634,7 +1677,7 @@ export default function Checkout() {
 
       if (
         isCashPayment ||
-        baseTotalUSD === 0
+        localTotalMinor === 0
       ) {
         if (
           !data.order_id
@@ -2403,8 +2446,9 @@ export default function Checkout() {
                         {appliedCoupon.discountType ===
                         'percentage'
                           ? `${appliedCoupon.discountValue}% OFF`
-                          : `-${renderFormattedPrice(
-                              discountAmountUSD
+                          : `-${formatLocalDirect(
+                              localDiscountMinor /
+                                100
                             )}`}
                         )
                       </span>
@@ -2476,11 +2520,12 @@ export default function Checkout() {
                   </span>
 
                   <span className="text-neutral-900 dark:text-white">
-                    {normalizedSubtotalUSD ===
+                    {localSubtotalMinor ===
                     0
                       ? 'Free'
-                      : renderFormattedPrice(
-                          normalizedSubtotalUSD
+                      : formatLocalDirect(
+                          localSubtotalMinor /
+                            100
                         )}
                   </span>
                 </div>
@@ -2497,8 +2542,9 @@ export default function Checkout() {
 
                     <span>
                       -
-                      {renderFormattedPrice(
-                        discountAmountUSD
+                      {formatLocalDirect(
+                        localDiscountMinor /
+                          100
                       )}
                     </span>
                   </div>
@@ -2510,11 +2556,12 @@ export default function Checkout() {
                   </span>
 
                   <span className="text-neutral-900 dark:text-white">
-                    {baseShippingUSD ===
+                    {localShippingMinor ===
                     0
                       ? 'Free'
-                      : renderFormattedPrice(
-                          baseShippingUSD
+                      : formatLocalDirect(
+                          localShippingMinor /
+                            100
                         )}
                   </span>
                 </div>
@@ -2529,10 +2576,11 @@ export default function Checkout() {
 
                   <span className="text-neutral-900 dark:text-white">
                     {taxRate === 0 ||
-                    baseTaxUSD === 0
+                    localTaxMinor === 0
                       ? 'Free'
-                      : renderFormattedPrice(
-                          baseTaxUSD
+                      : formatLocalDirect(
+                          localTaxMinor /
+                            100
                         )}
                   </span>
                 </div>
@@ -2543,11 +2591,12 @@ export default function Checkout() {
                   </span>
 
                   <span className="text-neutral-900 dark:text-white text-xl font-bold">
-                    {baseTotalUSD ===
+                    {localTotalMinor ===
                     0
                       ? 'Free'
-                      : renderFormattedPrice(
-                          baseTotalUSD
+                      : formatLocalDirect(
+                          localTotalMinor /
+                            100
                         )}
                   </span>
                 </div>
@@ -2572,14 +2621,16 @@ export default function Checkout() {
                 'submitting'
                   ? 'Processing...'
                   : isCashPayment
-                  ? `Place Cash Order · ${renderFormattedPrice(
-                      baseTotalUSD
+                  ? `Place Cash Order · ${formatLocalDirect(
+                      localTotalMinor /
+                        100
                     )}`
-                  : baseTotalUSD ===
+                  : localTotalMinor ===
                     0
                   ? 'Place Order · Free'
-                  : `Place Order · ${renderFormattedPrice(
-                      baseTotalUSD
+                  : `Place Order · ${formatLocalDirect(
+                      localTotalMinor /
+                        100
                     )}`}
               </button>
             </div>
@@ -2598,4 +2649,3 @@ export default function Checkout() {
 
 const inputClass =
   'w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-800 rounded-xl text-neutral-900 dark:text-white placeholder:text-neutral-400 dark:placeholder:text-neutral-500 text-[16px] focus:outline-none focus:border-neutral-500 dark:focus:border-neutral-600 transition-colors';
-
