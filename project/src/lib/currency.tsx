@@ -29,14 +29,74 @@ export const CURRENCIES: Record<string, CurrencyConfig> = {
   USD: { code: 'USD', symbol: '$', rate: 1.0, Flag: US, name: 'United States' },
 };
 
+const COUNTRY_TO_CURRENCY_KEY: Record<string, string> = {
+  AU: 'AUD',
+  CA: 'CAD',
+  CN: 'CNY',
+  FR: 'EUR_FR',
+  DE: 'EUR_DE',
+  HK: 'HKD',
+  JP: 'JPY',
+  MY: 'MYR',
+  RU: 'RUB',
+  SG: 'SGD',
+  TW: 'TWD',
+  GB: 'GBP',
+  US: 'USD',
+};
+
 const CURRENCY_STORAGE_KEY = 'app_currency_v2';
+const MANUAL_SELECTION_KEY = 'app_currency_manual_v2';
+
+function resolveCurrencyKeyFromCountry(countryCode?: string | null): string {
+  if (!countryCode) return 'USD';
+  const normalized = countryCode.trim().toUpperCase();
+  const mappedKey = COUNTRY_TO_CURRENCY_KEY[normalized];
+  return mappedKey && CURRENCIES[mappedKey] ? mappedKey : 'USD';
+}
+
+async function detectCountryCode(): Promise<string | null> {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 3500);
+
+  try {
+    const res = await fetch('https://api.country.is/', {
+      signal: controller.signal,
+      cache: 'no-store',
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (typeof data?.country === 'string' && data.country.trim()) {
+        return data.country.trim().toUpperCase();
+      }
+    }
+  } catch {
+    // Fallback below
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+
+  try {
+    const res = await fetch('https://ipapi.co/json/', { cache: 'no-store' });
+    if (res.ok) {
+      const data = await res.json();
+      if (typeof data?.country_code === 'string' && data.country_code.trim()) {
+        return data.country_code.trim().toUpperCase();
+      }
+    }
+  } catch {
+    // Ignore network errors and fall back to USD
+  }
+
+  return null;
+}
 
 // ----------------------------------------------------------------------
 // 2. Context & Provider
 // ----------------------------------------------------------------------
 interface CurrencyContextType {
   currency: string;
-  setCurrency: (code: string) => void;
+  setCurrency: (code: string, isManual?: boolean) => void;
   formatPrice: (priceInUSD: number) => string;
   currencyConfig: CurrencyConfig;
 }
@@ -44,14 +104,66 @@ interface CurrencyContextType {
 const CurrencyContext = createContext<CurrencyContextType | undefined>(undefined);
 
 export const CurrencyProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [currency, setCurrency] = useState<string>(() => {
-    const saved = localStorage.getItem(CURRENCY_STORAGE_KEY);
-    return saved && CURRENCIES[saved] ? saved : 'USD';
+  const [currency, setCurrencyState] = useState<string>(() => {
+    try {
+      const saved = localStorage.getItem(CURRENCY_STORAGE_KEY);
+      return saved && CURRENCIES[saved] ? saved : 'USD';
+    } catch {
+      return 'USD';
+    }
   });
 
+  const setCurrency = (code: string, isManual = true) => {
+    const validKey = CURRENCIES[code] ? code : 'USD';
+    setCurrencyState(validKey);
+    try {
+      localStorage.setItem(CURRENCY_STORAGE_KEY, validKey);
+      if (isManual) {
+        localStorage.setItem(MANUAL_SELECTION_KEY, '1');
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
   useEffect(() => {
-    localStorage.setItem(CURRENCY_STORAGE_KEY, currency);
-  }, [currency]);
+    let cancelled = false;
+
+    const initGeoCurrency = async () => {
+      try {
+        if (localStorage.getItem(MANUAL_SELECTION_KEY) === '1') {
+          return;
+        }
+      } catch {
+        // Continue detection if localStorage is unavailable
+      }
+
+      const countryCode = await detectCountryCode();
+      if (cancelled) return;
+
+      try {
+        if (localStorage.getItem(MANUAL_SELECTION_KEY) === '1') {
+          return;
+        }
+      } catch {
+        // Ignore
+      }
+
+      const detectedKey = resolveCurrencyKeyFromCountry(countryCode);
+      setCurrencyState(detectedKey);
+      try {
+        localStorage.setItem(CURRENCY_STORAGE_KEY, detectedKey);
+      } catch {
+        // Ignore
+      }
+    };
+
+    void initGeoCurrency();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const currencyConfig = CURRENCIES[currency] || CURRENCIES.USD;
 
@@ -144,7 +256,7 @@ export const CurrencySelector: React.FC = () => {
                 <button
                   key={key}
                   onClick={() => {
-                    setCurrency(key);
+                    setCurrency(key, true);
                     setIsOpen(false);
                   }}
                   className={`flex items-center justify-between w-full px-3 py-2.5 rounded-xl transition-colors text-sm ${
