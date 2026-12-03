@@ -10,18 +10,18 @@ import {
   ChevronLeft,
   ChevronRight,
   CheckCircle2,
+  SlidersHorizontal,
 } from 'lucide-react';
 import { useTheme } from '@/lib/theme';
 import { useCart } from '@/lib/cart';
 import { Link } from '@/lib/router';
 
 /* =========================================================
-   GITHUB WEBP ASSET CONFIG
-   Replace with your raw GitHub folder URL containing 0.webp–9.webp
+   GITHUB WEBP ASSET CONFIG (0.webp – 20.webp)
    ========================================================= */
 
 const GITHUB_STICKER_BASE_URL =
-  'https://raw.githubusercontent.com/YOUR_USERNAME/YOUR_REPO/main';
+  'https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/stroke_webp';
 
 interface CarSpec {
   id: string;
@@ -31,16 +31,27 @@ interface CarSpec {
 }
 
 const CAR_ROSTER: CarSpec[] = [
-  { id: 'car-0', name: '911 Carrera Clip', file: '0.webp', accent: '#1d4ed8' },
-  { id: 'car-1', name: 'Blue GT Spec', file: '1.webp', accent: '#0284c7' },
-  { id: 'car-2', name: 'Motorsport M4 GT3', file: '2.webp', accent: '#dc2626' },
-  { id: 'car-3', name: 'Endurance Prototype', file: '3.webp', accent: '#1e3a8a' },
-  { id: 'car-4', name: 'Baja Buggy Spec', file: '4.webp', accent: '#ca8a04' },
-  { id: 'car-5', name: 'Porsche Mission S', file: '5.webp', accent: '#525252' },
-  { id: 'car-6', name: 'Rosso Corsa GT', file: '6.webp', accent: '#b91c1c' },
-  { id: 'car-7', name: 'Track Spider V12', file: '7.webp', accent: '#991b1b' },
-  { id: 'car-8', name: 'Rexy 911 GT3 R', file: '8.webp', accent: '#15803d' },
-  { id: 'car-9', name: 'Hypercar White', file: '9.webp', accent: '#404040' },
+  { id: 'car-0', name: 'Spec #00', file: '0.webp', accent: '#1d4ed8' },
+  { id: 'car-1', name: 'Spec #01', file: '1.webp', accent: '#0284c7' },
+  { id: 'car-2', name: 'Spec #02', file: '2.webp', accent: '#dc2626' },
+  { id: 'car-3', name: 'Spec #03', file: '3.webp', accent: '#1e3a8a' },
+  { id: 'car-4', name: 'Spec #04', file: '4.webp', accent: '#ca8a04' },
+  { id: 'car-5', name: 'Spec #05', file: '5.webp', accent: '#525252' },
+  { id: 'car-6', name: 'Spec #06', file: '6.webp', accent: '#b91c1c' },
+  { id: 'car-7', name: 'Spec #07', file: '7.webp', accent: '#991b1b' },
+  { id: 'car-8', name: 'Spec #08', file: '8.webp', accent: '#15803d' },
+  { id: 'car-9', name: 'Spec #09', file: '9.webp', accent: '#404040' },
+  { id: 'car-10', name: 'Spec #10', file: '10.webp', accent: '#ea580c' },
+  { id: 'car-11', name: 'Spec #11', file: '11.webp', accent: '#7f1d1d' },
+  { id: 'car-12', name: 'Spec #12', file: '12.webp', accent: '#262626' },
+  { id: 'car-13', name: 'Spec #13', file: '13.webp', accent: '#2563eb' },
+  { id: 'car-14', name: 'Spec #14', file: '14.webp', accent: '#dc2626' },
+  { id: 'car-15', name: 'Spec #15', file: '15.webp', accent: '#525252' },
+  { id: 'car-16', name: 'Spec #16', file: '16.webp', accent: '#059669' },
+  { id: 'car-17', name: 'Spec #17', file: '17.webp', accent: '#7c3aed' },
+  { id: 'car-18', name: 'Spec #18', file: '18.webp', accent: '#f97316' },
+  { id: 'car-19', name: 'Spec #19', file: '19.webp', accent: '#e11d48' },
+  { id: 'car-20', name: 'Spec #20', file: '20.webp', accent: '#0ea5e9' },
 ];
 
 /* =========================================================
@@ -62,8 +73,8 @@ interface Racer {
   accent: string;
   sprite: HTMLCanvasElement | null;
   aiTimer: number;
-  aiSkill: number;
-  glitchTimer: number;
+  aiBaseY: number;
+  aiPhase: number;
 }
 
 interface NitroPad {
@@ -86,7 +97,7 @@ interface Shard {
 }
 
 /* =========================================================
-   ALPHA TIGHT-CROP HELPER (NO WHITE BORDERS / NO CARTOON OUTLINE)
+   ALPHA TIGHT-CROP HELPER
    ========================================================= */
 
 function tightCropAlpha(img: HTMLImageElement): HTMLCanvasElement {
@@ -154,7 +165,6 @@ function drawNitroCanister(
   ctx.save();
   ctx.translate(x, y + bob);
 
-  // Soft outer cyan glow
   const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 28);
   glow.addColorStop(0, `rgba(14, 165, 233, ${0.42 * pulse})`);
   glow.addColorStop(1, 'rgba(14, 165, 233, 0)');
@@ -163,10 +173,9 @@ function drawNitroCanister(
   ctx.arc(0, 0, 28, 0, Math.PI * 2);
   ctx.fill();
 
-  // Slight sporty tilt
   ctx.rotate(-0.18);
 
-  // Valve top cap (red)
+  // Red valve top
   ctx.fillStyle = '#ef4444';
   ctx.strokeStyle = '#0f172a';
   ctx.lineWidth = 2;
@@ -182,7 +191,7 @@ function drawNitroCanister(
   ctx.fill();
   ctx.stroke();
 
-  // Main blue/cyan cylinder body
+  // Blue cylinder body
   const bodyGrad = ctx.createLinearGradient(-11, 0, 11, 0);
   bodyGrad.addColorStop(0, '#0284c7');
   bodyGrad.addColorStop(0.35, '#38bdf8');
@@ -195,13 +204,13 @@ function drawNitroCanister(
   ctx.fill();
   ctx.stroke();
 
-  // Gloss highlight strip
+  // Gloss highlight
   ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
   ctx.beginPath();
   ctx.roundRect(-7.5, -10, 3.5, 24, 2);
   ctx.fill();
 
-  // Cartoon yellow lightning bolt in center
+  // Cartoon yellow lightning bolt
   ctx.fillStyle = '#facc15';
   ctx.strokeStyle = '#0f172a';
   ctx.lineWidth = 1.4;
@@ -216,7 +225,7 @@ function drawNitroCanister(
   ctx.fill();
   ctx.stroke();
 
-  // N2O micro tag at bottom
+  // N2O label
   ctx.fillStyle = '#ffffff';
   ctx.font = '800 7px Inter, system-ui, sans-serif';
   ctx.textAlign = 'center';
@@ -298,7 +307,7 @@ function createAudioEngine() {
    ========================================================= */
 
 const LANES = 4;
-const ELIM_INTERVAL = 6.0;
+const ELIM_INTERVAL = 7.0;
 
 export default function EliminatorRun() {
   const { theme } = useTheme();
@@ -313,7 +322,6 @@ export default function EliminatorRun() {
   const [selectedCarIdx, setSelectedCarIdx] = useState(0);
   const [muted, setMuted] = useState(false);
 
-  // HUD state synced cleanly for React UI
   const [hud, setHud] = useState({
     rank: 1,
     aliveCount: 6,
@@ -321,11 +329,10 @@ export default function EliminatorRun() {
     nitro: 0,
     nitroActive: false,
     drafting: false,
-    speedKmh: 240,
+    speedKmh: 250,
     elapsed: 0,
   });
 
-  // Mutable simulation refs
   const statusRef = useRef<GameStatus>('idle');
   const mutedRef = useRef(false);
   const themeRef = useRef(theme);
@@ -336,12 +343,12 @@ export default function EliminatorRun() {
     roadOffset: 0,
     elimTimer: ELIM_INTERVAL,
     lastWholeSec: Math.ceil(ELIM_INTERVAL),
-    nitro: 0,
+    nitro: 35,
     nitroTimer: 0,
     drafting: false,
     elapsed: 0,
     padId: 1,
-    padSpawnTimer: 1.2,
+    padSpawnTimer: 0.8,
     slowMoTimer: 0,
     shakeTimer: 0,
     bannerText: '',
@@ -368,7 +375,7 @@ export default function EliminatorRun() {
     audioRef.current = createAudioEngine();
   }, []);
 
-  // Preload all GitHub WebP stickers with CORS + tight alpha crop
+  // Preload all 21 GitHub WebP stickers (0.webp – 20.webp)
   useEffect(() => {
     CAR_ROSTER.forEach((car) => {
       const img = new Image();
@@ -377,7 +384,7 @@ export default function EliminatorRun() {
         try {
           spritesRef.current[car.id] = tightCropAlpha(img);
         } catch {
-          // If CORS taints canvas, fallback gracefully
+          // Fallback gracefully if canvas is tainted
         }
       };
       img.src = `${GITHUB_STICKER_BASE_URL}/${car.file}`;
@@ -402,8 +409,8 @@ export default function EliminatorRun() {
     if (simRef.current.nitro < 100 || simRef.current.nitroTimer > 0) return;
 
     simRef.current.nitro = 0;
-    simRef.current.nitroTimer = 2.4;
-    simRef.current.shakeTimer = 0.2;
+    simRef.current.nitroTimer = 2.6;
+    simRef.current.shakeTimer = 0.18;
     if (!mutedRef.current) audioRef.current?.nitroFire();
   }, []);
 
@@ -413,30 +420,31 @@ export default function EliminatorRun() {
     const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 5);
     const lineup = [playerSpec, ...shuffled];
 
-    const startPositions = [
-      { lane: 1, y: 0.62 },
-      { lane: 2, y: 0.36 },
-      { lane: 0, y: 0.44 },
-      { lane: 3, y: 0.50 },
-      { lane: 1, y: 0.28 },
-      { lane: 2, y: 0.70 },
+    // Balanced grid: player starts mid-pack, AI spread from front to back
+    const startSlots = [
+      { lane: 1, y: 0.48, baseY: 0.48 },
+      { lane: 2, y: 0.34, baseY: 0.34 },
+      { lane: 0, y: 0.42, baseY: 0.44 },
+      { lane: 3, y: 0.54, baseY: 0.55 },
+      { lane: 1, y: 0.62, baseY: 0.63 },
+      { lane: 2, y: 0.69, baseY: 0.70 },
     ];
 
     racersRef.current = lineup.map((spec, idx) => ({
       id: spec.id,
       name: spec.name,
       isPlayer: idx === 0,
-      lane: startPositions[idx].lane,
-      x: startPositions[idx].lane,
-      y: startPositions[idx].y,
+      lane: startSlots[idx].lane,
+      x: startSlots[idx].lane,
+      y: startSlots[idx].y,
       vy: 0,
       roll: 0,
       alive: true,
       accent: spec.accent,
       sprite: spritesRef.current[spec.id] || null,
-      aiTimer: 0.6 + Math.random() * 1.2,
-      aiSkill: 0.85 + Math.random() * 0.35,
-      glitchTimer: 0,
+      aiTimer: 0.8 + Math.random() * 1.4,
+      aiBaseY: startSlots[idx].baseY,
+      aiPhase: Math.random() * Math.PI * 2,
     }));
 
     padsRef.current = [];
@@ -445,12 +453,12 @@ export default function EliminatorRun() {
       roadOffset: 0,
       elimTimer: ELIM_INTERVAL,
       lastWholeSec: Math.ceil(ELIM_INTERVAL),
-      nitro: 25,
+      nitro: 35,
       nitroTimer: 0,
       drafting: false,
       elapsed: 0,
       padId: 1,
-      padSpawnTimer: 0.9,
+      padSpawnTimer: 0.75,
       slowMoTimer: 0,
       shakeTimer: 0,
       bannerText: 'RACE LIVE',
@@ -460,6 +468,11 @@ export default function EliminatorRun() {
     statusRef.current = 'playing';
     setStatus('playing');
   }, [selectedCarIdx]);
+
+  const returnToGarage = useCallback(() => {
+    statusRef.current = 'idle';
+    setStatus('idle');
+  }, []);
 
   // Keyboard controls (PC)
   useEffect(() => {
@@ -499,11 +512,7 @@ export default function EliminatorRun() {
       return { trackW, trackLeft, laneW, h };
     };
 
-    const spawnShatter = (
-      x: number,
-      y: number,
-      color: string
-    ) => {
+    const spawnShatter = (x: number, y: number, color: string) => {
       for (let i = 0; i < 26; i++) {
         const angle = Math.random() * Math.PI * 2;
         const speed = 70 + Math.random() * 240;
@@ -534,7 +543,6 @@ export default function EliminatorRun() {
       ctx.save();
       ctx.translate(cx, cy);
 
-      // Minimal Swiss architectural CAD silhouette
       ctx.fillStyle = isDark ? '#171717' : '#f5f5f5';
       ctx.strokeStyle = isPlayer ? '#0ea5e9' : accent;
       ctx.lineWidth = isPlayer ? 2.2 : 1.5;
@@ -543,17 +551,14 @@ export default function EliminatorRun() {
       ctx.fill();
       ctx.stroke();
 
-      // Windshield line
       ctx.fillStyle = isDark ? '#262626' : '#e5e5e5';
       ctx.beginPath();
       ctx.roundRect(-w * 0.34, -h * 0.22, w * 0.68, h * 0.28, 4);
       ctx.fill();
 
-      // Rear wing bar
       ctx.fillStyle = accent;
       ctx.fillRect(-w * 0.42, h * 0.34, w * 0.84, 5);
 
-      // Headlights
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(-w * 0.36, -h * 0.46, w * 0.2, 3);
       ctx.fillRect(w * 0.16, -h * 0.46, w * 0.2, 3);
@@ -600,25 +605,22 @@ export default function EliminatorRun() {
 
       const { trackW, trackLeft, laneW } = getTrackMetrics(cw, ch);
 
-      // Optional micro screen shake
       if (sim.shakeTimer > 0) {
-        const mag = sim.shakeTimer * 18;
+        const mag = sim.shakeTimer * 16;
         ctx.translate(
           (Math.random() - 0.5) * mag,
           (Math.random() - 0.5) * mag
         );
       }
 
-      // 1. Background
+      // 1. Background & Track
       ctx.fillStyle = isDark ? '#0a0a0a' : '#fafafa';
       ctx.fillRect(0, 0, cw, ch);
 
-      // Track surface
       ctx.fillStyle = isDark ? '#121212' : '#ffffff';
       ctx.fillRect(trackLeft, 0, trackW, ch);
 
-      // Update simulation when playing
-      const scrollSpeed = sim.nitroTimer > 0 ? 780 : 520;
+      const scrollSpeed = sim.nitroTimer > 0 ? 760 : 500;
       if (statusRef.current === 'playing') {
         sim.elapsed += dt;
         sim.roadOffset = (sim.roadOffset + scrollSpeed * dt) % 80;
@@ -627,10 +629,10 @@ export default function EliminatorRun() {
           sim.nitroTimer = Math.max(0, sim.nitroTimer - dt);
         }
 
-        // Spawn Nitro canisters
+        // Spawn Nitro canisters more frequently so player can reliably climb
         sim.padSpawnTimer -= dt;
         if (sim.padSpawnTimer <= 0) {
-          sim.padSpawnTimer = 1.35 + Math.random() * 0.9;
+          sim.padSpawnTimer = 0.95 + Math.random() * 0.55;
           padsRef.current.push({
             id: sim.padId++,
             lane: Math.floor(Math.random() * LANES),
@@ -639,7 +641,6 @@ export default function EliminatorRun() {
           });
         }
 
-        // Move Nitro canisters
         padsRef.current.forEach((pad) => {
           pad.y += scrollSpeed * dt;
         });
@@ -650,67 +651,64 @@ export default function EliminatorRun() {
         const aliveRacers = racersRef.current.filter((r) => r.alive);
         const player = aliveRacers.find((r) => r.isPlayer);
 
-        // Drafting detection for player
+        // Player drafting & balanced pace
         sim.drafting = false;
         if (player) {
           for (const other of aliveRacers) {
             if (other.isPlayer) continue;
             const sameLane = Math.abs(other.x - player.x) < 0.45;
             const dy = player.y - other.y;
-            if (sameLane && dy > 0.08 && dy < 0.24) {
+            if (sameLane && dy > 0.07 && dy < 0.26) {
               sim.drafting = true;
               break;
             }
           }
+
           if (sim.drafting && sim.nitroTimer <= 0) {
-            sim.nitro = Math.min(100, sim.nitro + 36 * dt);
-            player.vy -= 0.14 * dt;
+            sim.nitro = Math.min(100, sim.nitro + 42 * dt);
+            player.vy -= 0.28 * dt;
           }
+
           if (sim.nitroTimer > 0) {
-            player.vy -= 0.48 * dt;
+            player.vy -= 0.65 * dt;
           } else {
-            // Subtle baseline pace so player must draft & hit Nitro canisters to hold P1
-            player.vy += 0.045 * dt;
+            // Very gentle drift so player doesn't get left behind automatically
+            player.vy += 0.015 * dt;
           }
         }
 
         // Update all racers
         aliveRacers.forEach((r) => {
-          // Attach newly loaded sprite if ready
           if (!r.sprite && spritesRef.current[r.id]) {
             r.sprite = spritesRef.current[r.id];
           }
 
-          // Smooth lane interpolation
           const laneDiff = r.lane - r.x;
-          r.x += laneDiff * Math.min(1, dt * 14);
+          r.x += laneDiff * Math.min(1, dt * 15);
           r.roll *= Math.pow(0.08, dt);
 
           if (!r.isPlayer) {
             r.aiTimer -= dt;
             if (r.aiTimer <= 0) {
-              r.aiTimer = 0.7 + Math.random() * 1.1;
-              // Look for nearby nitro canister or evade traffic
+              r.aiTimer = 0.9 + Math.random() * 1.3;
               const nearPad = padsRef.current.find(
-                (p) => p.y > 0 && p.y < r.y * ch && r.y * ch - p.y < 240
+                (p) => p.y > 0 && p.y < r.y * ch && r.y * ch - p.y < 200
               );
-              if (nearPad && Math.random() < 0.65) {
+              // AI only goes for Nitro ~35% of the time so player has fair shots
+              if (nearPad && Math.random() < 0.35) {
                 const step = Math.sign(nearPad.lane - r.lane);
                 r.lane = Math.max(0, Math.min(LANES - 1, r.lane + step));
-              } else {
+              } else if (Math.random() < 0.6) {
                 const delta = Math.random() < 0.5 ? -1 : 1;
-                const cand = Math.max(0, Math.min(LANES - 1, r.lane + delta));
-                r.lane = cand;
+                r.lane = Math.max(0, Math.min(LANES - 1, r.lane + delta));
               }
-              r.roll = (r.lane - r.x) * 0.06;
+              r.roll = (r.lane - r.x) * 0.055;
             }
 
-            // AI vertical pace oscillation
+            // AI oscillates smoothly around its assigned pack slot
             const targetY =
-              0.24 +
-              (1 - r.aiSkill) * 0.42 +
-              Math.sin(sim.elapsed * 1.4 + r.aiSkill * 10) * 0.09;
-            r.vy += (targetY - r.y) * 0.45 * dt;
+              r.aiBaseY + Math.sin(sim.elapsed * 1.15 + r.aiPhase) * 0.08;
+            r.vy += (targetY - r.y) * 0.35 * dt;
           }
 
           // Check Nitro canister pickup
@@ -719,21 +717,19 @@ export default function EliminatorRun() {
           for (const pad of padsRef.current) {
             if (pad.collected) continue;
             const px = trackLeft + (pad.lane + 0.5) * laneW;
-            if (Math.abs(px - rx) < laneW * 0.45 && Math.abs(pad.y - ry) < 42) {
+            if (Math.abs(px - rx) < laneW * 0.48 && Math.abs(pad.y - ry) < 46) {
               pad.collected = true;
-              r.vy -= r.isPlayer ? 0.24 : 0.16;
+              r.vy -= r.isPlayer ? 0.34 : 0.10;
               if (r.isPlayer) {
-                sim.nitro = Math.min(100, sim.nitro + 34);
+                sim.nitro = Math.min(100, sim.nitro + 45);
                 if (!mutedRef.current) audioRef.current?.nitroPickup();
               }
             }
           }
 
-          // Apply vertical velocity + damping
           r.y += r.vy * dt;
           r.vy *= Math.pow(0.18, dt);
 
-          // Keep inside vertical track bounds
           if (r.y < 0.14) {
             r.y = 0.14;
             r.vy = Math.max(0, r.vy);
@@ -749,8 +745,8 @@ export default function EliminatorRun() {
           for (let j = i + 1; j < aliveRacers.length; j++) {
             const a = aliveRacers[i];
             const b = aliveRacers[j];
-            if (Math.abs(a.x - b.x) < 0.55 && Math.abs(a.y - b.y) < 0.095) {
-              const push = a.y < b.y ? -0.05 : 0.05;
+            if (Math.abs(a.x - b.x) < 0.52 && Math.abs(a.y - b.y) < 0.09) {
+              const push = a.y < b.y ? -0.04 : 0.04;
               a.vy += push;
               b.vy -= push;
             }
@@ -774,7 +770,7 @@ export default function EliminatorRun() {
             const vy = victim.y * ch;
             spawnShatter(vx, vy, victim.accent);
             sim.slowMoTimer = 0.42;
-            sim.shakeTimer = 0.28;
+            sim.shakeTimer = 0.25;
             if (!mutedRef.current) audioRef.current?.shatter();
 
             if (victim.isPlayer) {
@@ -797,8 +793,7 @@ export default function EliminatorRun() {
           }
         }
       } else {
-        // Gentle idle road animation
-        sim.roadOffset = (sim.roadOffset + 160 * rawDt) % 80;
+        sim.roadOffset = (sim.roadOffset + 150 * rawDt) % 80;
       }
 
       // 2. Track borders & lane hairlines
@@ -819,19 +814,18 @@ export default function EliminatorRun() {
         ctx.restore();
       }
 
-      // Distance kerb ticks along left/right edges
       ctx.fillStyle = isDark ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.16)';
       for (let y = (sim.roadOffset % 40) - 40; y < ch; y += 40) {
         ctx.fillRect(trackLeft + 3, y, 5, 1);
         ctx.fillRect(trackLeft + trackW - 8, y, 5, 1);
       }
 
-      // 3. Draw Elimination Zone rising from bottom
+      // 3. Elimination Zone
       const aliveNow = racersRef.current.filter((r) => r.alive);
       const sortedNow = [...aliveNow].sort((a, b) => a.y - b.y);
       const lastPlace = sortedNow[sortedNow.length - 1];
       const urgency = 1 - Math.max(0, Math.min(1, sim.elimTimer / ELIM_INTERVAL));
-      const zoneTop = ch * (0.91 - urgency * 0.14);
+      const zoneTop = ch * (0.91 - urgency * 0.13);
 
       const zoneGrad = ctx.createLinearGradient(0, zoneTop, 0, ch);
       zoneGrad.addColorStop(0, 'rgba(239, 68, 68, 0.28)');
@@ -857,13 +851,13 @@ export default function EliminatorRun() {
         zoneTop + 15
       );
 
-      // 4. Draw Cartoon Nitro Canisters
+      // 4. Cartoon Nitro Canisters
       padsRef.current.forEach((pad) => {
         const px = trackLeft + (pad.lane + 0.5) * laneW;
         drawNitroCanister(ctx, px, pad.y, now);
       });
 
-      // 5. Draw Drafting Slipstream Lines
+      // 5. Drafting Slipstream Lines
       const player = aliveNow.find((r) => r.isPlayer);
       if (player && sim.drafting && statusRef.current === 'playing') {
         const px = trackLeft + (player.x + 0.5) * laneW;
@@ -882,7 +876,7 @@ export default function EliminatorRun() {
         ctx.restore();
       }
 
-      // 6. Draw Racers (depth sorted top -> bottom)
+      // 6. Racers
       sortedNow.forEach((r) => {
         const cx = trackLeft + (r.x + 0.5) * laneW;
         const cy = r.y * ch;
@@ -892,7 +886,6 @@ export default function EliminatorRun() {
         ctx.translate(cx, cy);
         ctx.rotate(r.roll);
 
-        // Nitro flame trail when active
         if (r.isPlayer && sim.nitroTimer > 0) {
           const flameGrad = ctx.createLinearGradient(0, 18, 0, 68);
           flameGrad.addColorStop(0, 'rgba(56, 189, 248, 0.85)');
@@ -906,7 +899,6 @@ export default function EliminatorRun() {
           ctx.fill();
         }
 
-        // Soft ground contact shadow
         ctx.fillStyle = isDark ? 'rgba(0,0,0,0.55)' : 'rgba(0,0,0,0.16)';
         ctx.beginPath();
         ctx.ellipse(0, 18, laneW * 0.34, 10, 0, 0, Math.PI * 2);
@@ -918,7 +910,6 @@ export default function EliminatorRun() {
           const ratio = r.sprite.height / r.sprite.width;
           const targetH = targetW * ratio;
 
-          // Subtle crimson glitch pulse if in last place under 2.5s
           if (isLast && sim.elimTimer < 2.5 && Math.floor(now / 70) % 2 === 0) {
             ctx.globalAlpha = 0.82;
             ctx.drawImage(
@@ -951,7 +942,6 @@ export default function EliminatorRun() {
           );
         }
 
-        // Clean player indicator dot / badge
         if (r.isPlayer) {
           ctx.fillStyle = '#0ea5e9';
           ctx.font = '800 9px Inter, system-ui, sans-serif';
@@ -986,7 +976,7 @@ export default function EliminatorRun() {
       });
       shardsRef.current = shardsRef.current.filter((s) => s.life > 0);
 
-      // 8. Transient status banner
+      // 8. Status banner
       if (sim.bannerTimer > 0 && sim.bannerText) {
         ctx.save();
         ctx.globalAlpha = Math.min(1, sim.bannerTimer);
@@ -1010,7 +1000,6 @@ export default function EliminatorRun() {
 
       ctx.restore();
 
-      // Sync React HUD at ~15fps to keep UI snappy without over-rendering
       hudSyncAccum += rawDt;
       if (hudSyncAccum >= 0.065) {
         hudSyncAccum = 0;
@@ -1022,7 +1011,7 @@ export default function EliminatorRun() {
           nitro: Math.round(sim.nitro),
           nitroActive: sim.nitroTimer > 0,
           drafting: sim.drafting,
-          speedKmh: sim.nitroTimer > 0 ? 342 : sim.drafting ? 286 : 248,
+          speedKmh: sim.nitroTimer > 0 ? 348 : sim.drafting ? 292 : 254,
           elapsed: sim.elapsed,
         });
       }
@@ -1056,7 +1045,6 @@ export default function EliminatorRun() {
     const dx = t.clientX - touchRef.current.startX;
     const dy = t.clientY - touchRef.current.startY;
 
-    // Require clear horizontal swipe; shift strictly 1 lane and lock until touchend
     if (Math.abs(dx) >= 28 && Math.abs(dx) > Math.abs(dy) * 1.15) {
       shiftPlayerLane(dx > 0 ? 1 : -1);
       touchRef.current.swipeConsumed = true;
@@ -1112,7 +1100,7 @@ export default function EliminatorRun() {
           </div>
         </div>
 
-        {/* Main Grid: Canvas + Telemetry Sidebar */}
+        {/* Main Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Game Stage */}
           <div className="lg:col-span-8 flex flex-col">
@@ -1191,37 +1179,37 @@ export default function EliminatorRun() {
             >
               <canvas ref={canvasRef} className="w-full h-full block" />
 
-              {/* Start Overlay */}
+              {/* Start / Car Selector Overlay */}
               {status === 'idle' && (
-                <div className="absolute inset-0 bg-white/85 dark:bg-neutral-950/85 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
-                  <span className="text-xs font-bold uppercase tracking-widest text-neutral-500 mb-2">
-                    6 Cars · 4 Lanes · Last Place Eliminated Every 6s
+                <div className="absolute inset-0 bg-white/90 dark:bg-neutral-950/90 backdrop-blur-md flex flex-col items-center justify-center p-5 text-center">
+                  <span className="text-[11px] font-bold uppercase tracking-widest text-neutral-500 mb-1">
+                    6 Cars · 4 Lanes · Last Place Eliminated Every 7s
                   </span>
                   <h2 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-neutral-900 dark:text-white mb-4">
                     Select Your Chassis
                   </h2>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 w-full max-w-lg mb-6">
+                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 w-full max-w-lg max-h-[260px] overflow-y-auto pr-1 mb-5">
                     {CAR_ROSTER.map((car, idx) => (
                       <button
                         key={car.id}
                         type="button"
                         onClick={() => setSelectedCarIdx(idx)}
-                        className={`px-2.5 py-2 rounded-xl border text-left transition-all ${
+                        className={`p-2 rounded-xl border flex flex-col items-center gap-1 transition-all ${
                           selectedCarIdx === idx
                             ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 border-neutral-900 dark:border-white shadow-sm'
                             : 'bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 border-neutral-200 dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-600'
                         }`}
                       >
-                        <div className="flex items-center gap-1.5">
-                          <span
-                            className="w-2 h-2 rounded-full shrink-0"
-                            style={{ backgroundColor: car.accent }}
-                          />
-                          <span className="text-[11px] font-bold truncate">
-                            {car.name}
-                          </span>
-                        </div>
+                        <img
+                          src={`${GITHUB_STICKER_BASE_URL}/${car.file}`}
+                          alt={car.name}
+                          className="w-14 h-9 object-contain pointer-events-none"
+                          loading="lazy"
+                        />
+                        <span className="text-[10px] font-bold uppercase tracking-wider truncate w-full text-center">
+                          {car.name}
+                        </span>
                       </button>
                     ))}
                   </div>
@@ -1236,7 +1224,7 @@ export default function EliminatorRun() {
                 </div>
               )}
 
-              {/* Win Overlay */}
+              {/* Win Overlay (Play Again + Change Chassis always available) */}
               {status === 'won' && (
                 <div className="absolute inset-0 bg-white/90 dark:bg-neutral-950/90 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
                   <div className="w-14 h-14 rounded-full bg-emerald-500/15 text-emerald-500 flex items-center justify-center mb-4">
@@ -1249,25 +1237,33 @@ export default function EliminatorRun() {
                     Victory
                   </h2>
                   <p className="text-sm text-neutral-600 dark:text-neutral-400 max-w-sm mb-6">
-                    Promo code <span className="font-bold text-neutral-900 dark:text-white">PADDOCK10</span> (-10% off) is now unlocked in your cart.
+                    Promo code <span className="font-bold text-neutral-900 dark:text-white">PADDOCK10</span> (-10% off) is unlocked in your cart. Want another run?
                   </p>
 
                   <div className="flex flex-wrap items-center justify-center gap-3">
                     <button
                       type="button"
-                      onClick={openCart}
+                      onClick={startRace}
                       className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-xs font-bold uppercase tracking-wider hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors"
                     >
-                      <ShoppingBag className="w-4 h-4" />
-                      Open Cart & Checkout
+                      <RotateCcw className="w-4 h-4" />
+                      Play Again
                     </button>
                     <button
                       type="button"
-                      onClick={startRace}
+                      onClick={returnToGarage}
                       className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-neutral-900 dark:text-white text-xs font-bold uppercase tracking-wider hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-colors"
                     >
-                      <RotateCcw className="w-3.5 h-3.5" />
-                      Race Again
+                      <SlidersHorizontal className="w-3.5 h-3.5" />
+                      Change Car
+                    </button>
+                    <button
+                      type="button"
+                      onClick={openCart}
+                      className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-emerald-600 text-white text-xs font-bold uppercase tracking-wider hover:bg-emerald-500 transition-colors"
+                    >
+                      <ShoppingBag className="w-3.5 h-3.5" />
+                      Open Cart
                     </button>
                   </div>
                 </div>
@@ -1285,14 +1281,24 @@ export default function EliminatorRun() {
                   <p className="text-sm text-neutral-500 dark:text-neutral-400 max-w-xs mb-6">
                     Draft behind rivals and grab blue Nitro canisters to stay ahead of the red line.
                   </p>
-                  <button
-                    type="button"
-                    onClick={startRace}
-                    className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-xs font-bold uppercase tracking-wider hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors"
-                  >
-                    <RotateCcw className="w-4 h-4" />
-                    Try Again
-                  </button>
+                  <div className="flex flex-wrap items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={startRace}
+                      className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-xs font-bold uppercase tracking-wider hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors"
+                    >
+                      <RotateCcw className="w-4 h-4" />
+                      Try Again
+                    </button>
+                    <button
+                      type="button"
+                      onClick={returnToGarage}
+                      className="inline-flex items-center gap-2 px-5 py-3.5 rounded-full bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-neutral-900 dark:text-white text-xs font-bold uppercase tracking-wider hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-colors"
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5" />
+                      Change Car
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
@@ -1337,7 +1343,6 @@ export default function EliminatorRun() {
 
           {/* Right Info & Reward Column */}
           <div className="lg:col-span-4 space-y-4">
-            {/* Reward Status Card */}
             <div className="rounded-2xl bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-5">
               <div className="flex items-center justify-between mb-3">
                 <span className="text-xs font-bold uppercase tracking-wider text-neutral-500">
@@ -1385,7 +1390,6 @@ export default function EliminatorRun() {
               </div>
             </div>
 
-            {/* Controls Card */}
             <div className="rounded-2xl bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-5 space-y-3">
               <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-500">
                 How To Play
