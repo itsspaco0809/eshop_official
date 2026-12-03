@@ -1,1700 +1,1185 @@
 import {
+  useState,
   useEffect,
   useLayoutEffect,
   useRef,
-  useState,
 } from 'react';
 
-import { CartProvider } from '@/lib/cart';
-import { AuthProvider } from '@/lib/auth';
-import { CurrencyProvider } from '@/lib/currency';
-import { ThemeProvider } from '@/lib/theme';
+import gsap from 'gsap';
 
 import {
-  RouterProvider,
-  useRouter,
-} from '@/lib/router';
+  ShoppingBag,
+  Menu,
+  X,
+  User as UserIcon,
+  Package,
+  House as Home,
+  Cuboid,
+  FileText,
+  Wrench,
+  Mail,
+  Flag,
+  ShieldCheck,
+  LogOut,
+  ChevronDown,
+  Sun,
+  Moon,
+} from 'lucide-react';
 
-import { supabase } from '@/lib/supabase';
-import { ArrowUp } from 'lucide-react';
+import { Link, useRouter } from '@/lib/router';
+import { useCart } from '@/lib/cart';
+import { useAuth } from '@/lib/auth';
+import { globalLenis } from '@/lib/lenis';
 
-import Navbar from '@/components/Navbar';
-import IntroOverlay from '@/components/IntroOverlay';
-import CartDrawer from '@/components/CartDrawer';
-import Footer from '@/components/Footer';
-import SEO from '@/components/SEO';
+import AuthModal from '@/components/AuthModal';
+import AnnouncementMarquee, {
+  shouldShowMarquee,
+} from '@/components/AnnouncementMarquee';
 
-import Home from '@/pages/Home';
-import Store from '@/pages/Store';
-import Instructions from '@/pages/Instructions';
-import CustomParts from '@/pages/CustomParts';
-import Contact from '@/pages/Contact';
-import ProductDetail from '@/pages/ProductDetail';
-import Checkout from '@/pages/Checkout';
-import OrderHistory from '@/pages/OrderHistory';
-import Admin from '@/pages/Admin';
-import AdminProducts from '@/pages/AdminProducts';
-import AdminDigitalProducts from '@/pages/AdminDigitalProducts';
-import AdminOrdersAndItems from '@/pages/AdminOrdersAndItems';
-import AdminMessages from '@/pages/AdminMessages';
-import PrivacyPolicy from '@/pages/PrivacyPolicy';
-import TermsOfService from '@/pages/TermsOfService';
-import ShippingInfo from '@/pages/ShippingInfo';
+import { useCurrency, CURRENCIES } from '@/lib/currency';
+import { useTheme } from '@/lib/theme';
 
-import Lenis from 'lenis';
-import { setGlobalLenis } from '@/lib/lenis';
-
-
-/* =========================================================
-   SCROLL HELPERS
-   ========================================================= */
-
-const getDocumentScrollTop = () => {
-  if (typeof window === 'undefined') return 0;
-
-  return Math.max(
-    window.scrollY || 0,
-    window.pageYOffset || 0,
-    document.documentElement.scrollTop || 0,
-    document.body.scrollTop || 0
-  );
-};
-
-const getBackToTopThreshold = () => {
-  if (typeof window === 'undefined') return 300;
-
-  // Show only after the user has moved beyond one responsive viewport.
-  // This avoids the button appearing during the first screen on phones.
-  return Math.max(300, Math.round(window.innerHeight));
-};
-
-
-/* =========================================================
-   ROUTES
-   ========================================================= */
-
-function Routes({
-  onProductLoadingChange,
-}: {
-  onProductLoadingChange: (loading: boolean) => void;
-}) {
-  const { path } = useRouter();
-
-  const cleanPath =
-    path.split('?')[0];
-
-
-  if (cleanPath === '/') {
-    return <Home />;
-  }
-
-
-  if (cleanPath === '/store') {
-    return <Store />;
-  }
-
-
-  if (cleanPath === '/instructions') {
-    return <Instructions />;
-  }
-
-
-  if (cleanPath === '/custom-parts') {
-    return <CustomParts />;
-  }
-
-
-  if (cleanPath === '/contact') {
-    return <Contact />;
-  }
-
-
-  if (cleanPath === '/checkout') {
-    return <Checkout />;
-  }
-
-
-  if (cleanPath === '/orders') {
-    return <OrderHistory />;
-  }
-
-
-  if (cleanPath === '/admin') {
-    return <Admin />;
-  }
-
-
-  if (cleanPath === '/admin/products') {
-    return <AdminProducts />;
-  }
-
-
-  if (cleanPath === '/admin/digital-products') {
-    return <AdminDigitalProducts />;
-  }
-
-
-  if (cleanPath === '/admin/ordersanditems') {
-    return <AdminOrdersAndItems />;
-  }
-
-
-  if (cleanPath === '/admin/messages') {
-    return <AdminMessages />;
-  }
-
-
-  if (cleanPath === '/privacy-policy') {
-    return <PrivacyPolicy />;
-  }
-
-
-  if (cleanPath === '/terms-of-service') {
-    return <TermsOfService />;
-  }
-
-
-  if (cleanPath === '/shipping-info') {
-    return <ShippingInfo />;
-  }
-
-
-  /* =======================================================
-     PRODUCT DETAIL
-     ======================================================= */
-
-  if (cleanPath.startsWith('/product/')) {
-
-    const slug =
-      cleanPath.replace(
-        '/product/',
-        ''
-      );
-
-
-    return (
-      <ProductDetail
-        slug={slug}
-        onLoadingChange={
-          onProductLoadingChange
-        }
-      />
-    );
-  }
-
-
-  if (cleanPath.startsWith('/orders/')) {
-    return <OrderHistory />;
-  }
-
-
-  return <Home />;
+interface NavbarProps {
+  isIntroFinished?: boolean;
 }
 
+export default function Navbar({ isIntroFinished = false }: NavbarProps) {
+  const { totalItems, openCart } = useCart();
+  const { path, navigate } = useRouter();
+  const { user, isAdmin, signOut } = useAuth();
+  const { currency, setCurrency, currencyConfig } = useCurrency();
+  const { theme, setTheme } = useTheme();
 
-/* =========================================================
-   APP CONTENT
-   ========================================================= */
+  const hasMarquee = shouldShowMarquee(path);
 
-const SCROLL_RESTORE_PATHS = new Set([
-  '/store',
-  '/instructions',
-  '/custom-parts',
-]);
+  const [scrolled, setScrolled] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileMenuRendered, setMobileMenuRendered] = useState(false);
+  const [mobileMenuAnimating, setMobileMenuAnimating] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [currencyMenuOpen, setCurrencyMenuOpen] = useState(false);
+  const [mobileCurrencyOpen, setMobileCurrencyOpen] = useState(false);
+  const [hidden, setHidden] = useState(false);
 
-const shouldRememberScroll = (routePath: string) =>
-  SCROLL_RESTORE_PATHS.has(routePath.split('?')[0]);
+  const lastScrollY = useRef(0);
+  const ticking = useRef(false);
+  const userMenuRef = useRef<HTMLDivElement>(null);
+  const currencyMenuRef = useRef<HTMLDivElement>(null);
+  const introAnimatedRef = useRef(false);
+  const headerRef = useRef<HTMLElement>(null);
+  const mobileMenuRef = useRef<HTMLDivElement>(null);
+  const mobileMenuScrollRef = useRef<HTMLDivElement>(null);
+  const mobileSafeAreaRef = useRef<HTMLDivElement>(null);
+  const mobileOpenRef = useRef(false);
+  const mobileMenuScrollLockedRef = useRef(false);
+  const wasMobileMenuOpenRef = useRef(false);
+  const mobileMenuUnlockTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mobileMenuUnmountTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const bodyScrollYRef = useRef(0);
+  const mobileMenuAnimationFrameRef = useRef<number | null>(null);
+  const mobileAuthOpenedRef = useRef(false);
+  const mobileAuthScrollYRef = useRef(0);
+  const previousUserRef = useRef(user);
+  const authOpenRef = useRef(authOpen);
 
-function AppContent() {
-
-  const { path } =
-    useRouter();
-
-
-  const cleanPath =
-    path.split('?')[0];
-  const seoByPath: Record<string, {
-    title: string;
-    description: string;
-  }> = {
-    '/': {
-      title: 'LCP.works — Build Your Garage From Nothing To Something',
-      description:
-        'Build, customize, and display automotive model kits, instructions, and custom parts at LCP.works.',
-    },
-    '/store': {
-      title: 'Automotive Model Kits | LCP.works',
-      description:
-        'Explore automotive model kits at LCP.works, from sports cars and supercars to SUVs, concept cars, and more.',
-    },
-    '/instructions': {
-      title: 'Building Instructions | LCP.works',
-      description:
-        'Find automotive model building instructions and guides at LCP.works.',
-    },
-    '/custom-parts': {
-      title: 'Custom Parts | LCP.works',
-      description:
-        'Browse custom automotive model parts and accessories at LCP.works.',
-    },
-    '/contact': {
-      title: 'Contact LCP.works',
-      description:
-        'Contact LCP.works for custom builds, product questions, and builder support.',
-    },
-    '/shipping-info': {
-      title: 'Shipping Information | LCP.works',
-      description:
-        'Learn about shipping options and delivery information for LCP.works orders.',
-    },
-    '/privacy-policy': {
-      title: 'Privacy Policy | LCP.works',
-      description: 'Read the LCP.works Privacy Policy.',
-    },
-    '/terms-of-service': {
-      title: 'Terms of Service | LCP.works',
-      description: 'Read the LCP.works Terms of Service.',
-    },
-    '/legal-notice': {
-      title: 'Legal Notice | LCP.works',
-      description: 'Read the LCP.works Legal Notice.',
-    },
-    '/refund-policy': {
-      title: 'Refund Policy | LCP.works',
-      description: 'Read the LCP.works Refund Policy.',
-    },
-    '/cancellation-policy': {
-      title: 'Cancellation Policy | LCP.works',
-      description: 'Read the LCP.works Cancellation Policy.',
-    },
-  };
-
-  const privateRoutes = ['/checkout', '/orders', '/admin'];
-
-  const seo = seoByPath[cleanPath] || {
-    title: 'LCP.works — Automotive Model Kits',
-    description:
-      'Discover automotive model kits, instructions, and custom parts at LCP.works.',
-  };
-
-  const isPrivateRoute = privateRoutes.some(
-    (route) =>
-      cleanPath === route ||
-      cleanPath.startsWith(`${route}/`)
-  );
-
-  const seoElement = (
-    <SEO
-      title={seo.title}
-      description={seo.description}
-      noindex={isPrivateRoute}
-    />
-  );
-
-
-
-  /* =======================================================
-     LENIS
-     ======================================================= */
-
-  const lenisRef =
-    useRef<Lenis | null>(null);
-
-
-
-  const currentPathRef =
-    useRef(path);
-
-  const isRestoringRef =
-    useRef(false);
-
-
-  /* =======================================================
-     GENERAL STATE
-     ======================================================= */
-
-  const [
-    showScrollTop,
-    setShowScrollTop,
-  ] = useState(false);
-
-
-  /* =======================================================
-     PRODUCT LOADING STATE
-     ======================================================= */
-
-  const isProductPage =
-    cleanPath.startsWith('/product/');
-
-
-  /*
-   * Important:
-   *
-   * If current route is already a product page,
-   * start with loading = true.
-   *
-   * This prevents the first render from being
-   * scrollable before ProductDetail reports its
-   * loading state.
-   */
-
-  const [
-    productLoading,
-    setProductLoading,
-  ] = useState(isProductPage);
-
-
-  /* =======================================================
-     INTRO STATE
-     ======================================================= */
-
-  const [
-    isIntroFinished,
-    setIsIntroFinished,
-  ] = useState(() => {
-
-    if (
-      typeof window === 'undefined'
-    ) {
-      return false;
-    }
-
-
-    if (cleanPath !== '/') {
-      return true;
-    }
-
-
-    const completed =
-      sessionStorage.getItem(
-        'lcp_intro_v2_completed'
-      );
-
-
-    return completed === 'true';
-
-  });
-
-
-  const showIntro =
-    cleanPath === '/' &&
-    !isIntroFinished;
-
-
-  /* =======================================================
-     PRODUCT ROUTE CHANGE
-     =======================================================
-
-     When navigating:
-
-       /store
-          ↓
-       /product/a
-
-     or:
-
-       /product/a
-          ↓
-       /product/b
-
-     immediately lock the page before paint.
-
-     This prevents a short scroll window while the
-     new ProductDetail component is mounting.
-     ======================================================= */
+  const CurrentFlag = currencyConfig?.Flag;
+  const MOBILE_BREAKPOINT = 1536;
 
   useLayoutEffect(() => {
+    authOpenRef.current = authOpen;
+  }, [authOpen]);
 
-    const isProduct =
-      cleanPath.startsWith('/product/');
+  useLayoutEffect(() => {
+    const background = theme === 'dark' ? '#0a0a0a' : '#ffffff';
+    if (mobileSafeAreaRef.current) {
+      mobileSafeAreaRef.current.style.backgroundColor = background;
+    }
+    if (mobileMenuRef.current) {
+      mobileMenuRef.current.style.backgroundColor = background;
+    }
+  }, [theme, mobileMenuRendered]);
 
-
-    setProductLoading(
-      isProduct
+  const hasOtherScrollLock = () => {
+    const html = document.documentElement;
+    return (
+      html.classList.contains('cart-open') ||
+      html.classList.contains('product-loading') ||
+      html.classList.contains('intro-active')
     );
+  };
 
-  }, [cleanPath]);
+  const restoreScrollPosition = (targetY: number, startLenis = true) => {
+    const safeY = Number.isFinite(targetY) && targetY >= 0 ? targetY : 0;
 
+    window.scrollTo({ top: safeY, left: 0, behavior: 'auto' });
 
-  /* =======================================================
-     INTRO COMPLETE
-     ======================================================= */
+    const scrollingElement =
+      document.scrollingElement || document.documentElement;
+    scrollingElement.scrollTop = safeY;
+    scrollingElement.scrollLeft = 0;
+    document.documentElement.scrollTop = safeY;
 
-  useEffect(() => {
+    if (document.body.style.position !== 'fixed') {
+      document.body.scrollTop = safeY;
+    }
 
-    const handleIntroComplete = () => {
-
-      sessionStorage.setItem(
-        'lcp_intro_v2_completed',
-        'true'
-      );
-
-
-      setIsIntroFinished(
-        true
-      );
-
-
-      requestAnimationFrame(() => {
-
-        /*
-         * Do not force Lenis to start if
-         * ProductDetail is still loading.
-         */
-
-        if (
-          lenisRef.current &&
-          !isProductPage &&
-          !productLoading
-        ) {
-
-          lenisRef.current.resize();
-
-          lenisRef.current.start();
-
+    if (globalLenis) {
+      try {
+        globalLenis.resize();
+        globalLenis.scrollTo(safeY, { immediate: true });
+        if (startLenis && !hasOtherScrollLock() && !authOpenRef.current) {
+          globalLenis.start();
         }
+      } catch {
+        // Ignore Lenis restore errors.
+      }
+    }
+  };
 
+  const restoreMobileAuthScroll = () => {
+    if (!mobileAuthOpenedRef.current) return;
 
-        window.dispatchEvent(
-          new Event('resize')
-        );
+    const targetY = mobileAuthScrollYRef.current;
+    const restore = () => {
+      restoreScrollPosition(targetY, !authOpenRef.current);
+    };
 
+    restore();
+    requestAnimationFrame(() => {
+      restore();
+      requestAnimationFrame(() => {
+        restore();
+        requestAnimationFrame(() => restore());
+      });
+    });
+
+    window.setTimeout(() => restore(), 50);
+    window.setTimeout(() => restore(), 150);
+    mobileAuthOpenedRef.current = false;
+  };
+
+  useLayoutEffect(() => {
+    mobileOpenRef.current = mobileOpen;
+
+    if (mobileMenuUnlockTimerRef.current) {
+      clearTimeout(mobileMenuUnlockTimerRef.current);
+      mobileMenuUnlockTimerRef.current = null;
+    }
+    if (mobileMenuUnmountTimerRef.current) {
+      clearTimeout(mobileMenuUnmountTimerRef.current);
+      mobileMenuUnmountTimerRef.current = null;
+    }
+    if (mobileMenuAnimationFrameRef.current !== null) {
+      cancelAnimationFrame(mobileMenuAnimationFrameRef.current);
+      mobileMenuAnimationFrameRef.current = null;
+    }
+
+    if (mobileOpen) {
+      setMobileMenuRendered(true);
+      setMobileMenuAnimating(false);
+      wasMobileMenuOpenRef.current = true;
+      mobileMenuScrollLockedRef.current = true;
+
+      mobileMenuAnimationFrameRef.current = requestAnimationFrame(() => {
+        mobileMenuAnimationFrameRef.current = requestAnimationFrame(() => {
+          mobileMenuAnimationFrameRef.current = null;
+          if (!mobileOpenRef.current || !mobileMenuRef.current) return;
+          void mobileMenuRef.current.offsetWidth;
+          setMobileMenuAnimating(true);
+          document.documentElement.classList.add('mobile-menu-open-visible');
+        });
       });
 
-    };
-
-
-    window.addEventListener(
-      'introComplete',
-      handleIntroComplete
-    );
-
-
-    return () => {
-
-      window.removeEventListener(
-        'introComplete',
-        handleIntroComplete
-      );
-
-    };
-
-  }, [
-    isProductPage,
-    productLoading,
-  ]);
-
-
-  /* =======================================================
-     ROUTE / INTRO STATE
-     ======================================================= */
-
-  useEffect(() => {
-
-    if (
-      cleanPath !== '/'
-    ) {
-
-      setIsIntroFinished(
-        true
-      );
-
+      return;
     }
 
-  }, [cleanPath]);
-
-  /* =======================================================
-     PRODUCT DETAIL VIEWPORT SURFACE
-
-     ProductDetail itself uses neutral-950 (#0a0a0a). Mark the
-     document before paint so Safari's bottom safe-area uses the
-     same surface on direct navigation and SPA route changes.
-     ======================================================= */
-
-  useLayoutEffect(() => {
-    const isProductDetail = cleanPath.startsWith('/product/');
-    const root = document.documentElement;
-
-    root.classList.toggle(
-      'product-detail-open',
-      isProductDetail
-    );
-
-    window.dispatchEvent(
-      new Event('lcp-surface-change')
-    );
-  }, [cleanPath]);
-
-
-  /* =======================================================
-     INTRO CLASS ONLY
-     =======================================================
-
-     IMPORTANT:
-     Do NOT control body overflow here.
-
-     Product loading and Intro loading are controlled
-     together by the scroll-lock effect below.
-
-     This avoids one effect accidentally unlocking
-     another effect's scroll lock.
-     ======================================================= */
-
-  useEffect(() => {
-
-    if (showIntro) {
-
-      document.documentElement.classList.add(
-        'intro-active'
-      );
-
-    } else {
-
-      document.documentElement.classList.remove(
-        'intro-active'
-      );
-
+    if (!wasMobileMenuOpenRef.current) {
+      setMobileMenuAnimating(false);
+      setMobileMenuRendered(false);
+      mobileMenuScrollLockedRef.current = false;
+      return;
     }
 
-  }, [showIntro]);
+    wasMobileMenuOpenRef.current = false;
+    mobileMenuScrollLockedRef.current = true;
+    setMobileMenuAnimating(false);
+    document.documentElement.classList.remove('mobile-menu-open-visible');
 
+    mobileMenuUnmountTimerRef.current = window.setTimeout(() => {
+      setMobileMenuRendered(false);
+      mobileMenuScrollLockedRef.current = false;
 
-  /* =======================================================
-     PRODUCT DETAIL SCROLL LOCK
-     =======================================================
+      document.documentElement.classList.remove('mobile-menu-open');
+      document.body.classList.remove('mobile-menu-open');
+      document.body.style.position = '';
+      document.body.style.top = '';
+      document.body.style.width = '';
+      document.body.style.overflow = '';
 
-     Lock while:
+      const authIsOpen = authOpenRef.current;
+      const restoreY = bodyScrollYRef.current;
 
-       Product route
-            AND
-       ProductDetail loading / not ready
+      restoreScrollPosition(restoreY, !authIsOpen);
+      window.dispatchEvent(new Event('lcp-surface-change'));
 
-     Unlock only when:
-
-       productLoading === false
-     ======================================================= */
-
-  useLayoutEffect(() => {
-
-    const shouldLockProduct =
-      isProductPage &&
-      productLoading;
-
-
-    if (shouldLockProduct) {
-
-      /*
-       * CSS state
-       */
-
-      document.documentElement.classList.add(
-        'product-loading'
-      );
-
-
-      /*
-       * Native browser scrolling
-       */
-
-      document.body.style.overflow =
-        'hidden';
-
-      document.body.style.touchAction =
-        'none';
-
-
-      document.documentElement.style.overscrollBehavior =
-        'none';
-
-
-      /*
-       * Stop Lenis
-       */
-
-      if (lenisRef.current) {
-
-        lenisRef.current.stop();
-
-      }
-
-    } else {
-
-      /*
-       * Remove Product loading class
-       */
-
-      document.documentElement.classList.remove(
-        'product-loading'
-      );
-
-
-      /*
-       * If Intro is still active,
-       * keep body locked.
-       */
-
-      if (!showIntro) {
-
-        document.body.style.overflow =
-          '';
-
-        document.body.style.touchAction =
-          '';
-
-        document.documentElement.style.overscrollBehavior =
-          '';
-
-
-        /*
-         * Restart Lenis on next frame.
-         */
-
+      if (!authIsOpen) {
         requestAnimationFrame(() => {
-
-          /*
-           * Product page can only reach here
-           * after ProductDetail is ready.
-           */
-
-          if (
-            lenisRef.current
-          ) {
-
-            lenisRef.current.resize();
-
-            lenisRef.current.start();
-
-          }
-
+          restoreScrollPosition(restoreY, true);
         });
-
       }
 
+      mobileMenuUnmountTimerRef.current = null;
+    }, 300);
+
+    return () => {
+      if (mobileMenuUnlockTimerRef.current) {
+        clearTimeout(mobileMenuUnlockTimerRef.current);
+        mobileMenuUnlockTimerRef.current = null;
+      }
+    };
+  }, [mobileOpen]);
+
+  const openMobileMenu = () => {
+    if (mobileMenuUnlockTimerRef.current) {
+      clearTimeout(mobileMenuUnlockTimerRef.current);
+      mobileMenuUnlockTimerRef.current = null;
+    }
+    if (mobileMenuUnmountTimerRef.current) {
+      clearTimeout(mobileMenuUnmountTimerRef.current);
+      mobileMenuUnmountTimerRef.current = null;
+    }
+    if (mobileMenuAnimationFrameRef.current !== null) {
+      cancelAnimationFrame(mobileMenuAnimationFrameRef.current);
+      mobileMenuAnimationFrameRef.current = null;
     }
 
-  }, [
-    isProductPage,
-    productLoading,
-    showIntro,
-  ]);
+    const currentScrollY =
+      window.scrollY ||
+      window.pageYOffset ||
+      document.documentElement.scrollTop ||
+      0;
 
+    bodyScrollYRef.current = currentScrollY;
 
-  /* =======================================================
-     PAGE VIEW TRACKING
-     ======================================================= */
+    document.body.style.position = 'fixed';
+    document.body.style.top = `-${currentScrollY}px`;
+    document.body.style.width = '100%';
+    document.body.style.overflow = 'hidden';
 
-  useEffect(() => {
+    document.documentElement.classList.add('mobile-menu-open');
+    document.body.classList.add('mobile-menu-open');
+    window.dispatchEvent(new Event('lcp-surface-change'));
 
-    let visitorId =
-      localStorage.getItem(
-        'visitor_id'
-      );
+    if (globalLenis) globalLenis.stop();
 
-
-    if (!visitorId) {
-
-      visitorId =
-        crypto.randomUUID();
-
-
-      localStorage.setItem(
-        'visitor_id',
-        visitorId
-      );
-
+    if (mobileSafeAreaRef.current) {
+      mobileSafeAreaRef.current.style.backgroundColor =
+        theme === 'dark' ? '#0a0a0a' : '#ffffff';
     }
 
+    setMobileMenuAnimating(false);
+    mobileOpenRef.current = true;
+    setMobileOpen(true);
+  };
 
-    supabase.functions
-      .invoke('record-page-view', {
-        body: {
-          path: cleanPath,
-          visitor_id: visitorId,
-        },
-      })
-      .catch(() => {
-        // Analytics must never block navigation or page rendering.
-      });
+  const closeMobileMenu = () => {
+    if (!mobileOpenRef.current && !mobileMenuRendered) return;
 
-  }, [cleanPath]);
+    if (mobileMenuAnimationFrameRef.current !== null) {
+      cancelAnimationFrame(mobileMenuAnimationFrameRef.current);
+      mobileMenuAnimationFrameRef.current = null;
+    }
 
+    setMobileMenuAnimating(false);
+    document.documentElement.classList.remove('mobile-menu-open-visible');
+    mobileOpenRef.current = false;
+    setMobileOpen(false);
+  };
 
-  /* =======================================================
-     REMOVE BOLT / STACKBLITZ BADGE
-     ======================================================= */
+  const handleMobileThemeToggle = () => {
+    const nextTheme = theme === 'dark' ? 'light' : 'dark';
+    const background = nextTheme === 'dark' ? '#0a0a0a' : '#ffffff';
+
+    if (mobileMenuRef.current) {
+      mobileMenuRef.current.style.backgroundColor = background;
+    }
+    if (mobileSafeAreaRef.current) {
+      mobileSafeAreaRef.current.style.backgroundColor = background;
+    }
+
+    const root = document.documentElement;
+    root.style.setProperty('--mobile-menu-background', background);
+    root.style.setProperty('--safe-area-background', background);
+    root.style.setProperty('--browser-chrome-background', background);
+    root.style.setProperty('--ios-edge-background', background);
+    document.body?.style.setProperty('--ios-edge-background', background);
+
+    setTheme(nextTheme);
+  };
+
+  const openMobileAuth = () => {
+    const currentScrollY =
+      window.scrollY ||
+      window.pageYOffset ||
+      document.documentElement.scrollTop ||
+      0;
+
+    mobileAuthScrollYRef.current = currentScrollY;
+    mobileAuthOpenedRef.current = true;
+    closeMobileMenu();
+    setAuthOpen(true);
+  };
 
   useEffect(() => {
+    const previousUser = previousUserRef.current;
+    const justLoggedIn = !previousUser && !!user;
+    previousUserRef.current = user;
 
-    const removeBadge = () => {
+    if (justLoggedIn && mobileAuthOpenedRef.current) {
+      requestAnimationFrame(() => restoreMobileAuthScroll());
+    }
+  }, [user]);
 
-      const selectors = [
+  useEffect(() => {
+    if (authOpen || !mobileAuthOpenedRef.current) return;
+    requestAnimationFrame(() => restoreMobileAuthScroll());
+  }, [authOpen]);
 
-        'a[href*="bolt.new"]',
+  useEffect(() => {
+    const handlePreventScroll = (e: TouchEvent | WheelEvent) => {
+      if (!mobileMenuScrollLockedRef.current) return;
+      const target = e.target as Node | null;
+      if (
+        mobileMenuScrollRef.current &&
+        target &&
+        mobileMenuScrollRef.current.contains(target)
+      ) {
+        return;
+      }
+      if (e.cancelable) e.preventDefault();
+    };
 
-        'a[href*="stackblitz"]',
+    const handlePreventKeys = (e: KeyboardEvent) => {
+      if (!mobileMenuScrollLockedRef.current) return;
+      const target = e.target as Node | null;
+      if (
+        mobileMenuScrollRef.current &&
+        target &&
+        mobileMenuScrollRef.current.contains(target)
+      ) {
+        return;
+      }
 
-        '#bolt-badge',
-
-        '[data-bolt-badge]',
-
-        '[class*="bolt-badge"]',
-
-        '[id*="bolt"]',
-
-        'div[style*="z-index: 99999"]',
-
-        'div[style*="z-index: 2147483647"]',
-
+      const blockedKeys = [
+        'Space',
+        'PageUp',
+        'PageDown',
+        'End',
+        'Home',
+        'ArrowUp',
+        'ArrowDown',
       ];
-
-
-      selectors.forEach(
-        (selector) => {
-
-          document
-            .querySelectorAll(
-              selector
-            )
-            .forEach(
-              (el) => el.remove()
-            );
-
-        }
-      );
-
+      if (blockedKeys.includes(e.code) || blockedKeys.includes(e.key)) {
+        if (e.cancelable) e.preventDefault();
+      }
     };
 
-
-    removeBadge();
-
-
-    const observer =
-      new MutationObserver(() => {
-
-        removeBadge();
-
-      });
-
-
-    observer.observe(
-      document.body,
-      {
-        childList: true,
-        subtree: true,
-      }
-    );
-
+    window.addEventListener('wheel', handlePreventScroll, {
+      passive: false,
+      capture: true,
+    });
+    window.addEventListener('touchmove', handlePreventScroll, {
+      passive: false,
+      capture: true,
+    });
+    window.addEventListener('keydown', handlePreventKeys, { passive: false });
 
     return () => {
-
-      observer.disconnect();
-
+      window.removeEventListener('wheel', handlePreventScroll, true);
+      window.removeEventListener('touchmove', handlePreventScroll, true);
+      window.removeEventListener('keydown', handlePreventKeys);
     };
-
   }, []);
 
+  useEffect(() => {
+    return () => {
+      mobileMenuScrollLockedRef.current = false;
+      if (mobileMenuUnlockTimerRef.current) {
+        clearTimeout(mobileMenuUnlockTimerRef.current);
+        mobileMenuUnlockTimerRef.current = null;
+      }
+      if (mobileMenuUnmountTimerRef.current) {
+        clearTimeout(mobileMenuUnmountTimerRef.current);
+        mobileMenuUnmountTimerRef.current = null;
+      }
+      if (mobileMenuAnimationFrameRef.current !== null) {
+        cancelAnimationFrame(mobileMenuAnimationFrameRef.current);
+        mobileMenuAnimationFrameRef.current = null;
+      }
 
-  /* =======================================================
-     DESKTOP STICKY FOOTER HEIGHT
-     =======================================================
-
-     Desktop:
-       >= 1024px
-
-     Footer:
-       fixed
-       bottom: 0
-       z-index: 0
-
-     Main:
-       z-index: 10
-       margin-bottom = footer height
-
-     Mobile / Tablet:
-       < 1024px
-       footer normal flow
-       variable = 0px
-     ======================================================= */
+      document.documentElement.classList.remove('mobile-menu-open');
+      document.documentElement.classList.remove('mobile-menu-open-visible');
+      document.body.classList.remove('mobile-menu-open');
+      document.body.style.position = '';
+      document.body.style.top = '';
+      document.body.style.width = '';
+      document.body.style.overflow = '';
+      window.dispatchEvent(new Event('lcp-surface-change'));
+    };
+  }, []);
 
   useEffect(() => {
-
-    const footer =
-      document.querySelector(
-        '[data-sticky-footer]'
+    let viewportMeta = document.querySelector('meta[name="viewport"]');
+    if (!viewportMeta) {
+      viewportMeta = document.createElement('meta');
+      viewportMeta.setAttribute('name', 'viewport');
+      viewportMeta.setAttribute(
+        'content',
+        'width=device-width, initial-scale=1, viewport-fit=cover'
       );
-
-
-    if (!footer) {
+      document.head.appendChild(viewportMeta);
       return;
     }
 
-
-    const updateFooterHeight =
-      () => {
-
-        const isDesktop =
-          window.innerWidth >= 1024;
-
-
-        if (isDesktop) {
-
-          const height =
-            footer.getBoundingClientRect()
-              .height;
-
-
-          document.documentElement.style.setProperty(
-            '--lcp-footer-height',
-            `${height}px`
-          );
-
-        } else {
-
-          document.documentElement.style.setProperty(
-            '--lcp-footer-height',
-            '0px'
-          );
-
-        }
-
-      };
-
-
-    updateFooterHeight();
-
-
-    const resizeObserver =
-      new ResizeObserver(() => {
-
-        updateFooterHeight();
-
-      });
-
-
-    resizeObserver.observe(
-      footer
-    );
-
-
-    window.addEventListener(
-      'resize',
-      updateFooterHeight
-    );
-
-
-    return () => {
-
-      resizeObserver.disconnect();
-
-
-      window.removeEventListener(
-        'resize',
-        updateFooterHeight
+    const currentContent = viewportMeta.getAttribute('content') || '';
+    if (!currentContent.toLowerCase().includes('viewport-fit')) {
+      viewportMeta.setAttribute(
+        'content',
+        `${currentContent}${currentContent ? ', ' : ''}viewport-fit=cover`
       );
-
-
-      document.documentElement.style.setProperty(
-        '--lcp-footer-height',
-        '0px'
-      );
-
-    };
-
+    }
   }, []);
-
-
-  /* =======================================================
-     LENIS
-     ======================================================= */
-
-  useEffect(() => {
-
-    if (
-      'scrollRestoration' in
-      window.history
-    ) {
-
-      window.history.scrollRestoration =
-        'manual';
-
-    }
-
-
-    // Keep native scrolling on touch devices. Lenis is only used on
-    // desktop pointer devices so Android/iOS browsers always retain
-    // their native vertical touch scrolling.
-    const isTouchDevice =
-      window.matchMedia('(pointer: coarse)').matches ||
-      navigator.maxTouchPoints > 0 ||
-      'ontouchstart' in window;
-
-    if (isTouchDevice) {
-      /*
-       * Touch devices use the browser's native scroller.
-       *
-       * IMPORTANT:
-       * Previously we returned here without installing a native
-       * scroll listener, so Back To Top never became visible on
-       * iOS/Android even though the page itself was scrolling.
-       */
-      lenisRef.current = null;
-      setGlobalLenis(null);
-
-      let scrollFrame = 0;
-
-      const handleNativeScroll = () => {
-        if (scrollFrame) return;
-
-        scrollFrame = requestAnimationFrame(() => {
-          scrollFrame = 0;
-
-          const scrollTop = getDocumentScrollTop();
-
-          setShowScrollTop(
-            scrollTop > getBackToTopThreshold()
-          );
-
-          const activePath = currentPathRef.current;
-
-          if (
-            activePath &&
-            shouldRememberScroll(activePath) &&
-            !isRestoringRef.current
-          ) {
-            try {
-              sessionStorage.setItem(
-                `sp_${activePath}`,
-                scrollTop.toString()
-              );
-            } catch {
-              // Ignore storage restrictions.
-            }
-          }
-        });
-      };
-
-      // Listen on both the viewport and document capture phase.
-      // Safari and some Android WebViews differ in where the native
-      // document scroll event is delivered.
-      window.addEventListener('scroll', handleNativeScroll, {
-        passive: true,
-        capture: true,
-      });
-      document.addEventListener('scroll', handleNativeScroll, {
-        passive: true,
-        capture: true,
-      });
-      window.visualViewport?.addEventListener(
-        'scroll',
-        handleNativeScroll,
-        { passive: true }
-      );
-      window.addEventListener('resize', handleNativeScroll, {
-        passive: true,
-      });
-
-      handleNativeScroll();
-
-      return () => {
-        window.removeEventListener(
-          'scroll',
-          handleNativeScroll,
-          true
-        );
-        document.removeEventListener(
-          'scroll',
-          handleNativeScroll,
-          true
-        );
-        window.visualViewport?.removeEventListener(
-          'scroll',
-          handleNativeScroll
-        );
-        window.removeEventListener('resize', handleNativeScroll);
-
-        if (scrollFrame) {
-          cancelAnimationFrame(scrollFrame);
-        }
-      };
-    }
-
-    const lenis =
-      new Lenis({
-        duration: 1.2,
-        smoothWheel: true,
-        syncTouch: false,
-      });
-
-    lenisRef.current = lenis;
-    setGlobalLenis(lenis);
-
-
-    const handleScroll = (
-      e: {
-        scroll: number;
-      }
-    ) => {
-
-      setShowScrollTop(
-        e.scroll > getBackToTopThreshold()
-      );
-
-
-      const activePath =
-        currentPathRef.current;
-
-
-      if (
-        shouldRememberScroll(activePath) &&
-        !isRestoringRef.current
-      ) {
-
-        sessionStorage.setItem(
-          `sp_${activePath}`,
-          e.scroll.toString()
-        );
-
-      }
-
-    };
-
-
-    lenis.on(
-      'scroll',
-      handleScroll
-    );
-
-
-    let rafId = 0;
-
-
-    const raf = (
-      time: number
-    ) => {
-
-      lenis.raf(
-        time
-      );
-
-
-      rafId =
-        requestAnimationFrame(
-          raf
-        );
-
-    };
-
-
-    rafId =
-      requestAnimationFrame(
-        raf
-      );
-
-
-    /*
-     * Immediately stop Lenis if:
-     *
-     * - Intro is active
-     * - Product page is loading
-     */
-
-    if (
-      showIntro ||
-      (
-        isProductPage &&
-        productLoading
-      )
-    ) {
-
-      lenis.stop();
-
-    }
-
-
-    return () => {
-
-      cancelAnimationFrame(
-        rafId
-      );
-
-
-      lenis.destroy();
-
-
-      lenisRef.current =
-        null;
-
-
-      setGlobalLenis(
-        null
-      );
-
-    };
-
-  }, []);
-
-
-  /* =======================================================
-     LENIS START / STOP AFTER STATE CHANGES
-     ======================================================= */
 
   useLayoutEffect(() => {
+    if (!headerRef.current || !isIntroFinished) return;
 
-    if (
-      !lenisRef.current
-    ) {
+    if (introAnimatedRef.current) {
+      gsap.set(headerRef.current, { clearProps: 'transform,opacity' });
+      const allIntroItems = headerRef.current.querySelectorAll(
+        '[data-mobile-header-item], [data-desktop-header-item]'
+      );
+      gsap.set(allIntroItems, { clearProps: 'transform,opacity' });
       return;
     }
 
+    const ctx = gsap.context(() => {
+      if (!headerRef.current) return;
+      const isMobile = window.innerWidth < MOBILE_BREAKPOINT;
 
-    const shouldStop =
-      showIntro ||
-      (
-        isProductPage &&
-        productLoading
+      if (isMobile) {
+        const mobileElements = Array.from(
+          headerRef.current.querySelectorAll('[data-mobile-header-item]')
+        ).sort(
+          (a, b) =>
+            Number(a.getAttribute('data-mobile-header-order') ?? 0) -
+            Number(b.getAttribute('data-mobile-header-order') ?? 0)
+        );
+
+        if (mobileElements.length !== 4) return;
+
+        gsap.set(headerRef.current, { y: 0, yPercent: 0, opacity: 1 });
+        gsap.set(mobileElements, { y: -42, opacity: 0 });
+
+        const mobileTimeline = gsap.timeline({
+          onComplete: () => {
+            introAnimatedRef.current = true;
+            gsap.set(mobileElements, { clearProps: 'transform,opacity' });
+            gsap.set(headerRef.current, { clearProps: 'transform,opacity' });
+          },
+        });
+
+        mobileTimeline.to(mobileElements, {
+          y: 0,
+          opacity: 1,
+          duration: 0.46,
+          stagger: { each: 0.12, from: 'start' },
+          ease: 'power3.out',
+          overwrite: 'auto',
+        });
+        return;
+      }
+
+      const desktopElements = Array.from(
+        headerRef.current.querySelectorAll('[data-desktop-header-item]')
       );
+      if (desktopElements.length === 0) return;
 
+      gsap.set(headerRef.current, { y: -50, yPercent: 0, opacity: 0 });
+      gsap.set(desktopElements, { y: -30, opacity: 0 });
 
-    if (shouldStop) {
+      const desktopTimeline = gsap.timeline({
+        onComplete: () => {
+          introAnimatedRef.current = true;
+          gsap.set([headerRef.current, ...desktopElements], {
+            clearProps: 'transform,opacity',
+          });
+        },
+      });
 
-      lenisRef.current.stop();
+      desktopTimeline.to(headerRef.current, {
+        y: 0,
+        opacity: 1,
+        duration: 0.4,
+        ease: 'power3.out',
+      });
 
+      desktopTimeline.to(
+        desktopElements,
+        {
+          y: 0,
+          opacity: 1,
+          duration: 0.4,
+          stagger: 0.04,
+          ease: 'power2.out',
+        },
+        '-=0.2'
+      );
+    }, headerRef);
+
+    return () => ctx.revert();
+  }, [isIntroFinished]);
+
+  useEffect(() => {
+    if (!headerRef.current || !isIntroFinished || !introAnimatedRef.current) {
+      return;
+    }
+
+    const isMobile = window.innerWidth < MOBILE_BREAKPOINT;
+    if (isMobile) {
+      gsap.to(headerRef.current, {
+        yPercent: hidden && !mobileOpen ? -100 : 0,
+        duration: 0.3,
+        ease: 'power2.out',
+        overwrite: 'auto',
+      });
     } else {
-
-      requestAnimationFrame(() => {
-
-        if (
-          lenisRef.current
-        ) {
-
-          lenisRef.current.resize();
-
-          lenisRef.current.start();
-
-        }
-
+      gsap.to(headerRef.current, {
+        yPercent: 0,
+        duration: 0.3,
+        ease: 'power2.out',
+        overwrite: 'auto',
       });
-
     }
+  }, [hidden, mobileOpen, isIntroFinished]);
 
-  }, [
-    showIntro,
-    isProductPage,
-    productLoading,
-  ]);
+  useEffect(() => {
+    if (!userMenuOpen && !currencyMenuOpen) return;
 
-
-  /* =======================================================
-     ROUTE SCROLL RESTORATION
-     ======================================================= */
-
-  useLayoutEffect(() => {
-
-    /*
-     * Product page is still loading.
-     *
-     * Do not perform scroll restoration yet.
-     */
-
-    // Capture the route we were on before this navigation. This is kept
-    // separate from currentPathRef because ProductDetail can render through
-    // a loading phase before this effect is allowed to perform scrolling.
-    const previousPath = currentPathRef.current;
-
-    /*
-     * ---------------------------------------------------------
-     * BROWSER BACK / FORWARD SCROLL RESTORATION
-     * ---------------------------------------------------------
-     *
-     * router.tsx stores the scroll position of each history
-     * entry and marks browser Back / Forward navigation in
-     * sessionStorage.
-     *
-     * This must run before the normal navigation-to-top logic.
-     */
-    let browserHistoryScroll: number | null = null;
-
-    try {
-      const value = sessionStorage.getItem(
-        'lcp-browser-history-scroll'
-      );
-
-      if (value !== null) {
-        const parsed = Number(value);
-
-        if (Number.isFinite(parsed) && parsed >= 0) {
-          browserHistoryScroll = parsed;
-        }
-
-        sessionStorage.removeItem(
-          'lcp-browser-history-scroll'
-        );
-      }
-    } catch {
-      browserHistoryScroll = null;
-    }
-
-    if (browserHistoryScroll !== null) {
-      /*
-       * Browser Back / Forward is intentionally different from the
-       * ProductDetail return flow.
-       *
-       * Only Store / Instructions / Custom Parts may restore a saved
-       * position. Home and every other route MUST be a true TOP render.
-       * This prevents Home from inheriting a stale history/body offset.
-       */
-      const targetScroll = shouldRememberScroll(path)
-        ? browserHistoryScroll
-        : 0;
-
-      isRestoringRef.current = true;
-
-      if (lenisRef.current) {
-        lenisRef.current.stop();
-      }
-
-      window.scrollTo({
-        top: targetScroll,
-        left: 0,
-        behavior: 'instant',
-      });
-
-      document.documentElement.scrollTop = targetScroll;
-      document.body.scrollTop = targetScroll;
-
-      if (lenisRef.current) {
-        lenisRef.current.resize();
-        lenisRef.current.scrollTo(targetScroll, {
-          immediate: true,
-        });
-      }
-
-      setShowScrollTop(
-        targetScroll > getBackToTopThreshold()
-      );
-
-      currentPathRef.current = path;
-      isRestoringRef.current = false;
-
+    const handleScrollOrKey = (e: Event) => {
+      if (e.type === 'keydown' && (e as KeyboardEvent).key !== 'Escape') return;
       if (
-        lenisRef.current &&
-        !showIntro &&
-        !(isProductPage && productLoading)
+        e.type === 'scroll' &&
+        currencyMenuRef.current?.contains(e.target as Node)
       ) {
-        lenisRef.current.start();
+        return;
+      }
+      setUserMenuOpen(false);
+      setCurrencyMenuOpen(false);
+    };
+
+    window.addEventListener('scroll', handleScrollOrKey, {
+      passive: true,
+      capture: true,
+    });
+    window.addEventListener('keydown', handleScrollOrKey);
+
+    return () => {
+      window.removeEventListener('scroll', handleScrollOrKey, { capture: true });
+      window.removeEventListener('keydown', handleScrollOrKey);
+    };
+  }, [userMenuOpen, currencyMenuOpen]);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent | TouchEvent) => {
+      if (
+        userMenuRef.current &&
+        !userMenuRef.current.contains(event.target as Node)
+      ) {
+        setUserMenuOpen(false);
+      }
+      if (
+        currencyMenuRef.current &&
+        !currencyMenuRef.current.contains(event.target as Node)
+      ) {
+        setCurrencyMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('touchstart', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleScrollLogic = (currentScrollY: number, direction?: number) => {
+      const isMobile = window.innerWidth < MOBILE_BREAKPOINT;
+
+      if (!isMobile) {
+        setHidden(false);
+        setScrolled(currentScrollY > 10);
+        lastScrollY.current = Math.max(0, currentScrollY);
+        return;
       }
 
-      return;
+      if (mobileOpenRef.current) return;
+
+      const viewportHeight = window.innerHeight;
+      setScrolled(currentScrollY > 10);
+
+      if (direction !== undefined) {
+        if (currentScrollY > viewportHeight && direction === 1) {
+          setHidden(true);
+        } else if (direction === -1 || currentScrollY <= viewportHeight) {
+          setHidden(false);
+        }
+        lastScrollY.current = Math.max(0, currentScrollY);
+      } else {
+        const diff = currentScrollY - lastScrollY.current;
+        if (currentScrollY > viewportHeight && diff > 5) {
+          setHidden(true);
+        } else if (diff < -5 || currentScrollY <= viewportHeight) {
+          setHidden(false);
+        }
+        lastScrollY.current = Math.max(0, currentScrollY);
+      }
+    };
+
+    const onNativeScroll = () => {
+      if (ticking.current) return;
+      ticking.current = true;
+
+      window.requestAnimationFrame(() => {
+        const currentScrollY =
+          window.scrollY || document.documentElement.scrollTop || 0;
+        handleScrollLogic(currentScrollY);
+        ticking.current = false;
+      });
+    };
+
+    const onLenisScroll = (e: any) => {
+      handleScrollLogic(Number(e?.scroll) || 0, e?.direction);
+    };
+
+    if (globalLenis) globalLenis.on('scroll', onLenisScroll);
+    window.addEventListener('scroll', onNativeScroll, { passive: true });
+    window.addEventListener('resize', onNativeScroll, { passive: true });
+
+    return () => {
+      if (globalLenis) globalLenis.off('scroll', onLenisScroll);
+      window.removeEventListener('scroll', onNativeScroll);
+      window.removeEventListener('resize', onNativeScroll);
+    };
+  }, []);
+
+  useEffect(() => {
+    setUserMenuOpen(false);
+    setCurrencyMenuOpen(false);
+    setMobileCurrencyOpen(false);
+    if (mobileOpenRef.current) closeMobileMenu();
+  }, [path]);
+
+  const resetScrollForNavigation = () => {
+    if (globalLenis) {
+      globalLenis.stop();
+      globalLenis.scrollTo(0, { immediate: true });
+      globalLenis.resize();
     }
 
-    if (
-      isProductPage &&
-      productLoading
-    ) {
-      return;
+    const scrollingElement =
+      document.scrollingElement || document.documentElement;
+    scrollingElement.scrollTop = 0;
+    scrollingElement.scrollLeft = 0;
+    document.documentElement.scrollTop = 0;
+    document.documentElement.scrollLeft = 0;
+    document.body.scrollTop = 0;
+    document.body.scrollLeft = 0;
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+
+    if (globalLenis) {
+      globalLenis.resize();
+      globalLenis.scrollTo(0, { immediate: true });
+      globalLenis.start();
     }
+  };
 
-
-    if (showIntro) {
-      return;
-    }
-
-
-    const isTargetProduct =
-      path.startsWith(
-        '/product/'
-      );
-
-    const isComingFromProduct =
-      previousPath !== null &&
-      previousPath.startsWith('/product/');
-
-    const canRestoreForTarget =
-      shouldRememberScroll(path);
-
-    let navbarRequestedTop = false;
+  const handleNavClick = (_to: string) => {
+    setMobileCurrencyOpen(false);
+    const menuIsOpen = mobileOpenRef.current;
 
     try {
-      navbarRequestedTop =
-        sessionStorage.getItem('lcp-navbar-force-top') === 'true';
-
-      if (navbarRequestedTop) {
-        sessionStorage.removeItem('lcp-navbar-force-top');
-      }
+      sessionStorage.setItem('lcp-navbar-force-top', 'true');
     } catch {
       // Ignore storage restrictions.
     }
 
-    const savedPosition =
-      canRestoreForTarget
-        ? sessionStorage.getItem(`sp_${path}`)
-        : null;
-
-    // Scroll restoration is intentionally very narrow:
-    // ONLY ProductDetail -> Store / Instructions / Custom Parts.
-    // A deliberate Navbar navigation always starts at 0, even if the
-    // previous route happens to be a ProductDetail page.
-    const shouldRestore =
-      !navbarRequestedTop &&
-      isComingFromProduct &&
-      canRestoreForTarget &&
-      savedPosition !== null;
-
-    const targetScroll =
-      shouldRestore
-        ? parseFloat(savedPosition)
-        : 0;
-
-
-    isRestoringRef.current =
-      true;
-
-
-    if (
-      lenisRef.current
-    ) {
-
-      lenisRef.current.stop();
-
-    }
-
-
-    window.scrollTo({
-      top: targetScroll,
-      left: 0,
-      behavior: 'instant',
-    });
-    document.documentElement.scrollTop = targetScroll;
-    document.body.scrollTop = targetScroll;
-
-
-    let restoreFrame = 0;
-    let restoreTimer: number | null = null;
-    let restoreObserver: ResizeObserver | null = null;
-    let restoreFinished = false;
-    const restoreStartedAt = performance.now();
-
-    const applyRestore = () => {
-      if (restoreFinished) return;
-
-      window.scrollTo({
-        top: targetScroll,
-        left: 0,
-        behavior: 'instant',
-      });
-      document.documentElement.scrollTop = targetScroll;
-      document.body.scrollTop = targetScroll;
-
-      if (lenisRef.current) {
-        lenisRef.current.resize();
-        lenisRef.current.scrollTo(targetScroll, { immediate: true });
-      }
-
-      const actual = getDocumentScrollTop();
-      const reachedTarget =
-        targetScroll <= 0 ||
-        Math.abs(actual - targetScroll) <= 2;
-
-      const timedOut =
-        performance.now() - restoreStartedAt > 2000;
-
-      setShowScrollTop(
-        targetScroll > getBackToTopThreshold()
-      );
-
-      if (reachedTarget || timedOut || isTargetProduct) {
-        restoreFinished = true;
-        isRestoringRef.current = false;
-        if (restoreObserver) restoreObserver.disconnect();
-        if (restoreTimer !== null) {
-          window.clearTimeout(restoreTimer);
-          restoreTimer = null;
-        }
-
-        if (lenisRef.current && !showIntro && !(isProductPage && productLoading)) {
-          lenisRef.current.start();
-        }
-        return;
-      }
-
-      // The route may still be loading data. Re-apply after layout changes
-      // rather than accepting the browser's temporary clamped position.
-      restoreTimer = window.setTimeout(applyRestore, 100);
-    };
-
-    restoreFrame = requestAnimationFrame(() => {
-      applyRestore();
-    });
-
-    if (shouldRestore) {
-      const mainContent = document.getElementById('main-content');
-      if (mainContent && typeof ResizeObserver !== 'undefined') {
-        restoreObserver = new ResizeObserver(() => {
-          if (!restoreFinished) applyRestore();
-        });
-        restoreObserver.observe(mainContent);
-      }
-    }
-
-
-    currentPathRef.current =
-      path;
-
-
-    return () => {
-      cancelAnimationFrame(restoreFrame);
-      if (restoreTimer !== null) {
-        window.clearTimeout(restoreTimer);
-      }
-      restoreObserver?.disconnect();
-    };
-
-  }, [
-    path,
-    showIntro,
-    isProductPage,
-    productLoading,
-  ]);
-
-
-  /* =======================================================
-     BACK TO TOP
-     ======================================================= */
-
-  const scrollToTop = () => {
-
-    /*
-     * Never allow Back To Top to work while
-     * ProductDetail is still loading.
-     */
-
-    if (
-      isProductPage &&
-      productLoading
-    ) {
-
-      return;
-
-    }
-
-
-    if (
-      lenisRef.current
-    ) {
-
-      lenisRef.current.scrollTo(
-        0,
-        {
-          duration: 1.2,
-        }
-      );
-
+    if (menuIsOpen) {
+      bodyScrollYRef.current = 0;
+      document.body.style.top = '0px';
+      closeMobileMenu();
     } else {
-
-      setShowScrollTop(false);
-
-      window.scrollTo({
-        top: 0,
-        behavior: 'smooth',
-      });
-
+      resetScrollForNavigation();
     }
-
   };
 
+  const navLinks = [
+    { label: 'Home', to: '/', icon: Home },
+    { label: 'Kits', to: '/store', icon: Cuboid },
+    { label: 'Instructions', to: '/instructions', icon: FileText },
+    { label: 'Custom Parts', to: '/custom-parts', icon: Wrench },
+    { label: 'Eliminator Run', to: '/eliminator', icon: Flag },
+    { label: 'Contact', to: '/contact', icon: Mail },
+  ];
 
-  /* =======================================================
-     APP SHELL
-     ======================================================= */
+  const isActive = (to: string) =>
+    to === '/' ? path === '/' : path.startsWith(to);
+
+  const logoUrl = '/LCP_logo_trans.png';
+
+  const isMonochromePage =
+    path === '/' ||
+    path.startsWith('/orders') ||
+    path.startsWith('/admin') ||
+    path.startsWith('/checkout');
+
+  const mobileRowBase =
+    'mobile-nav-item w-full h-12 px-6 flex items-center justify-between text-base font-bold uppercase tracking-wider transition-colors';
 
   return (
-
     <>
-      {seoElement}
-
-    <div
-      id="app-shell"
-      className="
-        min-h-[100dvh]
-        min-h-screen
-        bg-white
-        dark:bg-[#121212]
-        text-neutral-900
-        dark:text-neutral-100
-        flex
-        flex-col
-        relative
-      "
-    >
-
-      <div
-        id="app-wrapper"
-        className="
-          flex-1
-          flex
-          flex-col
-          relative
-          bg-white
-          dark:bg-[#121212]
-          min-w-0
-        "
-      >
-
-        {/* =================================================
-            INTRO
-            ================================================= */}
-
-        {showIntro && (
-          <IntroOverlay />
-        )}
-
-
-        {/* =================================================
-            NAVBAR
-            ================================================= */}
-
-        <Navbar
-          isIntroFinished={
-            isIntroFinished
+      <style>
+        {`
+          @keyframes gradientShiftNav {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
           }
-        />
+          .animate-nav-gradient {
+            background-size: 200% 200%;
+            animation: gradientShiftNav 5s ease infinite;
+          }
+          @keyframes slideUpIn {
+            0% { transform: translateY(100%); }
+            100% { transform: translateY(0%); }
+          }
+          @keyframes slideUpOut {
+            0% { transform: translateY(0%); }
+            100% { transform: translateY(-100%); }
+          }
+          .nav-pill-up {
+            position: relative;
+            overflow: hidden;
+            color: #a3a3a3;
+            white-space: nowrap;
+          }
+          .nav-pill-up:hover { color: #ffffff; }
+          .nav-pill-up::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 9999px;
+            background-color: #171717;
+            pointer-events: none;
+            z-index: 0;
+            transform: translateY(100%);
+            animation: slideUpOut 300ms ease-out forwards;
+          }
+          .nav-pill-up:hover::before {
+            animation: slideUpIn 300ms ease-out forwards;
+          }
+          .dark .nav-pill-up { color: #a3a3a3; }
+          .dark .nav-pill-up:hover { color: #000000; }
+          .dark .nav-pill-up::before { background-color: #ffffff; }
+          .nav-pill-up > span {
+            position: relative;
+            z-index: 10;
+            white-space: nowrap;
+          }
+          .mobile-menu-safe-area {
+            transform: translateZ(0);
+            backface-visibility: hidden;
+            -webkit-backface-visibility: hidden;
+          }
+        `}
+      </style>
 
+      <header
+        ref={headerRef}
+        className={`fixed top-0 left-0 right-0 z-50 transition-colors duration-300 ease-in-out bg-white dark:bg-neutral-950 ${ scrolled ? 'border-b border-neutral-200/80 dark:border-neutral-800/80 shadow-sm' : 'border-b border-transparent' } ${!isIntroFinished ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
+      >
+        <AnnouncementMarquee />
 
-        {/* =================================================
-            MAIN CONTENT
-            ================================================= */}
-
-        <main
-          id="main-content"
-          className="
-            relative
-            z-10
-            flex-none
-            w-full
-            bg-white
-            dark:bg-[#121212]
-            min-h-[100dvh]
-            min-h-screen
-            pt-[var(--lcp-marquee-height,0px)]
-            mb-0
-            lg:mb-[var(--lcp-footer-height)]
-          "
+        <nav
+          className={`max-w-[1700px] mx-auto px-6 sm:px-8 lg:px-10 relative z-50 ${
+            hasMarquee ? 'pt-0' : 'pt-[env(safe-area-inset-top)]'
+          }`}
         >
+          <div className="flex items-center justify-between h-20 min-[1536px]:h-28 relative">
+            <button
+              data-mobile-header-item
+              data-mobile-header-order="1"
+              onClick={() => {
+                if (mobileOpenRef.current) closeMobileMenu();
+                else openMobileMenu();
+              }}
+              className="min-[1536px]:hidden p-2 text-neutral-900 dark:text-white relative w-10 h-10 flex items-center justify-center focus:outline-none z-50 shrink-0"
+              aria-label="Toggle menu"
+              aria-expanded={mobileOpen}
+            >
+              <Menu
+                className={`w-6 h-6 absolute transition-[opacity,transform] duration-300 ease-out ${
+                  mobileOpen
+                    ? 'opacity-0 rotate-90 scale-75 pointer-events-none'
+                    : 'opacity-100 rotate-0 scale-100'
+                }`}
+              />
+              <X
+                className={`w-6 h-6 absolute transition-[opacity,transform] duration-300 ease-out ${
+                  mobileOpen
+                    ? 'opacity-100 rotate-0 scale-100'
+                    : 'opacity-0 -rotate-90 scale-75 pointer-events-none'
+                }`}
+              />
+            </button>
 
-          <div key={path}>
+            <div className="absolute left-1/2 -translate-x-1/2 min-[1536px]:static min-[1536px]:translate-x-0 min-[1536px]:mr-18 flex items-center justify-center shrink-0">
+              <div
+                data-mobile-header-item
+                data-mobile-header-order="2"
+                data-desktop-header-item
+                className="flex items-center justify-center shrink-0"
+              >
+                <Link
+                  to="/"
+                  onClick={() => handleNavClick('/')}
+                  className="group relative flex items-center justify-center h-14 min-[1536px]:h-20 w-32 min-[1536px]:w-48 min-[1536px]:transition-transform min-[1536px]:duration-300 min-[1536px]:ease-out min-[1536px]:hover:scale-110 min-[1536px]:active:scale-95 touch-manipulation z-50 select-none shrink-0"
+                  aria-label="Home"
+                >
+                  <img
+                    src={logoUrl}
+                    alt="LCP logo"
+                    className={`absolute inset-0 w-full h-full object-contain pointer-events-none transition-opacity duration-300 ease-in-out ${ theme === 'dark' ? 'brightness-0 invert' : 'brightness-0' }${isMonochromePage ? 'opacity-100' : 'opacity-0'}`}
+                  />
+                  <div
+                    className={`absolute inset-0 w-full h-full pointer-events-none transition-opacity duration-300 ease-in-out bg-gradient-to-r from-emerald-400 via-lime-300 to-yellow-400 animate-nav-gradient ${
+                      !isMonochromePage ? 'opacity-100' : 'opacity-0'
+                    }`}
+                    style={{
+                      maskImage: `url(${logoUrl})`, WebkitMaskImage: `url(${logoUrl})`,
+                      maskSize: 'contain',
+                      WebkitMaskSize: 'contain',
+                      maskRepeat: 'no-repeat',
+                      WebkitMaskRepeat: 'no-repeat',
+                      maskPosition: 'center',
+                      WebkitMaskPosition: 'center',
+                    }}
+                  />
+                </Link>
+              </div>
+            </div>
 
-            <Routes
-              onProductLoadingChange={
-                setProductLoading
-              }
-            />
+            <div className="hidden min-[1536px]:flex items-center gap-6 min-[1536px]:mx-6 flex-1 justify-center whitespace-nowrap min-w-0">
+              {navLinks.map((link) => {
+                const active = isActive(link.to);
+                return (
+                  <Link
+                    key={link.to}
+                    to={link.to}
+                    onClick={() => handleNavClick(link.to)}
+                    data-desktop-header-item
+                    className={`relative text-sm font-semibold uppercase tracking-wider px-5 py-2.5 rounded-full whitespace-nowrap min-w-max transition-colors duration-300 shrink-0 ${
+                      active
+                        ? 'bg-neutral-950 text-white shadow-md dark:bg-white dark:text-black'
+                        : 'nav-pill-up text-neutral-400 hover:text-white dark:text-neutral-400 dark:hover:text-black'
+                    }`}
+                  >
+                    <span className="relative z-10 whitespace-nowrap">
+                      {link.label}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
 
+            <div className="flex items-center gap-4 min-[1536px]:gap-8 min-[1536px]:ml-12 shrink-0 z-50">
+              <div
+                className="hidden min-[1536px]:block relative shrink-0"
+                data-desktop-header-item
+                ref={currencyMenuRef}
+              >
+                <button
+                  onClick={() => {
+                    setCurrencyMenuOpen((prev) => !prev);
+                    setUserMenuOpen(false);
+                  }}
+                  className="p-2 text-neutral-700 dark:text-white hover:text-neutral-900 dark:hover:text-neutral-300 transition-colors flex items-center gap-2 focus:outline-none whitespace-nowrap"
+                  aria-label="Select currency"
+                  aria-expanded={currencyMenuOpen}
+                >
+                  {CurrentFlag && (
+                    <CurrentFlag className="w-5 h-3.5 object-cover rounded-sm" />
+                  )}
+                  <span className="text-xs font-bold uppercase tracking-wider">
+                    {currencyConfig?.code || currency}
+                  </span>
+                </button>
+
+                {currencyMenuOpen && (
+                  <div className="absolute right-0 top-full mt-2 w-64 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-2xl z-50 overflow-hidden animate-[fadeIn_0.15s_ease]">
+                    <div className="px-4 py-3 border-b border-neutral-200 dark:border-neutral-800">
+                      <p className="text-neutral-500 dark:text-neutral-400 text-xs font-semibold uppercase tracking-wider">
+                        Select Country / Currency
+                      </p>
+                    </div>
+                    <div
+                      className="max-h-60 sm:max-h-80 overflow-y-auto overscroll-contain touch-pan-y"
+                      data-lenis-prevent
+                      onWheel={(e) => e.stopPropagation()}
+                    >
+                      {Object.entries(CURRENCIES).map(([key, item]) => {
+                        const ItemFlag = item.Flag;
+                        const isSelected =
+                          key === currency || item.code === currency;
+                        return (
+                          <button
+                            key={key}
+                            onClick={() => {
+                              setCurrency(key);
+                              setCurrencyMenuOpen(false);
+                            }}
+                            className={`flex items-center justify-between w-full px-4 py-3 text-sm transition-colors ${
+                              isSelected
+                                ? 'bg-neutral-100 dark:bg-neutral-800 text-neutral-900 dark:text-white font-bold'
+                                : 'text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-50 dark:hover:bg-neutral-800/60'
+                            }`}
+                          >
+                            <span className="flex items-center gap-3">
+                              {ItemFlag && (
+                                <ItemFlag className="w-5 h-3.5 object-cover rounded-sm shadow-sm" />
+                              )}
+                              <span>{item.name}</span>
+                            </span>
+                            <span className="text-xs text-neutral-400 dark:text-neutral-500 font-mono">
+                              {item.code}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setTheme(theme === 'dark' ? 'light' : 'dark');
+                }}
+                data-desktop-header-item
+                className="hidden min-[1536px]:flex relative items-center justify-between w-12 h-6 p-0.5 rounded-full bg-neutral-200 dark:bg-neutral-800 transition-colors focus:outline-none select-none shrink-0"
+                aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+              >
+                <span
+                  className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white dark:bg-neutral-950 shadow-md transform transition-transform duration-200 ease-out ${
+                    theme === 'dark' ? 'translate-x-6' : 'translate-x-0'
+                  }`}
+                />
+                <span className="relative z-10 flex items-center justify-center w-5 h-5">
+                  <Sun
+                    className={`w-3 h-3 transition-colors duration-200 ${
+                      theme === 'light'
+                        ? 'text-amber-500'
+                        : 'text-neutral-400 dark:text-neutral-500'
+                    }`}
+                  />
+                </span>
+                <span className="relative z-10 flex items-center justify-center w-5 h-5">
+                  <Moon
+                    className={`w-3 h-3 transition-colors duration-200 ${
+                      theme === 'dark' ? 'text-indigo-400' : 'text-neutral-400'
+                    }`}
+                  />
+                </span>
+              </button>
+
+              <div
+                className="hidden min-[1536px]:block relative shrink-0"
+                data-desktop-header-item
+                ref={userMenuRef}
+              >
+                {user ? (
+                  <>
+                    <button
+                      onClick={() => {
+                        setUserMenuOpen((prev) => !prev);
+                        setCurrencyMenuOpen(false);
+                      }}
+                      className="p-2 text-neutral-700 dark:text-white hover:text-neutral-900 dark:hover:text-neutral-300 transition-colors flex items-center gap-1.5 focus:outline-none"
+                      aria-label="Account menu"
+                      aria-expanded={userMenuOpen}
+                    >
+                      <div className="w-7 h-7 rounded-full bg-neutral-200 dark:bg-neutral-700 text-neutral-900 dark:text-white flex items-center justify-center text-xs font-bold">
+                        {user.email?.[0]?.toUpperCase() ?? 'U'}
+                      </div>
+                    </button>
+
+                    {userMenuOpen && (
+                      <div className="absolute right-0 top-full mt-2 w-56 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-2xl z-50 overflow-hidden animate-[fadeIn_0.15s_ease]">
+                        <div className="px-4 py-3 border-b border-neutral-200 dark:border-neutral-800">
+                          <p className="text-neutral-500 dark:text-neutral-400 text-xs uppercase tracking-wider">
+                            Signed in as
+                          </p>
+                          <p className="text-neutral-900 dark:text-white text-sm font-medium truncate">
+                            {user.email}
+                          </p>
+                        </div>
+
+                        <button
+                          onClick={() => {
+                            navigate('/orders');
+                            setUserMenuOpen(false);
+                          }}
+                          className="flex items-center gap-3 w-full px-4 py-3 text-neutral-700 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors text-sm"
+                        >
+                          <Package className="w-4 h-4" />
+                          Order History
+                        </button>
+
+                        {isAdmin && (
+                          <button
+                            onClick={() => {
+                              navigate('/admin');
+                              setUserMenuOpen(false);
+                            }}
+                            className="flex items-center gap-3 w-full px-4 py-3 text-neutral-700 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors text-sm"
+                          >
+                            <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                            Admin Dashboard
+                          </button>
+                        )}
+
+                        <button
+                          onClick={() => {
+                            signOut();
+                            setUserMenuOpen(false);
+                            navigate('/');
+                          }}
+                          className="flex items-center gap-3 w-full px-4 py-3 text-neutral-700 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white transition-colors text-sm border-t border-neutral-200 dark:border-neutral-800"
+                        >
+                          <LogOut className="w-4 h-4" />
+                          Sign Out
+                        </button>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <button
+                    onClick={() => setAuthOpen(true)}
+                    className="p-2 text-neutral-700 dark:text-white hover:text-neutral-900 dark:hover:text-neutral-300 transition-colors"
+                    aria-label="Sign in"
+                  >
+                    <UserIcon className="w-6 h-6" />
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleMobileThemeToggle}
+                data-mobile-header-item
+                data-mobile-header-order="3"
+                className={`min-[1536px]:hidden relative p-2 text-neutral-900 dark:text-white hover:text-neutral-600 dark:hover:text-neutral-300 focus:outline-none flex items-center justify-center touch-manipulation shrink-0 ${
+                  !isIntroFinished ? 'opacity-0' : 'opacity-100'
+                }`}
+                aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+                title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+              >
+                <span
+                  className={`flex items-center justify-center transition-opacity duration-300 ease-in-out ${
+                    mobileOpen ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                  }`}
+                >
+                  {theme === 'dark' ? (
+                    <Moon className="w-6 h-6 text-indigo-400" />
+                  ) : (
+                    <Sun className="w-6 h-6 text-amber-500" />
+                  )}
+                </span>
+              </button>
+
+              <button
+                onClick={openCart}
+                data-mobile-header-item
+                data-mobile-header-order="4"
+                data-desktop-header-item
+                className="relative p-2 text-neutral-900 dark:text-white hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors shrink-0"
+                aria-label="Open cart"
+              >
+                <ShoppingBag className="w-6 h-6" />
+                {totalItems > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 w-5 h-5 bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-xs font-bold rounded-full flex items-center justify-center animate-[fadeIn_0.3s_ease]">
+                    {totalItems}
+                  </span>
+                )}
+              </button>
+            </div>
           </div>
+        </nav>
+      </header>
 
-        </main>
+      {mobileMenuRendered && (
+        <div
+          ref={mobileMenuRef}
+          aria-hidden={!mobileOpen}
+          className={`fixed top-0 left-0 w-full h-[100dvh] min-h-[100svh] overflow-hidden bg-white dark:bg-neutral-950 z-[45] min-[1536px]:hidden overscroll-contain transform transform-gpu will-change-transform transition-transform duration-300 ease-in-out ${ mobileMenuAnimating ? 'translate-x-0 pointer-events-auto' : '-translate-x-full pointer-events-none' }`} style={{ backgroundColor: theme === 'dark' ? '#0a0a0a' : '#ffffff', }} > <div className="w-full h-full min-h-0 flex flex-col justify-start px-0 pt-[calc(5rem+env(safe-area-inset-top)+var(--lcp-marquee-height,0px))]"> <div ref={mobileMenuScrollRef} className="flex-1 min-h-0 w-full overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y overscroll-y-contain" data-lenis-prevent data-lenis-prevent-wheel onWheel={(event) => event.stopPropagation()} onTouchMove={(event) => event.stopPropagation()} style={{ WebkitOverflowScrolling: 'touch', overscrollBehaviorY: 'contain', }} > <div className="w-full flex flex-col"> {navLinks.map((link) => { const Icon = link.icon; const active = isActive(link.to); return ( <Link key={link.to} to={link.to} onClick={() => handleNavClick(link.to)} className={`${mobileRowBase} ${ active ? 'text-neutral-900 dark:text-white bg-neutral-100/60 dark:bg-neutral-900/60' : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white' }`} > <span className="flex items-center gap-3"> <Icon className="w-5 h-5" /> {link.label} </span> </Link> ); })}  {user && ( <> <Link to="/orders" onClick={() => handleNavClick('/orders')} className={`${mobileRowBase} text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white`}
+                    >
+                      <span className="flex items-center gap-3">
+                        <Package className="w-5 h-5" />
+                        Order History
+                      </span>
+                    </Link>
 
+                    {isAdmin && (
+                      <Link
+                        to="/admin"
+                        onClick={() => handleNavClick('/admin')}
+                        className={`${mobileRowBase} text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white`} > <span className="flex items-center gap-3"> <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400" /> Admin Dashboard </span> </Link> )} </> )}  <div className="w-full"> <button onClick={() => setMobileCurrencyOpen((prev) => !prev)} className={`${mobileRowBase} text-neutral-900 dark:text-white`}
+                    aria-expanded={mobileCurrencyOpen}
+                  >
+                    <span>Currency</span>
+                    <div className="flex items-center gap-2">
+                      {CurrentFlag && (
+                        <CurrentFlag className="w-5 h-3.5 object-cover rounded-sm shadow-sm" />
+                      )}
+                      <span className="text-sm font-bold tracking-normal text-neutral-500 dark:text-neutral-400">
+                        {currencyConfig?.code || currency}
+                      </span>
+                      <ChevronDown
+                        className={`w-4 h-4 transition-transform duration-200 text-neutral-400 ${
+                          mobileCurrencyOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </div>
+                  </button>
 
-        {/* =================================================
-            FOOTER
-            ================================================= */}
-
-        <Footer
-          hidden={showIntro}
-        />
-
-
-        {/* =================================================
-            BACK TO TOP
-            ================================================= */}
-
-        <button
-          onClick={scrollToTop}
-          aria-label="Back to top"
-          className={`
-            fixed
-            bottom-[max(1.5rem,env(safe-area-inset-bottom))]
-            right-6
-            z-40
-            p-3
-            bg-neutral-100/90
-            dark:bg-neutral-900/90
-            border
-            border-neutral-300
-            dark:border-neutral-800
-            text-neutral-900
-            dark:text-white
-            rounded-full
-            shadow-2xl
-            backdrop-blur-md
-            transition-all
-            duration-300
-            hover:scale-110
-
-            ${
-              showScrollTop &&
-              !showIntro &&
-              !(
-                isProductPage &&
-                productLoading
-              )
-                ? 'opacity-100 translate-y-0'
-                : 'opacity-0 translate-y-4 pointer-events-none'
-            }
-          `}
-        >
-
-          <ArrowUp
-            className="w-5 h-5"
-          />
-
-        </button>
-
-      </div>
-
-
-      {/* ===================================================
-          CART
-          =================================================== */}
-
-      <CartDrawer />
-
-    </div>
-
-    </>
-
-  );
-}
-
-
-/* =========================================================
-   APP PROVIDERS
-   ========================================================= */
-
-export default function App() {
-
-  return (
-
-    <RouterProvider>
-
-      <AuthProvider>
-
-        <CurrencyProvider>
-
-          <ThemeProvider>
-
-            <CartProvider>
-
-              <AppContent />
-
-            </CartProvider>
-
-          </ThemeProvider>
-
-        </CurrencyProvider>
-
-      </AuthProvider>
-
-    </RouterProvider>
-
-  );
-}
+                  {mobileCurrencyOpen && (
+                    <div
+                      className="bg-neutral-50 dark:bg-neutral-900/50 px-6 py-2 space-y-1"
+                      data-lenis-prevent
+                    >
+                      {Object.entries(CURRENCIES).map(([key, item]) => {
+                        const ItemFlag = item.Flag;
+                        const isSelected =
+                          key === currency || item.code === currency;
+                        return (
+                          <button
+                            key={key}
+                            onClick={() => {
+                              setCurrency(key);
+                              setMobileCurrencyOpen(false);
+                            }}
+                            className={`flex items-center justify-between w-full px-
