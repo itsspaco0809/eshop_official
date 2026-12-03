@@ -62,7 +62,7 @@ const CAR_ROSTER: CarSpec[] = [
 ];
 
 /* =========================================================
-   10-LEVEL DIFFICULTY CURVE (LEVEL 1 EASIEST -> LEVEL 10 HARDEST)
+   10-LEVEL DIFFICULTY CURVE (BALANCED PROGRESSION)
    ========================================================= */
 
 interface LevelConfig {
@@ -78,6 +78,7 @@ interface LevelConfig {
   aiWeaveChance: number;
   aiForwardShift: number;
   aiSurgeStrength: number;
+  laneNitroSpawn: boolean;
 }
 
 function getLevelConfig(level: number): LevelConfig {
@@ -100,16 +101,17 @@ function getLevelConfig(level: number): LevelConfig {
   return {
     level: lv,
     label: labels[lv - 1],
-    elimInterval: Number((7.5 - t * 2.7).toFixed(1)),
-    scrollSpeed: Math.round(460 + t * 300),
-    draftChargeRate: Math.round(65 - t * 35),
-    nitroDuration: Number((2.6 - t * 1.45).toFixed(2)),
-    playerStartY: Number((0.56 + t * 0.22).toFixed(3)),
-    baseDrag: 0.012 + t * 0.055,
-    aiWeaveMin: Number((1.25 - t * 0.97).toFixed(2)),
-    aiWeaveChance: Number((0.45 + t * 0.5).toFixed(2)),
-    aiForwardShift: Number((t * 0.22).toFixed(3)),
-    aiSurgeStrength: Number((0.35 + t * 0.65).toFixed(2)),
+    elimInterval: Number((8.0 - t * 2.4).toFixed(1)),     // 8.0s -> 5.6s
+    scrollSpeed: Math.round(430 + t * 170),               // 430 -> 600
+    draftChargeRate: Math.round(68 - t * 20),             // 68/s -> 48/s
+    nitroDuration: Number((2.8 - t * 1.0).toFixed(2)),    // 2.8s -> 1.8s
+    playerStartY: Number((0.52 + t * 0.16).toFixed(3)),   // 0.52 -> 0.68
+    baseDrag: 0.008 + t * 0.024,                          // gentle drag
+    aiWeaveMin: Number((1.45 - t * 0.75).toFixed(2)),     // 1.45s -> 0.70s
+    aiWeaveChance: Number((0.38 + t * 0.37).toFixed(2)),  // 38% -> 75%
+    aiForwardShift: Number((t * 0.14).toFixed(3)),        // 0 -> 0.14
+    aiSurgeStrength: Number((0.28 + t * 0.32).toFixed(2)),// 0.28 -> 0.60
+    laneNitroSpawn: lv >= 8,                              // Nitro canisters on lanes in Lv 8–10
   };
 }
 
@@ -134,6 +136,13 @@ interface Racer {
   aiTimer: number;
   aiBaseY: number;
   aiPhase: number;
+}
+
+interface NitroCanister {
+  id: number;
+  lane: number;
+  y: number;
+  collected: boolean;
 }
 
 interface Shard {
@@ -202,6 +211,85 @@ function tightCropAlpha(img: HTMLImageElement): HTMLCanvasElement {
 }
 
 /* =========================================================
+   CARTOON NITRO CANISTER CANVAS ICON (LEVELS 8–10)
+   ========================================================= */
+
+function drawNitroCanister(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  time: number
+) {
+  const bob = Math.sin(time * 0.006) * 3;
+  const pulse = 0.85 + Math.sin(time * 0.009) * 0.15;
+
+  ctx.save();
+  ctx.translate(x, y + bob);
+
+  const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 26);
+  glow.addColorStop(0, `rgba(14, 165, 233, ${0.42 * pulse})`);
+  glow.addColorStop(1, 'rgba(14, 165, 233, 0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(0, 0, 26, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.rotate(-0.18);
+
+  // Red valve top
+  ctx.fillStyle = '#ef4444';
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(-6, -22, 12, 5, 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Silver neck collar
+  ctx.fillStyle = '#e2e8f0';
+  ctx.beginPath();
+  ctx.roundRect(-4.5, -17, 9, 5, 1.5);
+  ctx.fill();
+  ctx.stroke();
+
+  // Blue cylinder body
+  const bodyGrad = ctx.createLinearGradient(-11, 0, 11, 0);
+  bodyGrad.addColorStop(0, '#0284c7');
+  bodyGrad.addColorStop(0.35, '#38bdf8');
+  bodyGrad.addColorStop(0.75, '#0ea5e9');
+  bodyGrad.addColorStop(1, '#0369a1');
+
+  ctx.fillStyle = bodyGrad;
+  ctx.beginPath();
+  ctx.roundRect(-11, -12, 22, 30, 7);
+  ctx.fill();
+  ctx.stroke();
+
+  // Gloss highlight
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+  ctx.beginPath();
+  ctx.roundRect(-7.5, -9, 3.5, 22, 2);
+  ctx.fill();
+
+  // Yellow lightning bolt
+  ctx.fillStyle = '#facc15';
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(2, -8);
+  ctx.lineTo(-5, 1);
+  ctx.lineTo(0, 1);
+  ctx.lineTo(-2, 10);
+  ctx.lineTo(6, -1);
+  ctx.lineTo(1, -1);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/* =========================================================
    PROCEDURAL WEB AUDIO SFX
    ========================================================= */
 
@@ -249,6 +337,10 @@ function createAudioEngine() {
 
   return {
     laneShift: () => tone(240, 390, 0.07, 'triangle', 0.08),
+    nitroPickup: () => {
+      tone(520, 960, 0.14, 'sine', 0.12);
+      setTimeout(() => tone(780, 1280, 0.12, 'triangle', 0.09), 50);
+    },
     nitroFire: () => tone(180, 680, 0.34, 'sawtooth', 0.11),
     tick: (urgent: boolean) =>
       tone(urgent ? 880 : 540, urgent ? 880 : 540, 0.05, 'square', 0.05),
@@ -308,11 +400,11 @@ export default function EliminatorRun() {
   const [hud, setHud] = useState({
     rank: 1,
     aliveCount: 6,
-    countdown: 7.5,
+    countdown: 8.0,
     nitro: 0,
     nitroActive: false,
     drafting: false,
-    speedKmh: 236,
+    speedKmh: 230,
     elapsed: 0,
   });
 
@@ -322,15 +414,18 @@ export default function EliminatorRun() {
   const userRef = useRef(user);
   const levelConfigRef = useRef<LevelConfig>(getLevelConfig(1));
   const racersRef = useRef<Racer[]>([]);
+  const canistersRef = useRef<NitroCanister[]>([]);
   const shardsRef = useRef<Shard[]>([]);
   const simRef = useRef({
     roadOffset: 0,
-    elimTimer: 7.5,
+    elimTimer: 8.0,
     lastWholeSec: 8,
     nitro: 0,
     nitroTimer: 0,
     drafting: false,
     elapsed: 0,
+    canisterId: 1,
+    canisterSpawnTimer: 1.1,
     slowMoTimer: 0,
     shakeTimer: 0,
     bannerText: '',
@@ -403,7 +498,7 @@ export default function EliminatorRun() {
     const cfg = levelConfigRef.current;
     simRef.current.nitro = 0;
     simRef.current.nitroTimer = cfg.nitroDuration;
-    simRef.current.shakeTimer = 0.18;
+    simRef.current.shakeTimer = 0.16;
     simRef.current.bannerText = `NITRO (${cfg.nitroDuration}s)`;
     simRef.current.bannerTimer = 0.9;
     if (!mutedRef.current) audioRef.current?.nitroFire();
@@ -424,11 +519,11 @@ export default function EliminatorRun() {
 
       const shift = cfg.aiForwardShift;
       const aiSlots = [
-        { lane: 2, y: Math.max(0.18, 0.34 - shift) },
-        { lane: 0, y: Math.max(0.20, 0.41 - shift) },
-        { lane: 3, y: Math.max(0.22, 0.47 - shift) },
-        { lane: 1, y: Math.max(0.25, 0.53 - shift) },
-        { lane: 2, y: Math.max(0.28, 0.59 - shift) },
+        { lane: 2, y: Math.max(0.20, 0.36 - shift) },
+        { lane: 0, y: Math.max(0.22, 0.42 - shift) },
+        { lane: 3, y: Math.max(0.25, 0.48 - shift) },
+        { lane: 1, y: Math.max(0.28, 0.54 - shift) },
+        { lane: 2, y: Math.max(0.32, 0.60 - shift) },
       ];
 
       racersRef.current = lineup.map((spec, idx) => {
@@ -464,12 +559,13 @@ export default function EliminatorRun() {
           alive: true,
           accent: spec.accent,
           sprite: spritesRef.current[spec.id] || null,
-          aiTimer: cfg.aiWeaveMin * (0.4 + Math.random() * 0.8),
+          aiTimer: cfg.aiWeaveMin * (0.5 + Math.random() * 0.7),
           aiBaseY: slot.y,
           aiPhase: Math.random() * Math.PI * 2,
         };
       });
 
+      canistersRef.current = [];
       shardsRef.current = [];
       simRef.current = {
         roadOffset: 0,
@@ -479,9 +575,13 @@ export default function EliminatorRun() {
         nitroTimer: 0,
         drafting: false,
         elapsed: 0,
+        canisterId: 1,
+        canisterSpawnTimer: 1.0,
         slowMoTimer: 0,
         shakeTimer: 0,
-        bannerText: `LEVEL ${cfg.level} · ${cfg.label.toUpperCase()}`,
+        bannerText: cfg.laneNitroSpawn
+          ? `LEVEL ${cfg.level} · DRAFT & NITRO CANS`
+          : `LEVEL ${cfg.level} · ${cfg.label.toUpperCase()}`,
         bannerTimer: 1.5,
       };
 
@@ -536,15 +636,15 @@ export default function EliminatorRun() {
     };
 
     const spawnShatter = (x: number, y: number, color: string) => {
-      for (let i = 0; i < 26; i++) {
+      for (let i = 0; i < 24; i++) {
         const angle = Math.random() * Math.PI * 2;
-        const speed = 70 + Math.random() * 240;
+        const speed = 70 + Math.random() * 220;
         shardsRef.current.push({
           x,
           y,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed,
-          size: 4 + Math.random() * 9,
+          size: 4 + Math.random() * 8,
           rot: Math.random() * Math.PI,
           vrot: (Math.random() - 0.5) * 12,
           life: 1,
@@ -630,7 +730,7 @@ export default function EliminatorRun() {
       const { trackW, trackLeft, laneW } = getTrackMetrics(cw, ch);
 
       if (sim.shakeTimer > 0) {
-        const mag = sim.shakeTimer * 16;
+        const mag = sim.shakeTimer * 14;
         ctx.translate(
           (Math.random() - 0.5) * mag,
           (Math.random() - 0.5) * mag
@@ -644,7 +744,7 @@ export default function EliminatorRun() {
       ctx.fillStyle = isDark ? '#121212' : '#ffffff';
       ctx.fillRect(trackLeft, 0, trackW, ch);
 
-      const scrollSpeed = sim.nitroTimer > 0 ? cfg.scrollSpeed + 260 : cfg.scrollSpeed;
+      const scrollSpeed = sim.nitroTimer > 0 ? cfg.scrollSpeed + 220 : cfg.scrollSpeed;
       if (statusRef.current === 'playing') {
         sim.elapsed += dt;
         sim.roadOffset = (sim.roadOffset + scrollSpeed * dt) % 80;
@@ -653,17 +753,38 @@ export default function EliminatorRun() {
           sim.nitroTimer = Math.max(0, sim.nitroTimer - dt);
         }
 
+        // Spawn Nitro canisters on lanes in Levels 8–10
+        if (cfg.laneNitroSpawn) {
+          sim.canisterSpawnTimer -= dt;
+          if (sim.canisterSpawnTimer <= 0) {
+            sim.canisterSpawnTimer = 1.35 + Math.random() * 0.65;
+            canistersRef.current.push({
+              id: sim.canisterId++,
+              lane: Math.floor(Math.random() * LANES),
+              y: -40,
+              collected: false,
+            });
+          }
+        }
+
+        canistersRef.current.forEach((c) => {
+          c.y += scrollSpeed * dt;
+        });
+        canistersRef.current = canistersRef.current.filter(
+          (c) => !c.collected && c.y < ch + 60
+        );
+
         const aliveRacers = racersRef.current.filter((r) => r.alive);
         const player = aliveRacers.find((r) => r.isPlayer);
 
-        // Drafting-only Nitro charging
+        // Drafting Nitro charging
         sim.drafting = false;
         if (player) {
           for (const other of aliveRacers) {
             if (other.isPlayer) continue;
-            const sameLane = Math.abs(other.x - player.x) < 0.52;
+            const sameLane = Math.abs(other.x - player.x) < 0.55;
             const dy = player.y - other.y;
-            if (sameLane && dy > 0.05 && dy < 0.28) {
+            if (sameLane && dy > 0.05 && dy < 0.30) {
               sim.drafting = true;
               break;
             }
@@ -671,11 +792,11 @@ export default function EliminatorRun() {
 
           if (sim.drafting && sim.nitroTimer <= 0) {
             sim.nitro = Math.min(100, sim.nitro + cfg.draftChargeRate * dt);
-            player.vy -= 0.28 * dt;
+            player.vy -= 0.34 * dt;
           }
 
           if (sim.nitroTimer > 0) {
-            player.vy -= 0.68 * dt;
+            player.vy -= 0.72 * dt;
           } else {
             player.vy += cfg.baseDrag * dt;
           }
@@ -688,24 +809,44 @@ export default function EliminatorRun() {
           }
 
           const laneDiff = r.lane - r.x;
-          r.x += laneDiff * Math.min(1, dt * (15 + cfg.level * 0.6));
+          r.x += laneDiff * Math.min(1, dt * 14);
           r.roll *= Math.pow(0.08, dt);
 
           if (!r.isPlayer) {
             r.aiTimer -= dt;
             if (r.aiTimer <= 0) {
-              r.aiTimer = cfg.aiWeaveMin * (0.65 + Math.random() * 0.65);
+              r.aiTimer = cfg.aiWeaveMin * (0.7 + Math.random() * 0.6);
               if (Math.random() < cfg.aiWeaveChance) {
                 const delta = Math.random() < 0.5 ? -1 : 1;
                 r.lane = Math.max(0, Math.min(LANES - 1, r.lane + delta));
-                r.roll = (r.lane - r.x) * 0.065;
+                r.roll = (r.lane - r.x) * 0.055;
               }
             }
 
             const targetY =
               r.aiBaseY +
-              Math.sin(sim.elapsed * (1.2 + cfg.level * 0.14) + r.aiPhase) * 0.095;
+              Math.sin(sim.elapsed * (1.0 + cfg.level * 0.08) + r.aiPhase) * 0.08;
             r.vy += (targetY - r.y) * cfg.aiSurgeStrength * dt;
+          }
+
+          // Collect lane Nitro canister (Levels 8–10)
+          if (cfg.laneNitroSpawn) {
+            const rx = trackLeft + (r.x + 0.5) * laneW;
+            const ry = r.y * ch;
+            for (const c of canistersRef.current) {
+              if (c.collected) continue;
+              const cx = trackLeft + (c.lane + 0.5) * laneW;
+              if (Math.abs(cx - rx) < laneW * 0.48 && Math.abs(c.y - ry) < 46) {
+                c.collected = true;
+                if (r.isPlayer) {
+                  sim.nitro = Math.min(100, sim.nitro + 40);
+                  r.vy -= 0.25;
+                  if (!mutedRef.current) audioRef.current?.nitroPickup();
+                } else {
+                  r.vy -= 0.08;
+                }
+              }
+            }
           }
 
           r.y += r.vy * dt;
@@ -751,7 +892,7 @@ export default function EliminatorRun() {
             const vy = victim.y * ch;
             spawnShatter(vx, vy, victim.accent);
             sim.slowMoTimer = 0.42;
-            sim.shakeTimer = 0.25;
+            sim.shakeTimer = 0.22;
             if (!mutedRef.current) audioRef.current?.shatter();
 
             if (victim.isPlayer) {
@@ -839,7 +980,13 @@ export default function EliminatorRun() {
         zoneTop + 15
       );
 
-      // 4. Drafting Slipstream Lines
+      // 4. Cartoon Nitro Canisters (Levels 8–10)
+      canistersRef.current.forEach((c) => {
+        const cx = trackLeft + (c.lane + 0.5) * laneW;
+        drawNitroCanister(ctx, cx, c.y, now);
+      });
+
+      // 5. Drafting Slipstream Lines
       const player = aliveNow.find((r) => r.isPlayer);
       if (player && sim.drafting && statusRef.current === 'playing') {
         const px = trackLeft + (player.x + 0.5) * laneW;
@@ -858,7 +1005,7 @@ export default function EliminatorRun() {
         ctx.restore();
       }
 
-      // 5. Racers
+      // 6. Racers
       sortedNow.forEach((r) => {
         const cx = trackLeft + (r.x + 0.5) * laneW;
         const cy = r.y * ch;
@@ -943,7 +1090,7 @@ export default function EliminatorRun() {
         ctx.restore();
       });
 
-      // 6. Shatter shards
+      // 7. Shatter shards
       shardsRef.current.forEach((s) => {
         s.x += s.vx * rawDt;
         s.y += s.vy * rawDt;
@@ -962,14 +1109,14 @@ export default function EliminatorRun() {
       });
       shardsRef.current = shardsRef.current.filter((s) => s.life > 0);
 
-      // 7. Status banner
+      // 8. Status banner
       if (sim.bannerTimer > 0 && sim.bannerText) {
         ctx.save();
         ctx.globalAlpha = Math.min(1, sim.bannerTimer);
         ctx.fillStyle = isDark ? 'rgba(10,10,10,0.85)' : 'rgba(255,255,255,0.92)';
         ctx.strokeStyle = isDark ? '#262626' : '#e5e5e5';
         ctx.lineWidth = 1;
-        const bw = 260;
+        const bw = 270;
         const bh = 32;
         ctx.beginPath();
         ctx.roundRect(cw / 2 - bw / 2, 22, bw, bh, 999);
@@ -990,7 +1137,7 @@ export default function EliminatorRun() {
       if (hudSyncAccum >= 0.065) {
         hudSyncAccum = 0;
         const pIdx = sortedNow.findIndex((r) => r.isPlayer);
-        const baseKmh = 225 + cfg.level * 11;
+        const baseKmh = 220 + cfg.level * 8;
         setHud({
           rank: pIdx >= 0 ? pIdx + 1 : aliveNow.length,
           aliveCount: aliveNow.length,
@@ -998,7 +1145,7 @@ export default function EliminatorRun() {
           nitro: Math.round(sim.nitro),
           nitroActive: sim.nitroTimer > 0,
           drafting: sim.drafting,
-          speedKmh: sim.nitroTimer > 0 ? baseKmh + 100 : sim.drafting ? baseKmh + 40 : baseKmh,
+          speedKmh: sim.nitroTimer > 0 ? baseKmh + 85 : sim.drafting ? baseKmh + 34 : baseKmh,
           elapsed: sim.elapsed,
         });
       }
@@ -1191,7 +1338,8 @@ export default function EliminatorRun() {
                 <div className="absolute inset-0 bg-white/92 dark:bg-neutral-950/92 backdrop-blur-md flex flex-col items-center justify-between p-5 text-center">
                   <div className="w-full max-w-lg shrink-0">
                     <span className="text-[11px] font-bold uppercase tracking-widest text-neutral-500 block mb-1">
-                      Level {activeCfg.level}: {activeCfg.label} · Elim {activeCfg.elimInterval}s · Nitro {activeCfg.nitroDuration}s
+                      Level {activeCfg.level}: {activeCfg.label} · Elim {activeCfg.elimInterval}s
+                      {activeCfg.laneNitroSpawn ? ' · Lane Nitro Cans' : ''}
                     </span>
                     <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-neutral-900 dark:text-white mb-3">
                       Select Level & Chassis
@@ -1389,7 +1537,7 @@ export default function EliminatorRun() {
                     Caught By The Zone
                   </h2>
                   <p className="text-sm text-neutral-500 dark:text-neutral-400 max-w-xs mb-6">
-                    Tuck behind rivals to draft and charge Nitro to 100%, then fire it to stay ahead of the red line.
+                    Draft behind rivals to charge Nitro to 100%, then fire it to stay ahead of the red line.
                   </p>
                   <div className="flex flex-wrap items-center justify-center gap-3">
                     <button
@@ -1560,8 +1708,8 @@ export default function EliminatorRun() {
                   Swipe left or right (1 lane per swipe), and <strong>long-hold on the track</strong> to fire Nitro at 100%.
                 </li>
                 <li>
-                  <strong className="text-neutral-900 dark:text-white">Drafting:</strong>{' '}
-                  Stay directly behind rivals to charge your Nitro bar to 100%.
+                  <strong className="text-neutral-900 dark:text-white">Drafting & Nitro:</strong>{' '}
+                  Draft behind rivals to charge Nitro, and grab lane Nitro canisters in Levels 8–10.
                 </li>
               </ul>
             </div>
