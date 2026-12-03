@@ -71,10 +71,13 @@ interface LevelConfig {
   elimInterval: number;
   scrollSpeed: number;
   draftChargeRate: number;
+  nitroDuration: number;
+  playerStartY: number;
   baseDrag: number;
   aiWeaveMin: number;
   aiWeaveChance: number;
   aiForwardShift: number;
+  aiSurgeStrength: number;
 }
 
 function getLevelConfig(level: number): LevelConfig {
@@ -98,12 +101,15 @@ function getLevelConfig(level: number): LevelConfig {
     level: lv,
     label: labels[lv - 1],
     elimInterval: Number((7.5 - t * 2.7).toFixed(1)),
-    scrollSpeed: Math.round(460 + t * 190),
-    draftChargeRate: Math.round(64 - t * 24),
-    baseDrag: 0.007 + t * 0.022,
-    aiWeaveMin: 1.35 - t * 0.7,
-    aiWeaveChance: 0.42 + t * 0.36,
-    aiForwardShift: t * 0.09,
+    scrollSpeed: Math.round(460 + t * 300),
+    draftChargeRate: Math.round(65 - t * 35),
+    nitroDuration: Number((2.6 - t * 1.45).toFixed(2)),
+    playerStartY: Number((0.56 + t * 0.22).toFixed(3)),
+    baseDrag: 0.012 + t * 0.055,
+    aiWeaveMin: Number((1.25 - t * 0.97).toFixed(2)),
+    aiWeaveChance: Number((0.45 + t * 0.5).toFixed(2)),
+    aiForwardShift: Number((t * 0.22).toFixed(3)),
+    aiSurgeStrength: Number((0.35 + t * 0.65).toFixed(2)),
   };
 }
 
@@ -306,7 +312,7 @@ export default function EliminatorRun() {
     nitro: 0,
     nitroActive: false,
     drafting: false,
-    speedKmh: 245,
+    speedKmh: 236,
     elapsed: 0,
   });
 
@@ -394,11 +400,12 @@ export default function EliminatorRun() {
     if (statusRef.current !== 'playing') return;
     if (simRef.current.nitro < 100 || simRef.current.nitroTimer > 0) return;
 
+    const cfg = levelConfigRef.current;
     simRef.current.nitro = 0;
-    simRef.current.nitroTimer = 2.6;
+    simRef.current.nitroTimer = cfg.nitroDuration;
     simRef.current.shakeTimer = 0.18;
-    simRef.current.bannerText = 'NITRO ENGAGED';
-    simRef.current.bannerTimer = 1.0;
+    simRef.current.bannerText = `NITRO (${cfg.nitroDuration}s)`;
+    simRef.current.bannerTimer = 0.9;
     if (!mutedRef.current) audioRef.current?.nitroFire();
   }, []);
 
@@ -416,31 +423,52 @@ export default function EliminatorRun() {
       const lineup = [playerSpec, ...shuffled];
 
       const shift = cfg.aiForwardShift;
-      const startSlots = [
-        { lane: 1, y: 0.52, baseY: 0.52 },
-        { lane: 2, y: Math.max(0.24, 0.36 - shift), baseY: Math.max(0.24, 0.36 - shift) },
-        { lane: 0, y: Math.max(0.28, 0.44 - shift), baseY: Math.max(0.28, 0.44 - shift) },
-        { lane: 3, y: Math.max(0.34, 0.54 - shift), baseY: Math.max(0.34, 0.54 - shift) },
-        { lane: 1, y: Math.max(0.42, 0.62 - shift), baseY: Math.max(0.42, 0.62 - shift) },
-        { lane: 2, y: Math.max(0.50, 0.70 - shift), baseY: Math.max(0.50, 0.70 - shift) },
+      const aiSlots = [
+        { lane: 2, y: Math.max(0.18, 0.34 - shift) },
+        { lane: 0, y: Math.max(0.20, 0.41 - shift) },
+        { lane: 3, y: Math.max(0.22, 0.47 - shift) },
+        { lane: 1, y: Math.max(0.25, 0.53 - shift) },
+        { lane: 2, y: Math.max(0.28, 0.59 - shift) },
       ];
 
-      racersRef.current = lineup.map((spec, idx) => ({
-        id: spec.id,
-        name: spec.name,
-        isPlayer: idx === 0,
-        lane: startSlots[idx].lane,
-        x: startSlots[idx].lane,
-        y: startSlots[idx].y,
-        vy: 0,
-        roll: 0,
-        alive: true,
-        accent: spec.accent,
-        sprite: spritesRef.current[spec.id] || null,
-        aiTimer: cfg.aiWeaveMin + Math.random() * 1.1,
-        aiBaseY: startSlots[idx].baseY,
-        aiPhase: Math.random() * Math.PI * 2,
-      }));
+      racersRef.current = lineup.map((spec, idx) => {
+        if (idx === 0) {
+          return {
+            id: spec.id,
+            name: spec.name,
+            isPlayer: true,
+            lane: 1,
+            x: 1,
+            y: cfg.playerStartY,
+            vy: 0,
+            roll: 0,
+            alive: true,
+            accent: spec.accent,
+            sprite: spritesRef.current[spec.id] || null,
+            aiTimer: 1,
+            aiBaseY: cfg.playerStartY,
+            aiPhase: 0,
+          };
+        }
+
+        const slot = aiSlots[idx - 1];
+        return {
+          id: spec.id,
+          name: spec.name,
+          isPlayer: false,
+          lane: slot.lane,
+          x: slot.lane,
+          y: slot.y,
+          vy: 0,
+          roll: 0,
+          alive: true,
+          accent: spec.accent,
+          sprite: spritesRef.current[spec.id] || null,
+          aiTimer: cfg.aiWeaveMin * (0.4 + Math.random() * 0.8),
+          aiBaseY: slot.y,
+          aiPhase: Math.random() * Math.PI * 2,
+        };
+      });
 
       shardsRef.current = [];
       simRef.current = {
@@ -454,7 +482,7 @@ export default function EliminatorRun() {
         slowMoTimer: 0,
         shakeTimer: 0,
         bannerText: `LEVEL ${cfg.level} · ${cfg.label.toUpperCase()}`,
-        bannerTimer: 1.6,
+        bannerTimer: 1.5,
       };
 
       statusRef.current = 'playing';
@@ -633,9 +661,9 @@ export default function EliminatorRun() {
         if (player) {
           for (const other of aliveRacers) {
             if (other.isPlayer) continue;
-            const sameLane = Math.abs(other.x - player.x) < 0.55;
+            const sameLane = Math.abs(other.x - player.x) < 0.52;
             const dy = player.y - other.y;
-            if (sameLane && dy > 0.05 && dy < 0.30) {
+            if (sameLane && dy > 0.05 && dy < 0.28) {
               sim.drafting = true;
               break;
             }
@@ -643,11 +671,11 @@ export default function EliminatorRun() {
 
           if (sim.drafting && sim.nitroTimer <= 0) {
             sim.nitro = Math.min(100, sim.nitro + cfg.draftChargeRate * dt);
-            player.vy -= 0.32 * dt;
+            player.vy -= 0.28 * dt;
           }
 
           if (sim.nitroTimer > 0) {
-            player.vy -= 0.72 * dt;
+            player.vy -= 0.68 * dt;
           } else {
             player.vy += cfg.baseDrag * dt;
           }
@@ -660,23 +688,24 @@ export default function EliminatorRun() {
           }
 
           const laneDiff = r.lane - r.x;
-          r.x += laneDiff * Math.min(1, dt * 15);
+          r.x += laneDiff * Math.min(1, dt * (15 + cfg.level * 0.6));
           r.roll *= Math.pow(0.08, dt);
 
           if (!r.isPlayer) {
             r.aiTimer -= dt;
             if (r.aiTimer <= 0) {
-              r.aiTimer = cfg.aiWeaveMin + Math.random() * 1.1;
+              r.aiTimer = cfg.aiWeaveMin * (0.65 + Math.random() * 0.65);
               if (Math.random() < cfg.aiWeaveChance) {
                 const delta = Math.random() < 0.5 ? -1 : 1;
                 r.lane = Math.max(0, Math.min(LANES - 1, r.lane + delta));
-                r.roll = (r.lane - r.x) * 0.055;
+                r.roll = (r.lane - r.x) * 0.065;
               }
             }
 
             const targetY =
-              r.aiBaseY + Math.sin(sim.elapsed * (1.05 + cfg.level * 0.06) + r.aiPhase) * 0.08;
-            r.vy += (targetY - r.y) * 0.36 * dt;
+              r.aiBaseY +
+              Math.sin(sim.elapsed * (1.2 + cfg.level * 0.14) + r.aiPhase) * 0.095;
+            r.vy += (targetY - r.y) * cfg.aiSurgeStrength * dt;
           }
 
           r.y += r.vy * dt;
@@ -961,7 +990,7 @@ export default function EliminatorRun() {
       if (hudSyncAccum >= 0.065) {
         hudSyncAccum = 0;
         const pIdx = sortedNow.findIndex((r) => r.isPlayer);
-        const baseKmh = 230 + cfg.level * 6;
+        const baseKmh = 225 + cfg.level * 11;
         setHud({
           rank: pIdx >= 0 ? pIdx + 1 : aliveNow.length,
           aliveCount: aliveNow.length,
@@ -969,7 +998,7 @@ export default function EliminatorRun() {
           nitro: Math.round(sim.nitro),
           nitroActive: sim.nitroTimer > 0,
           drafting: sim.drafting,
-          speedKmh: sim.nitroTimer > 0 ? baseKmh + 95 : sim.drafting ? baseKmh + 36 : baseKmh,
+          speedKmh: sim.nitroTimer > 0 ? baseKmh + 100 : sim.drafting ? baseKmh + 40 : baseKmh,
           elapsed: sim.elapsed,
         });
       }
@@ -1162,7 +1191,7 @@ export default function EliminatorRun() {
                 <div className="absolute inset-0 bg-white/92 dark:bg-neutral-950/92 backdrop-blur-md flex flex-col items-center justify-between p-5 text-center">
                   <div className="w-full max-w-lg shrink-0">
                     <span className="text-[11px] font-bold uppercase tracking-widest text-neutral-500 block mb-1">
-                      Level {activeCfg.level}: {activeCfg.label} · Elim Every {activeCfg.elimInterval}s
+                      Level {activeCfg.level}: {activeCfg.label} · Elim {activeCfg.elimInterval}s · Nitro {activeCfg.nitroDuration}s
                     </span>
                     <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-neutral-900 dark:text-white mb-3">
                       Select Level & Chassis
@@ -1201,7 +1230,7 @@ export default function EliminatorRun() {
                     </div>
                   </div>
 
-                  {/* Scrollable Car Selector (data-lenis-prevent allows native wheel + touch scroll) */}
+                  {/* Scrollable Car Selector */}
                   <div
                     data-lenis-prevent
                     onWheel={(e) => e.stopPropagation()}
