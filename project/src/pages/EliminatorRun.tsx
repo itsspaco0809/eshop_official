@@ -11,10 +11,17 @@ import {
   ChevronRight,
   CheckCircle2,
   SlidersHorizontal,
+  Gift,
+  Lock,
+  UserPlus,
+  X,
+  ArrowRight,
 } from 'lucide-react';
 import { useTheme } from '@/lib/theme';
 import { useCart } from '@/lib/cart';
+import { useAuth } from '@/lib/auth';
 import { Link } from '@/lib/router';
+import AuthModal from '@/components/AuthModal';
 
 /* =========================================================
    GITHUB WEBP ASSET CONFIG (0.webp – 20.webp)
@@ -55,6 +62,52 @@ const CAR_ROSTER: CarSpec[] = [
 ];
 
 /* =========================================================
+   10-LEVEL DIFFICULTY CURVE (LEVEL 1 EASIEST -> LEVEL 10 HARDEST)
+   ========================================================= */
+
+interface LevelConfig {
+  level: number;
+  label: string;
+  elimInterval: number;
+  scrollSpeed: number;
+  draftChargeRate: number;
+  baseDrag: number;
+  aiWeaveMin: number;
+  aiWeaveChance: number;
+  aiForwardShift: number;
+}
+
+function getLevelConfig(level: number): LevelConfig {
+  const lv = Math.max(1, Math.min(10, level));
+  const t = (lv - 1) / 9; // 0.0 at Lv 1 -> 1.0 at Lv 10
+
+  const labels = [
+    'Warm-Up',
+    'Street Pace',
+    'Clubman',
+    'Track Day',
+    'GT Qualifier',
+    'Pro Grid',
+    'Endurance',
+    'Apex Masters',
+    'Grand Prix',
+    'Final Boss',
+  ];
+
+  return {
+    level: lv,
+    label: labels[lv - 1],
+    elimInterval: Number((7.5 - t * 2.7).toFixed(1)), // 7.5s -> 4.8s
+    scrollSpeed: Math.round(460 + t * 190),           // 460 -> 650
+    draftChargeRate: Math.round(64 - t * 24),         // 64/s -> 40/s
+    baseDrag: 0.007 + t * 0.022,                      // 0.007 -> 0.029
+    aiWeaveMin: 1.35 - t * 0.7,                       // 1.35s -> 0.65s
+    aiWeaveChance: 0.42 + t * 0.36,                   // 42% -> 78%
+    aiForwardShift: t * 0.09,                         // AI sits slightly further ahead at high levels
+  };
+}
+
+/* =========================================================
    TYPES
    ========================================================= */
 
@@ -75,13 +128,6 @@ interface Racer {
   aiTimer: number;
   aiBaseY: number;
   aiPhase: number;
-}
-
-interface NitroPad {
-  id: number;
-  lane: number;
-  y: number;
-  collected: boolean;
 }
 
 interface Shard {
@@ -150,92 +196,6 @@ function tightCropAlpha(img: HTMLImageElement): HTMLCanvasElement {
 }
 
 /* =========================================================
-   CARTOON NITRO CANISTER CANVAS ICON
-   ========================================================= */
-
-function drawNitroCanister(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  time: number
-) {
-  const bob = Math.sin(time * 0.006) * 3;
-  const pulse = 0.85 + Math.sin(time * 0.009) * 0.15;
-
-  ctx.save();
-  ctx.translate(x, y + bob);
-
-  const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 28);
-  glow.addColorStop(0, `rgba(14, 165, 233, ${0.42 * pulse})`);
-  glow.addColorStop(1, 'rgba(14, 165, 233, 0)');
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.arc(0, 0, 28, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.rotate(-0.18);
-
-  // Red valve top
-  ctx.fillStyle = '#ef4444';
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(-6, -24, 12, 5, 2);
-  ctx.fill();
-  ctx.stroke();
-
-  // Silver neck collar
-  ctx.fillStyle = '#e2e8f0';
-  ctx.beginPath();
-  ctx.roundRect(-4.5, -19, 9, 5, 1.5);
-  ctx.fill();
-  ctx.stroke();
-
-  // Blue cylinder body
-  const bodyGrad = ctx.createLinearGradient(-11, 0, 11, 0);
-  bodyGrad.addColorStop(0, '#0284c7');
-  bodyGrad.addColorStop(0.35, '#38bdf8');
-  bodyGrad.addColorStop(0.75, '#0ea5e9');
-  bodyGrad.addColorStop(1, '#0369a1');
-
-  ctx.fillStyle = bodyGrad;
-  ctx.beginPath();
-  ctx.roundRect(-11, -14, 22, 32, 7);
-  ctx.fill();
-  ctx.stroke();
-
-  // Gloss highlight
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
-  ctx.beginPath();
-  ctx.roundRect(-7.5, -10, 3.5, 24, 2);
-  ctx.fill();
-
-  // Cartoon yellow lightning bolt
-  ctx.fillStyle = '#facc15';
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.moveTo(2, -9);
-  ctx.lineTo(-5, 1);
-  ctx.lineTo(0, 1);
-  ctx.lineTo(-2, 11);
-  ctx.lineTo(6, -1);
-  ctx.lineTo(1, -1);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // N2O label
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '800 7px Inter, system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('N2O', 0, 14);
-
-  ctx.restore();
-}
-
-/* =========================================================
    PROCEDURAL WEB AUDIO SFX
    ========================================================= */
 
@@ -283,10 +243,6 @@ function createAudioEngine() {
 
   return {
     laneShift: () => tone(240, 390, 0.07, 'triangle', 0.08),
-    nitroPickup: () => {
-      tone(520, 960, 0.14, 'sine', 0.12);
-      setTimeout(() => tone(780, 1280, 0.12, 'triangle', 0.09), 50);
-    },
     nitroFire: () => tone(180, 680, 0.34, 'sawtooth', 0.11),
     tick: (urgent: boolean) =>
       tone(urgent ? 880 : 540, urgent ? 880 : 540, 0.05, 'square', 0.05),
@@ -307,11 +263,18 @@ function createAudioEngine() {
    ========================================================= */
 
 const LANES = 4;
-const ELIM_INTERVAL = 7.0;
 
 export default function EliminatorRun() {
   const { theme } = useTheme();
-  const { openCart, unlockPaddockReward, paddockRewardUnlocked } = useCart();
+  const { user } = useAuth();
+  const {
+    openCart,
+    paddockWins,
+    paddockDiscountUnlocked,
+    paddockPolybagUnlocked,
+    paddockPromoCode,
+    recordLevelWin,
+  } = useCart();
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -320,47 +283,68 @@ export default function EliminatorRun() {
 
   const [status, setStatus] = useState<GameStatus>('idle');
   const [selectedCarIdx, setSelectedCarIdx] = useState(0);
+  const [currentLevel, setCurrentLevel] = useState(1);
   const [muted, setMuted] = useState(false);
+
+  // Guest post-game prompt & AuthModal state
+  const [guestPopupOpen, setGuestPopupOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+
+  const maxUnlockedLevel = user ? Math.min(10, paddockWins + 1) : 1;
+
+  // Keep selected level valid when user logs in/out
+  useEffect(() => {
+    if (!user) {
+      setCurrentLevel(1);
+    } else {
+      setCurrentLevel((prev) => Math.min(prev, Math.min(10, paddockWins + 1)));
+    }
+  }, [user, paddockWins]);
 
   const [hud, setHud] = useState({
     rank: 1,
     aliveCount: 6,
-    countdown: ELIM_INTERVAL,
+    countdown: 7.5,
     nitro: 0,
     nitroActive: false,
     drafting: false,
-    speedKmh: 250,
+    speedKmh: 245,
     elapsed: 0,
   });
 
   const statusRef = useRef<GameStatus>('idle');
   const mutedRef = useRef(false);
   const themeRef = useRef(theme);
+  const userRef = useRef(user);
+  const levelConfigRef = useRef<LevelConfig>(getLevelConfig(1));
   const racersRef = useRef<Racer[]>([]);
-  const padsRef = useRef<NitroPad[]>([]);
   const shardsRef = useRef<Shard[]>([]);
   const simRef = useRef({
     roadOffset: 0,
-    elimTimer: ELIM_INTERVAL,
-    lastWholeSec: Math.ceil(ELIM_INTERVAL),
-    nitro: 35,
+    elimTimer: 7.5,
+    lastWholeSec: 8,
+    nitro: 0,
     nitroTimer: 0,
     drafting: false,
     elapsed: 0,
-    padId: 1,
-    padSpawnTimer: 0.8,
     slowMoTimer: 0,
     shakeTimer: 0,
     bannerText: '',
     bannerTimer: 0,
   });
 
-  // Strict 1-lane-per-swipe touch refs
-  const touchRef = useRef({
+  const touchRef = useRef<{
+    active: boolean;
+    startX: number;
+    startY: number;
+    swipeConsumed: boolean;
+    holdTimer: ReturnType<typeof setTimeout> | null;
+  }>({
     active: false,
     startX: 0,
     startY: 0,
     swipeConsumed: false,
+    holdTimer: null,
   });
 
   useEffect(() => {
@@ -372,10 +356,14 @@ export default function EliminatorRun() {
   }, [muted]);
 
   useEffect(() => {
+    userRef.current = user;
+  }, [user]);
+
+  useEffect(() => {
     audioRef.current = createAudioEngine();
   }, []);
 
-  // Preload all 21 GitHub WebP stickers (0.webp – 20.webp)
+  // Preload all 21 GitHub WebP stickers
   useEffect(() => {
     CAR_ROSTER.forEach((car) => {
       const img = new Image();
@@ -384,7 +372,7 @@ export default function EliminatorRun() {
         try {
           spritesRef.current[car.id] = tightCropAlpha(img);
         } catch {
-          // Fallback gracefully if canvas is tainted
+          // Fallback gracefully
         }
       };
       img.src = `${GITHUB_STICKER_BASE_URL}/${car.file}`;
@@ -411,65 +399,74 @@ export default function EliminatorRun() {
     simRef.current.nitro = 0;
     simRef.current.nitroTimer = 2.6;
     simRef.current.shakeTimer = 0.18;
+    simRef.current.bannerText = 'NITRO ENGAGED';
+    simRef.current.bannerTimer = 1.0;
     if (!mutedRef.current) audioRef.current?.nitroFire();
   }, []);
 
-  const startRace = useCallback(() => {
-    const playerSpec = CAR_ROSTER[selectedCarIdx] || CAR_ROSTER[0];
-    const pool = CAR_ROSTER.filter((_, idx) => idx !== selectedCarIdx);
-    const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 5);
-    const lineup = [playerSpec, ...shuffled];
+  const startRace = useCallback(
+    (overrideLevel?: number) => {
+      const lv = overrideLevel ?? currentLevel;
+      const cfg = getLevelConfig(lv);
+      levelConfigRef.current = cfg;
+      setCurrentLevel(lv);
+      setGuestPopupOpen(false);
 
-    // Balanced grid: player starts mid-pack, AI spread from front to back
-    const startSlots = [
-      { lane: 1, y: 0.48, baseY: 0.48 },
-      { lane: 2, y: 0.34, baseY: 0.34 },
-      { lane: 0, y: 0.42, baseY: 0.44 },
-      { lane: 3, y: 0.54, baseY: 0.55 },
-      { lane: 1, y: 0.62, baseY: 0.63 },
-      { lane: 2, y: 0.69, baseY: 0.70 },
-    ];
+      const playerSpec = CAR_ROSTER[selectedCarIdx] || CAR_ROSTER[0];
+      const pool = CAR_ROSTER.filter((_, idx) => idx !== selectedCarIdx);
+      const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 5);
+      const lineup = [playerSpec, ...shuffled];
 
-    racersRef.current = lineup.map((spec, idx) => ({
-      id: spec.id,
-      name: spec.name,
-      isPlayer: idx === 0,
-      lane: startSlots[idx].lane,
-      x: startSlots[idx].lane,
-      y: startSlots[idx].y,
-      vy: 0,
-      roll: 0,
-      alive: true,
-      accent: spec.accent,
-      sprite: spritesRef.current[spec.id] || null,
-      aiTimer: 0.8 + Math.random() * 1.4,
-      aiBaseY: startSlots[idx].baseY,
-      aiPhase: Math.random() * Math.PI * 2,
-    }));
+      const shift = cfg.aiForwardShift;
+      const startSlots = [
+        { lane: 1, y: 0.52, baseY: 0.52 },
+        { lane: 2, y: Math.max(0.24, 0.36 - shift), baseY: Math.max(0.24, 0.36 - shift) },
+        { lane: 0, y: Math.max(0.28, 0.44 - shift), baseY: Math.max(0.28, 0.44 - shift) },
+        { lane: 3, y: Math.max(0.34, 0.54 - shift), baseY: Math.max(0.34, 0.54 - shift) },
+        { lane: 1, y: Math.max(0.42, 0.62 - shift), baseY: Math.max(0.42, 0.62 - shift) },
+        { lane: 2, y: Math.max(0.50, 0.70 - shift), baseY: Math.max(0.50, 0.70 - shift) },
+      ];
 
-    padsRef.current = [];
-    shardsRef.current = [];
-    simRef.current = {
-      roadOffset: 0,
-      elimTimer: ELIM_INTERVAL,
-      lastWholeSec: Math.ceil(ELIM_INTERVAL),
-      nitro: 35,
-      nitroTimer: 0,
-      drafting: false,
-      elapsed: 0,
-      padId: 1,
-      padSpawnTimer: 0.75,
-      slowMoTimer: 0,
-      shakeTimer: 0,
-      bannerText: 'RACE LIVE',
-      bannerTimer: 1.1,
-    };
+      racersRef.current = lineup.map((spec, idx) => ({
+        id: spec.id,
+        name: spec.name,
+        isPlayer: idx === 0,
+        lane: startSlots[idx].lane,
+        x: startSlots[idx].lane,
+        y: startSlots[idx].y,
+        vy: 0,
+        roll: 0,
+        alive: true,
+        accent: spec.accent,
+        sprite: spritesRef.current[spec.id] || null,
+        aiTimer: cfg.aiWeaveMin + Math.random() * 1.1,
+        aiBaseY: startSlots[idx].baseY,
+        aiPhase: Math.random() * Math.PI * 2,
+      }));
 
-    statusRef.current = 'playing';
-    setStatus('playing');
-  }, [selectedCarIdx]);
+      shardsRef.current = [];
+      simRef.current = {
+        roadOffset: 0,
+        elimTimer: cfg.elimInterval,
+        lastWholeSec: Math.ceil(cfg.elimInterval),
+        nitro: 0,
+        nitroTimer: 0,
+        drafting: false,
+        elapsed: 0,
+        slowMoTimer: 0,
+        shakeTimer: 0,
+        bannerText: `LEVEL ${cfg.level} · ${cfg.label.toUpperCase()}`,
+        bannerTimer: 1.6,
+      };
+
+      statusRef.current = 'playing';
+      setStatus('playing');
+    },
+    [currentLevel, selectedCarIdx]
+  );
 
   const returnToGarage = useCallback(() => {
+    setGuestPopupOpen(false);
     statusRef.current = 'idle';
     setStatus('idle');
   }, []);
@@ -598,6 +595,7 @@ export default function EliminatorRun() {
 
       const isDark = themeRef.current === 'dark';
       const sim = simRef.current;
+      const cfg = levelConfigRef.current;
       const dt = sim.slowMoTimer > 0 ? rawDt * 0.35 : rawDt;
       if (sim.slowMoTimer > 0) sim.slowMoTimer = Math.max(0, sim.slowMoTimer - rawDt);
       if (sim.shakeTimer > 0) sim.shakeTimer = Math.max(0, sim.shakeTimer - rawDt);
@@ -620,7 +618,7 @@ export default function EliminatorRun() {
       ctx.fillStyle = isDark ? '#121212' : '#ffffff';
       ctx.fillRect(trackLeft, 0, trackW, ch);
 
-      const scrollSpeed = sim.nitroTimer > 0 ? 760 : 500;
+      const scrollSpeed = sim.nitroTimer > 0 ? cfg.scrollSpeed + 260 : cfg.scrollSpeed;
       if (statusRef.current === 'playing') {
         sim.elapsed += dt;
         sim.roadOffset = (sim.roadOffset + scrollSpeed * dt) % 80;
@@ -629,51 +627,31 @@ export default function EliminatorRun() {
           sim.nitroTimer = Math.max(0, sim.nitroTimer - dt);
         }
 
-        // Spawn Nitro canisters more frequently so player can reliably climb
-        sim.padSpawnTimer -= dt;
-        if (sim.padSpawnTimer <= 0) {
-          sim.padSpawnTimer = 0.95 + Math.random() * 0.55;
-          padsRef.current.push({
-            id: sim.padId++,
-            lane: Math.floor(Math.random() * LANES),
-            y: -40,
-            collected: false,
-          });
-        }
-
-        padsRef.current.forEach((pad) => {
-          pad.y += scrollSpeed * dt;
-        });
-        padsRef.current = padsRef.current.filter(
-          (p) => !p.collected && p.y < ch + 60
-        );
-
         const aliveRacers = racersRef.current.filter((r) => r.alive);
         const player = aliveRacers.find((r) => r.isPlayer);
 
-        // Player drafting & balanced pace
+        // Drafting-only Nitro charging
         sim.drafting = false;
         if (player) {
           for (const other of aliveRacers) {
             if (other.isPlayer) continue;
-            const sameLane = Math.abs(other.x - player.x) < 0.45;
+            const sameLane = Math.abs(other.x - player.x) < 0.55;
             const dy = player.y - other.y;
-            if (sameLane && dy > 0.07 && dy < 0.26) {
+            if (sameLane && dy > 0.05 && dy < 0.30) {
               sim.drafting = true;
               break;
             }
           }
 
           if (sim.drafting && sim.nitroTimer <= 0) {
-            sim.nitro = Math.min(100, sim.nitro + 42 * dt);
-            player.vy -= 0.28 * dt;
+            sim.nitro = Math.min(100, sim.nitro + cfg.draftChargeRate * dt);
+            player.vy -= 0.32 * dt;
           }
 
           if (sim.nitroTimer > 0) {
-            player.vy -= 0.65 * dt;
+            player.vy -= 0.72 * dt;
           } else {
-            // Very gentle drift so player doesn't get left behind automatically
-            player.vy += 0.015 * dt;
+            player.vy += cfg.baseDrag * dt;
           }
         }
 
@@ -690,41 +668,17 @@ export default function EliminatorRun() {
           if (!r.isPlayer) {
             r.aiTimer -= dt;
             if (r.aiTimer <= 0) {
-              r.aiTimer = 0.9 + Math.random() * 1.3;
-              const nearPad = padsRef.current.find(
-                (p) => p.y > 0 && p.y < r.y * ch && r.y * ch - p.y < 200
-              );
-              // AI only goes for Nitro ~35% of the time so player has fair shots
-              if (nearPad && Math.random() < 0.35) {
-                const step = Math.sign(nearPad.lane - r.lane);
-                r.lane = Math.max(0, Math.min(LANES - 1, r.lane + step));
-              } else if (Math.random() < 0.6) {
+              r.aiTimer = cfg.aiWeaveMin + Math.random() * 1.1;
+              if (Math.random() < cfg.aiWeaveChance) {
                 const delta = Math.random() < 0.5 ? -1 : 1;
                 r.lane = Math.max(0, Math.min(LANES - 1, r.lane + delta));
+                r.roll = (r.lane - r.x) * 0.055;
               }
-              r.roll = (r.lane - r.x) * 0.055;
             }
 
-            // AI oscillates smoothly around its assigned pack slot
             const targetY =
-              r.aiBaseY + Math.sin(sim.elapsed * 1.15 + r.aiPhase) * 0.08;
-            r.vy += (targetY - r.y) * 0.35 * dt;
-          }
-
-          // Check Nitro canister pickup
-          const rx = trackLeft + (r.x + 0.5) * laneW;
-          const ry = r.y * ch;
-          for (const pad of padsRef.current) {
-            if (pad.collected) continue;
-            const px = trackLeft + (pad.lane + 0.5) * laneW;
-            if (Math.abs(px - rx) < laneW * 0.48 && Math.abs(pad.y - ry) < 46) {
-              pad.collected = true;
-              r.vy -= r.isPlayer ? 0.34 : 0.10;
-              if (r.isPlayer) {
-                sim.nitro = Math.min(100, sim.nitro + 45);
-                if (!mutedRef.current) audioRef.current?.nitroPickup();
-              }
-            }
+              r.aiBaseY + Math.sin(sim.elapsed * (1.05 + cfg.level * 0.06) + r.aiPhase) * 0.08;
+            r.vy += (targetY - r.y) * 0.36 * dt;
           }
 
           r.y += r.vy * dt;
@@ -776,16 +730,23 @@ export default function EliminatorRun() {
             if (victim.isPlayer) {
               statusRef.current = 'eliminated';
               setStatus('eliminated');
+              if (!userRef.current) {
+                setGuestPopupOpen(true);
+              }
             } else {
               const remaining = racersRef.current.filter((r) => r.alive);
               if (remaining.length <= 1) {
                 statusRef.current = 'won';
                 setStatus('won');
-                unlockPaddockReward();
+                if (userRef.current) {
+                  recordLevelWin(cfg.level);
+                } else {
+                  setGuestPopupOpen(true);
+                }
                 if (!mutedRef.current) audioRef.current?.win();
               } else {
-                sim.elimTimer = ELIM_INTERVAL;
-                sim.lastWholeSec = Math.ceil(ELIM_INTERVAL);
+                sim.elimTimer = cfg.elimInterval;
+                sim.lastWholeSec = Math.ceil(cfg.elimInterval);
                 sim.bannerText = `${victim.name.toUpperCase()} ELIMINATED`;
                 sim.bannerTimer = 1.6;
               }
@@ -824,7 +785,7 @@ export default function EliminatorRun() {
       const aliveNow = racersRef.current.filter((r) => r.alive);
       const sortedNow = [...aliveNow].sort((a, b) => a.y - b.y);
       const lastPlace = sortedNow[sortedNow.length - 1];
-      const urgency = 1 - Math.max(0, Math.min(1, sim.elimTimer / ELIM_INTERVAL));
+      const urgency = 1 - Math.max(0, Math.min(1, sim.elimTimer / cfg.elimInterval));
       const zoneTop = ch * (0.91 - urgency * 0.13);
 
       const zoneGrad = ctx.createLinearGradient(0, zoneTop, 0, ch);
@@ -851,32 +812,26 @@ export default function EliminatorRun() {
         zoneTop + 15
       );
 
-      // 4. Cartoon Nitro Canisters
-      padsRef.current.forEach((pad) => {
-        const px = trackLeft + (pad.lane + 0.5) * laneW;
-        drawNitroCanister(ctx, px, pad.y, now);
-      });
-
-      // 5. Drafting Slipstream Lines
+      // 4. Drafting Slipstream Lines
       const player = aliveNow.find((r) => r.isPlayer);
       if (player && sim.drafting && statusRef.current === 'playing') {
         const px = trackLeft + (player.x + 0.5) * laneW;
         const py = player.y * ch;
         ctx.save();
-        ctx.strokeStyle = 'rgba(14, 165, 233, 0.55)';
-        ctx.lineWidth = 1.5;
-        ctx.setLineDash([8, 10]);
-        ctx.lineDashOffset = -sim.roadOffset * 1.5;
+        ctx.strokeStyle = 'rgba(14, 165, 233, 0.7)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([10, 10]);
+        ctx.lineDashOffset = -sim.roadOffset * 1.6;
         ctx.beginPath();
-        ctx.moveTo(px - 14, py - 70);
-        ctx.lineTo(px - 14, py - 10);
-        ctx.moveTo(px + 14, py - 70);
-        ctx.lineTo(px + 14, py - 10);
+        ctx.moveTo(px - 16, py - 82);
+        ctx.lineTo(px - 16, py - 10);
+        ctx.moveTo(px + 16, py - 82);
+        ctx.lineTo(px + 16, py - 10);
         ctx.stroke();
         ctx.restore();
       }
 
-      // 6. Racers
+      // 5. Racers
       sortedNow.forEach((r) => {
         const cx = trackLeft + (r.x + 0.5) * laneW;
         const cy = r.y * ch;
@@ -887,14 +842,14 @@ export default function EliminatorRun() {
         ctx.rotate(r.roll);
 
         if (r.isPlayer && sim.nitroTimer > 0) {
-          const flameGrad = ctx.createLinearGradient(0, 18, 0, 68);
-          flameGrad.addColorStop(0, 'rgba(56, 189, 248, 0.85)');
+          const flameGrad = ctx.createLinearGradient(0, 18, 0, 72);
+          flameGrad.addColorStop(0, 'rgba(56, 189, 248, 0.9)');
           flameGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
           ctx.fillStyle = flameGrad;
           ctx.beginPath();
-          ctx.moveTo(-12, 20);
-          ctx.lineTo(12, 20);
-          ctx.lineTo(0, 66 + Math.random() * 14);
+          ctx.moveTo(-13, 20);
+          ctx.lineTo(13, 20);
+          ctx.lineTo(0, 70 + Math.random() * 14);
           ctx.closePath();
           ctx.fill();
         }
@@ -943,10 +898,14 @@ export default function EliminatorRun() {
         }
 
         if (r.isPlayer) {
-          ctx.fillStyle = '#0ea5e9';
+          ctx.fillStyle = sim.nitro >= 100 ? '#38bdf8' : '#0ea5e9';
           ctx.font = '800 9px Inter, system-ui, sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText('YOU', 0, -targetW * 0.48);
+          ctx.fillText(
+            sim.nitro >= 100 ? 'NITRO READY' : 'YOU',
+            0,
+            -targetW * 0.48
+          );
         } else if (isLast && sim.elimTimer < 3) {
           ctx.fillStyle = '#ef4444';
           ctx.font = '800 9px Inter, system-ui, sans-serif';
@@ -957,7 +916,7 @@ export default function EliminatorRun() {
         ctx.restore();
       });
 
-      // 7. Shatter shards
+      // 6. Shatter shards
       shardsRef.current.forEach((s) => {
         s.x += s.vx * rawDt;
         s.y += s.vy * rawDt;
@@ -976,14 +935,14 @@ export default function EliminatorRun() {
       });
       shardsRef.current = shardsRef.current.filter((s) => s.life > 0);
 
-      // 8. Status banner
+      // 7. Status banner
       if (sim.bannerTimer > 0 && sim.bannerText) {
         ctx.save();
         ctx.globalAlpha = Math.min(1, sim.bannerTimer);
         ctx.fillStyle = isDark ? 'rgba(10,10,10,0.85)' : 'rgba(255,255,255,0.92)';
         ctx.strokeStyle = isDark ? '#262626' : '#e5e5e5';
         ctx.lineWidth = 1;
-        const bw = 240;
+        const bw = 260;
         const bh = 32;
         ctx.beginPath();
         ctx.roundRect(cw / 2 - bw / 2, 22, bw, bh, 999);
@@ -1004,6 +963,7 @@ export default function EliminatorRun() {
       if (hudSyncAccum >= 0.065) {
         hudSyncAccum = 0;
         const pIdx = sortedNow.findIndex((r) => r.isPlayer);
+        const baseKmh = 230 + cfg.level * 6;
         setHud({
           rank: pIdx >= 0 ? pIdx + 1 : aliveNow.length,
           aliveCount: aliveNow.length,
@@ -1011,7 +971,7 @@ export default function EliminatorRun() {
           nitro: Math.round(sim.nitro),
           nitroActive: sim.nitroTimer > 0,
           drafting: sim.drafting,
-          speedKmh: sim.nitroTimer > 0 ? 348 : sim.drafting ? 292 : 254,
+          speedKmh: sim.nitroTimer > 0 ? baseKmh + 95 : sim.drafting ? baseKmh + 36 : baseKmh,
           elapsed: sim.elapsed,
         });
       }
@@ -1021,18 +981,32 @@ export default function EliminatorRun() {
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [unlockPaddockReward]);
+  }, [recordLevelWin]);
 
-  // Strict 1-lane-per-swipe touch handlers
+  // Touch handlers: strict 1-lane-per-swipe + long-hold (280ms) to release Nitro
+  const clearHoldTimer = () => {
+    if (touchRef.current.holdTimer) {
+      clearTimeout(touchRef.current.holdTimer);
+      touchRef.current.holdTimer = null;
+    }
+  };
+
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     if (statusRef.current !== 'playing') return;
     const t = e.touches[0];
     if (!t) return;
+
+    clearHoldTimer();
     touchRef.current = {
       active: true,
       startX: t.clientX,
       startY: t.clientY,
       swipeConsumed: false,
+      holdTimer: setTimeout(() => {
+        if (touchRef.current.active && !touchRef.current.swipeConsumed) {
+          triggerNitro();
+        }
+      }, 280),
     };
   };
 
@@ -1046,17 +1020,20 @@ export default function EliminatorRun() {
     const dy = t.clientY - touchRef.current.startY;
 
     if (Math.abs(dx) >= 28 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+      clearHoldTimer();
       shiftPlayerLane(dx > 0 ? 1 : -1);
       touchRef.current.swipeConsumed = true;
     }
   };
 
   const handleTouchEnd = () => {
+    clearHoldTimer();
     touchRef.current.active = false;
     touchRef.current.swipeConsumed = false;
   };
 
   const nitroReady = hud.nitro >= 100 && !hud.nitroActive;
+  const activeCfg = getLevelConfig(currentLevel);
 
   return (
     <div className="min-h-[100dvh] bg-white dark:bg-[#121212] text-neutral-900 dark:text-neutral-50 pt-24 min-[1536px]:pt-32 pb-16 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
@@ -1068,14 +1045,14 @@ export default function EliminatorRun() {
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-[11px] font-bold uppercase tracking-widest text-neutral-600 dark:text-neutral-400 mb-2 relative overflow-hidden">
               <Flag className="w-3.5 h-3.5 text-neutral-900 dark:text-white" />
-              <span>LCP.works Paddock</span>
+              <span>LCP.works Paddock · 10 Levels</span>
               <span className="kits-exclusive-sweep absolute inset-y-0 bg-white/40 pointer-events-none" />
             </div>
             <h1 className="text-3xl sm:text-4xl font-black tracking-tight uppercase text-neutral-900 dark:text-white">
               Eliminator Run
             </h1>
             <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">
-              Outrun the elimination zone, grab Nitro canisters, and finish P1 to unlock 10% off your cart.
+              Clear Level 5 for 10% off ({paddockPromoCode}), and conquer Level 10 for a free extra Polybag.
             </p>
           </div>
 
@@ -1108,6 +1085,18 @@ export default function EliminatorRun() {
             <div className="grid grid-cols-4 gap-2 mb-3">
               <div className="rounded-xl bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 px-3 py-2.5">
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
+                  Level
+                </p>
+                <p className="text-lg font-black tabular-nums text-neutral-900 dark:text-white">
+                  LV {currentLevel}
+                  <span className="text-xs font-semibold text-neutral-400">
+                    /10
+                  </span>
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 px-3 py-2.5">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
                   Position
                 </p>
                 <p className="text-lg font-black tabular-nums text-neutral-900 dark:text-white">
@@ -1130,18 +1119,6 @@ export default function EliminatorRun() {
                   }`}
                 >
                   {hud.countdown.toFixed(1)}s
-                </p>
-              </div>
-
-              <div className="rounded-xl bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 px-3 py-2.5">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
-                  Speed
-                </p>
-                <p className="text-lg font-black tabular-nums text-neutral-900 dark:text-white">
-                  {hud.speedKmh}
-                  <span className="text-[10px] font-semibold text-neutral-400 ml-0.5">
-                    km/h
-                  </span>
                 </p>
               </div>
 
@@ -1175,21 +1152,55 @@ export default function EliminatorRun() {
               onTouchStart={handleTouchStart}
               onTouchMove={handleTouchMove}
               onTouchEnd={handleTouchEnd}
-              className="relative w-full h-[520px] sm:h-[580px] rounded-2xl overflow-hidden border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-[#0a0a0a] select-none touch-none"
+              onTouchCancel={handleTouchEnd}
+              className="relative w-full h-[540px] sm:h-[600px] rounded-2xl overflow-hidden border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-[#0a0a0a] select-none touch-none"
             >
               <canvas ref={canvasRef} className="w-full h-full block" />
 
-              {/* Start / Car Selector Overlay */}
+              {/* Start / Level & Car Selector Overlay */}
               {status === 'idle' && (
-                <div className="absolute inset-0 bg-white/90 dark:bg-neutral-950/90 backdrop-blur-md flex flex-col items-center justify-center p-5 text-center">
+                <div className="absolute inset-0 bg-white/92 dark:bg-neutral-950/92 backdrop-blur-md flex flex-col items-center justify-center p-5 text-center overflow-y-auto">
                   <span className="text-[11px] font-bold uppercase tracking-widest text-neutral-500 mb-1">
-                    6 Cars · 4 Lanes · Last Place Eliminated Every 7s
+                    Level {activeCfg.level}: {activeCfg.label} · Elim Every {activeCfg.elimInterval}s
                   </span>
-                  <h2 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-neutral-900 dark:text-white mb-4">
-                    Select Your Chassis
+                  <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-neutral-900 dark:text-white mb-3">
+                    Select Level & Chassis
                   </h2>
 
-                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 w-full max-w-lg max-h-[260px] overflow-y-auto pr-1 mb-5">
+                  {/* 10-Level Selector */}
+                  <div className="grid grid-cols-5 gap-1.5 w-full max-w-lg mb-4">
+                    {Array.from({ length: 10 }, (_, idx) => {
+                      const lv = idx + 1;
+                      const unlocked = lv <= maxUnlockedLevel;
+                      const cleared = Boolean(user) && lv <= paddockWins;
+                      const isSelected = currentLevel === lv;
+                      return (
+                        <button
+                          key={lv}
+                          type="button"
+                          disabled={!unlocked}
+                          onClick={() => setCurrentLevel(lv)}
+                          className={`py-2 px-1 rounded-lg border text-[11px] font-bold uppercase tracking-wider flex items-center justify-center gap-1 transition-all ${
+                            isSelected
+                              ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 border-neutral-900 dark:border-white'
+                              : unlocked
+                              ? 'bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 border-neutral-200 dark:border-neutral-800 hover:border-neutral-400'
+                              : 'bg-neutral-100/60 dark:bg-neutral-900/40 text-neutral-400 dark:text-neutral-600 border-neutral-200/60 dark:border-neutral-800/60 cursor-not-allowed'
+                          }`}
+                        >
+                          {!unlocked ? (
+                            <Lock className="w-3 h-3" />
+                          ) : cleared ? (
+                            <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+                          ) : null}
+                          <span>LV {lv}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Car Selector */}
+                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 w-full max-w-lg max-h-[210px] overflow-y-auto pr-1 mb-5">
                     {CAR_ROSTER.map((car, idx) => (
                       <button
                         key={car.id}
@@ -1216,55 +1227,113 @@ export default function EliminatorRun() {
 
                   <button
                     type="button"
-                    onClick={startRace}
+                    onClick={() => startRace(currentLevel)}
                     className="px-8 py-3.5 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-sm font-bold uppercase tracking-wider hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-all hover:scale-[1.02] active:scale-[0.98]"
                   >
-                    Start Eliminator Run
+                    Start Level {currentLevel}
                   </button>
                 </div>
               )}
 
-              {/* Win Overlay (Play Again + Change Chassis always available) */}
+              {/* Win Overlay */}
               {status === 'won' && (
                 <div className="absolute inset-0 bg-white/90 dark:bg-neutral-950/90 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
                   <div className="w-14 h-14 rounded-full bg-emerald-500/15 text-emerald-500 flex items-center justify-center mb-4">
                     <Trophy className="w-7 h-7" />
                   </div>
                   <p className="text-xs font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400 mb-1">
-                    P1 Survivor · Reward Unlocked
+                    Level {currentLevel} Cleared · {user ? `${paddockWins}/10 Levels` : 'Guest Run'}
                   </p>
                   <h2 className="text-3xl font-black uppercase tracking-tight text-neutral-900 dark:text-white mb-2">
                     Victory
                   </h2>
                   <p className="text-sm text-neutral-600 dark:text-neutral-400 max-w-sm mb-6">
-                    Promo code <span className="font-bold text-neutral-900 dark:text-white">PADDOCK10</span> (-10% off) is unlocked in your cart. Want another run?
+                    {!user ? (
+                      <>
+                        Great drive! Sign in or register to save your wins, unlock Levels 2–10, and earn{' '}
+                        <span className="font-mono font-bold text-neutral-900 dark:text-white">
+                          {paddockPromoCode}
+                        </span>{' '}
+                        + a free Polybag.
+                      </>
+                    ) : paddockPolybagUnlocked ? (
+                      <>
+                        All 10 levels conquered! Use code{' '}
+                        <span className="font-mono font-bold text-neutral-900 dark:text-white">
+                          {paddockPromoCode}
+                        </span>{' '}
+                        for 10% off + a free extra Polybag.
+                      </>
+                    ) : paddockDiscountUnlocked ? (
+                      <>
+                        Code{' '}
+                        <span className="font-mono font-bold text-neutral-900 dark:text-white">
+                          {paddockPromoCode}
+                        </span>{' '}
+                        (10% off) is unlocked! Clear Level 10 to unlock a free extra Polybag.
+                      </>
+                    ) : (
+                      <>
+                        Clear Level 5 to unlock 10% off (
+                        <span className="font-mono font-bold text-neutral-900 dark:text-white">
+                          {paddockPromoCode}
+                        </span>
+                        ).
+                      </>
+                    )}
                   </p>
 
                   <div className="flex flex-wrap items-center justify-center gap-3">
-                    <button
-                      type="button"
-                      onClick={startRace}
-                      className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-xs font-bold uppercase tracking-wider hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors"
-                    >
-                      <RotateCcw className="w-4 h-4" />
-                      Play Again
-                    </button>
+                    {user && currentLevel < 10 ? (
+                      <button
+                        type="button"
+                        onClick={() => startRace(currentLevel + 1)}
+                        className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-xs font-bold uppercase tracking-wider hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors"
+                      >
+                        <span>Next: Level {currentLevel + 1}</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => startRace(currentLevel)}
+                        className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-xs font-bold uppercase tracking-wider hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors"
+                      >
+                        <RotateCcw className="w-4 h-4" />
+                        Play Again
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       onClick={returnToGarage}
                       className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-neutral-900 dark:text-white text-xs font-bold uppercase tracking-wider hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-colors"
                     >
                       <SlidersHorizontal className="w-3.5 h-3.5" />
-                      Change Car
+                      Levels / Car
                     </button>
-                    <button
-                      type="button"
-                      onClick={openCart}
-                      className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-emerald-600 text-white text-xs font-bold uppercase tracking-wider hover:bg-emerald-500 transition-colors"
-                    >
-                      <ShoppingBag className="w-3.5 h-3.5" />
-                      Open Cart
-                    </button>
+
+                    {!user && (
+                      <button
+                        type="button"
+                        onClick={() => setAuthModalOpen(true)}
+                        className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-emerald-600 text-white text-xs font-bold uppercase tracking-wider hover:bg-emerald-500 transition-colors"
+                      >
+                        <UserPlus className="w-3.5 h-3.5" />
+                        Register / Sign In
+                      </button>
+                    )}
+
+                    {paddockDiscountUnlocked && (
+                      <button
+                        type="button"
+                        onClick={openCart}
+                        className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-emerald-600 text-white text-xs font-bold uppercase tracking-wider hover:bg-emerald-500 transition-colors"
+                      >
+                        <ShoppingBag className="w-3.5 h-3.5" />
+                        Open Cart
+                      </button>
+                    )}
                   </div>
                 </div>
               )}
@@ -1273,18 +1342,18 @@ export default function EliminatorRun() {
               {status === 'eliminated' && (
                 <div className="absolute inset-0 bg-white/90 dark:bg-neutral-950/90 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center">
                   <p className="text-xs font-bold uppercase tracking-widest text-red-500 mb-1">
-                    Eliminated
+                    Level {currentLevel} · Eliminated
                   </p>
                   <h2 className="text-3xl font-black uppercase tracking-tight text-neutral-900 dark:text-white mb-2">
                     Caught By The Zone
                   </h2>
                   <p className="text-sm text-neutral-500 dark:text-neutral-400 max-w-xs mb-6">
-                    Draft behind rivals and grab blue Nitro canisters to stay ahead of the red line.
+                    Tuck behind rivals to draft and charge Nitro to 100%, then fire it to stay ahead of the red line.
                   </p>
                   <div className="flex flex-wrap items-center justify-center gap-3">
                     <button
                       type="button"
-                      onClick={startRace}
+                      onClick={() => startRace(currentLevel)}
                       className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-xs font-bold uppercase tracking-wider hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors"
                     >
                       <RotateCcw className="w-4 h-4" />
@@ -1296,7 +1365,7 @@ export default function EliminatorRun() {
                       className="inline-flex items-center gap-2 px-5 py-3.5 rounded-full bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-neutral-900 dark:text-white text-xs font-bold uppercase tracking-wider hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-colors"
                     >
                       <SlidersHorizontal className="w-3.5 h-3.5" />
-                      Change Car
+                      Levels / Car
                     </button>
                   </div>
                 </div>
@@ -1346,30 +1415,72 @@ export default function EliminatorRun() {
             <div className="rounded-2xl bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-5">
               <div className="flex items-center justify-between mb-3">
                 <span className="text-xs font-bold uppercase tracking-wider text-neutral-500">
-                  Paddock Reward
+                  Paddock Rewards
                 </span>
-                {paddockRewardUnlocked ? (
-                  <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 dark:text-emerald-400">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    Unlocked
-                  </span>
-                ) : (
-                  <span className="text-xs font-semibold text-neutral-400">
-                    Finish P1
-                  </span>
-                )}
+                <span className="text-xs font-bold tabular-nums text-neutral-900 dark:text-white">
+                  {user ? `${paddockWins}/10 Cleared` : 'Guest Mode'}
+                </span>
               </div>
 
-              <p className="text-base font-bold text-neutral-900 dark:text-white">
-                10% Off Your Order
-              </p>
-              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1 leading-relaxed">
-                Survive all 5 elimination rounds to unlock code{' '}
-                <span className="font-mono font-bold text-neutral-900 dark:text-white">
-                  PADDOCK10
-                </span>{' '}
-                inside your cart drawer.
-              </p>
+              <div className="w-full h-2 rounded-full bg-neutral-200 dark:bg-neutral-800 overflow-hidden mb-4">
+                <div
+                  className="h-full bg-emerald-500 transition-all duration-300"
+                  style={{ width: `${user ? Math.min(100, (paddockWins / 10) * 100) : 0}%` }}
+                />
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-bold text-neutral-900 dark:text-white">
+                      Level 5 · 10% Off
+                    </p>
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                      Unlocks code{' '}
+                      <span className="font-mono font-bold text-neutral-900 dark:text-white">
+                        {paddockPromoCode}
+                      </span>{' '}
+                      for checkout.
+                    </p>
+                  </div>
+                  {paddockDiscountUnlocked ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                  ) : (
+                    <span className="text-[11px] font-bold tabular-nums text-neutral-400 shrink-0">
+                      {user ? `${Math.min(paddockWins, 5)}/5` : '0/5'}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-start justify-between gap-2 pt-3 border-t border-neutral-200 dark:border-neutral-800">
+                  <div>
+                    <p className="text-sm font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
+                      <Gift className="w-3.5 h-3.5 text-emerald-500" />
+                      Level 10 · Free Extra Polybag
+                    </p>
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                      Bonus Polybag included with your order.
+                    </p>
+                  </div>
+                  {paddockPolybagUnlocked ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                  ) : (
+                    <span className="text-[11px] font-bold tabular-nums text-neutral-400 shrink-0">
+                      {user ? `${Math.min(paddockWins, 10)}/10` : '0/10'}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {!user && (
+                <button
+                  type="button"
+                  onClick={() => setAuthModalOpen(true)}
+                  className="mt-4 w-full py-2.5 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-xs font-bold uppercase tracking-wider hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors"
+                >
+                  Register / Sign In To Save Progress
+                </button>
+              )}
 
               <div className="mt-4 pt-4 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-between">
                 <Link
@@ -1378,7 +1489,7 @@ export default function EliminatorRun() {
                 >
                   Browse Kits →
                 </Link>
-                {paddockRewardUnlocked && (
+                {paddockDiscountUnlocked && (
                   <button
                     type="button"
                     onClick={openCart}
@@ -1405,17 +1516,99 @@ export default function EliminatorRun() {
                 </li>
                 <li>
                   <strong className="text-neutral-900 dark:text-white">Mobile:</strong>{' '}
-                  Swipe left or right (1 lane per swipe) or use the buttons below the track.
+                  Swipe left or right (1 lane per swipe), and <strong>long-hold on the track</strong> to fire Nitro at 100%.
                 </li>
                 <li>
-                  <strong className="text-neutral-900 dark:text-white">Nitro Canisters:</strong>{' '}
-                  Grab blue N2O bottles on the track and draft behind rivals to charge Nitro to 100%.
+                  <strong className="text-neutral-900 dark:text-white">Drafting:</strong>{' '}
+                  Stay directly behind rivals to charge your Nitro bar to 100%.
                 </li>
               </ul>
             </div>
           </div>
         </div>
       </div>
+
+      {/* GUEST POST-GAME POPUP MODAL */}
+      {guestPopupOpen && !user && (
+        <div
+          className="fixed inset-0 z-[80] bg-black/65 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setGuestPopupOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 p-6 shadow-2xl relative"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setGuestPopupOpen(false)}
+              className="absolute top-4 right-4 p-1.5 text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition-colors"
+              aria-label="Close popup"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="w-12 h-12 rounded-full bg-neutral-100 dark:bg-neutral-900 flex items-center justify-center mb-4">
+              <Gift className="w-6 h-6 text-neutral-900 dark:text-white" />
+            </div>
+
+            <p className="text-[11px] font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400 mb-1">
+              Eliminator Run Rewards
+            </p>
+            <h3 className="text-2xl font-black uppercase tracking-tight text-neutral-900 dark:text-white mb-2">
+              Save Your Wins & Earn Gifts
+            </h3>
+            <p className="text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed mb-4">
+              Register or sign in to save your level progress across devices, unlock all 10 escalating levels, and claim store rewards:
+            </p>
+
+            <div className="rounded-xl bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-3.5 space-y-2 mb-6 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-neutral-900 dark:text-white">
+                  Clear Level 5
+                </span>
+                <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                  10% OFF ({paddockPromoCode})
+                </span>
+              </div>
+              <div className="flex items-center justify-between pt-2 border-t border-neutral-200 dark:border-neutral-800">
+                <span className="font-bold text-neutral-900 dark:text-white">
+                  Clear Level 10
+                </span>
+                <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                  Free Extra Polybag
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setGuestPopupOpen(false);
+                  setAuthModalOpen(true);
+                }}
+                className="w-full py-3.5 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-xs font-bold uppercase tracking-wider hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors flex items-center justify-center gap-2"
+              >
+                <UserPlus className="w-4 h-4" />
+                Register / Sign In
+              </button>
+              <button
+                type="button"
+                onClick={() => setGuestPopupOpen(false)}
+                className="w-full py-3 rounded-full bg-neutral-100 dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 text-xs font-bold uppercase tracking-wider hover:text-neutral-900 dark:hover:text-white transition-colors"
+              >
+                Continue as Guest
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* EXISTING SITE AUTH MODAL */}
+      <AuthModal
+        isOpen={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+      />
     </div>
   );
 }
