@@ -24,7 +24,7 @@ import { Link } from '@/lib/router';
 import AuthModal from '@/components/AuthModal';
 
 /* =========================================================
-   GITHUB WEBP ASSET CONFIG (0.webp – 20.webp)
+   GITHUB WEBP ASSET CONFIG (0.webp – 20.webp -> Car 1 – Car 21)
    ========================================================= */
 
 const GITHUB_STICKER_BASE_URL =
@@ -38,27 +38,27 @@ interface CarSpec {
 }
 
 const CAR_ROSTER: CarSpec[] = [
-  { id: 'car-0', name: 'Spec #00', file: '0.webp', accent: '#1d4ed8' },
-  { id: 'car-1', name: 'Spec #01', file: '1.webp', accent: '#0284c7' },
-  { id: 'car-2', name: 'Spec #02', file: '2.webp', accent: '#dc2626' },
-  { id: 'car-3', name: 'Spec #03', file: '3.webp', accent: '#1e3a8a' },
-  { id: 'car-4', name: 'Spec #04', file: '4.webp', accent: '#ca8a04' },
-  { id: 'car-5', name: 'Spec #05', file: '5.webp', accent: '#525252' },
-  { id: 'car-6', name: 'Spec #06', file: '6.webp', accent: '#b91c1c' },
-  { id: 'car-7', name: 'Spec #07', file: '7.webp', accent: '#991b1b' },
-  { id: 'car-8', name: 'Spec #08', file: '8.webp', accent: '#15803d' },
-  { id: 'car-9', name: 'Spec #09', file: '9.webp', accent: '#404040' },
-  { id: 'car-10', name: 'Spec #10', file: '10.webp', accent: '#ea580c' },
-  { id: 'car-11', name: 'Spec #11', file: '11.webp', accent: '#7f1d1d' },
-  { id: 'car-12', name: 'Spec #12', file: '12.webp', accent: '#262626' },
-  { id: 'car-13', name: 'Spec #13', file: '13.webp', accent: '#2563eb' },
-  { id: 'car-14', name: 'Spec #14', file: '14.webp', accent: '#dc2626' },
-  { id: 'car-15', name: 'Spec #15', file: '15.webp', accent: '#525252' },
-  { id: 'car-16', name: 'Spec #16', file: '16.webp', accent: '#059669' },
-  { id: 'car-17', name: 'Spec #17', file: '17.webp', accent: '#7c3aed' },
-  { id: 'car-18', name: 'Spec #18', file: '18.webp', accent: '#f97316' },
-  { id: 'car-19', name: 'Spec #19', file: '19.webp', accent: '#e11d48' },
-  { id: 'car-20', name: 'Spec #20', file: '20.webp', accent: '#0ea5e9' },
+  { id: 'car-0', name: 'Car 1', file: '0.webp', accent: '#1d4ed8' },
+  { id: 'car-1', name: 'Car 2', file: '1.webp', accent: '#0284c7' },
+  { id: 'car-2', name: 'Car 3', file: '2.webp', accent: '#dc2626' },
+  { id: 'car-3', name: 'Car 4', file: '3.webp', accent: '#1e3a8a' },
+  { id: 'car-4', name: 'Car 5', file: '4.webp', accent: '#ca8a04' },
+  { id: 'car-5', name: 'Car 6', file: '5.webp', accent: '#525252' },
+  { id: 'car-6', name: 'Car 7', file: '6.webp', accent: '#b91c1c' },
+  { id: 'car-7', name: 'Car 8', file: '7.webp', accent: '#991b1b' },
+  { id: 'car-8', name: 'Car 9', file: '8.webp', accent: '#15803d' },
+  { id: 'car-9', name: 'Car 10', file: '9.webp', accent: '#404040' },
+  { id: 'car-10', name: 'Car 11', file: '10.webp', accent: '#ea580c' },
+  { id: 'car-11', name: 'Car 12', file: '11.webp', accent: '#7f1d1d' },
+  { id: 'car-12', name: 'Car 13', file: '12.webp', accent: '#262626' },
+  { id: 'car-13', name: 'Car 14', file: '13.webp', accent: '#2563eb' },
+  { id: 'car-14', name: 'Car 15', file: '14.webp', accent: '#dc2626' },
+  { id: 'car-15', name: 'Car 16', file: '15.webp', accent: '#525252' },
+  { id: 'car-16', name: 'Car 17', file: '16.webp', accent: '#059669' },
+  { id: 'car-17', name: 'Car 18', file: '17.webp', accent: '#7c3aed' },
+  { id: 'car-18', name: 'Car 19', file: '18.webp', accent: '#f97316' },
+  { id: 'car-19', name: 'Car 20', file: '19.webp', accent: '#e11d48' },
+  { id: 'car-20', name: 'Car 21', file: '20.webp', accent: '#0ea5e9' },
 ];
 
 /* =========================================================
@@ -79,7 +79,7 @@ interface LevelConfig {
 
 function getLevelConfig(level: number): LevelConfig {
   const lv = Math.max(1, Math.min(10, level));
-  const t = (lv - 1) / 9; // 0.0 at Lv 1 -> 1.0 at Lv 10
+  const t = (lv - 1) / 9;
 
   const labels = [
     'Warm-Up',
@@ -97,13 +97,13 @@ function getLevelConfig(level: number): LevelConfig {
   return {
     level: lv,
     label: labels[lv - 1],
-    elimInterval: Number((7.5 - t * 2.7).toFixed(1)), // 7.5s -> 4.8s
-    scrollSpeed: Math.round(460 + t * 190),           // 460 -> 650
-    draftChargeRate: Math.round(64 - t * 24),         // 64/s -> 40/s
-    baseDrag: 0.007 + t * 0.022,                      // 0.007 -> 0.029
-    aiWeaveMin: 1.35 - t * 0.7,                       // 1.35s -> 0.65s
-    aiWeaveChance: 0.42 + t * 0.36,                   // 42% -> 78%
-    aiForwardShift: t * 0.09,                         // AI sits slightly further ahead at high levels
+    elimInterval: Number((7.5 - t * 2.7).toFixed(1)),
+    scrollSpeed: Math.round(460 + t * 190),
+    draftChargeRate: Math.round(64 - t * 24),
+    baseDrag: 0.007 + t * 0.022,
+    aiWeaveMin: 1.35 - t * 0.7,
+    aiWeaveChance: 0.42 + t * 0.36,
+    aiForwardShift: t * 0.09,
   };
 }
 
@@ -286,13 +286,11 @@ export default function EliminatorRun() {
   const [currentLevel, setCurrentLevel] = useState(1);
   const [muted, setMuted] = useState(false);
 
-  // Guest post-game prompt & AuthModal state
   const [guestPopupOpen, setGuestPopupOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
   const maxUnlockedLevel = user ? Math.min(10, paddockWins + 1) : 1;
 
-  // Keep selected level valid when user logs in/out
   useEffect(() => {
     if (!user) {
       setCurrentLevel(1);
@@ -1153,85 +1151,99 @@ export default function EliminatorRun() {
               onTouchMove={handleTouchMove}
               onTouchEnd={handleTouchEnd}
               onTouchCancel={handleTouchEnd}
-              className="relative w-full h-[540px] sm:h-[600px] rounded-2xl overflow-hidden border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-[#0a0a0a] select-none touch-none"
+              className={`relative w-full h-[540px] sm:h-[600px] rounded-2xl overflow-hidden border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-[#0a0a0a] select-none ${
+                status === 'playing' ? 'touch-none' : ''
+              }`}
             >
               <canvas ref={canvasRef} className="w-full h-full block" />
 
               {/* Start / Level & Car Selector Overlay */}
               {status === 'idle' && (
-                <div className="absolute inset-0 bg-white/92 dark:bg-neutral-950/92 backdrop-blur-md flex flex-col items-center justify-center p-5 text-center overflow-y-auto">
-                  <span className="text-[11px] font-bold uppercase tracking-widest text-neutral-500 mb-1">
-                    Level {activeCfg.level}: {activeCfg.label} · Elim Every {activeCfg.elimInterval}s
-                  </span>
-                  <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-neutral-900 dark:text-white mb-3">
-                    Select Level & Chassis
-                  </h2>
+                <div className="absolute inset-0 bg-white/92 dark:bg-neutral-950/92 backdrop-blur-md flex flex-col items-center justify-between p-5 text-center">
+                  <div className="w-full max-w-lg shrink-0">
+                    <span className="text-[11px] font-bold uppercase tracking-widest text-neutral-500 block mb-1">
+                      Level {activeCfg.level}: {activeCfg.label} · Elim Every {activeCfg.elimInterval}s
+                    </span>
+                    <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-neutral-900 dark:text-white mb-3">
+                      Select Level & Chassis
+                    </h2>
 
-                  {/* 10-Level Selector */}
-                  <div className="grid grid-cols-5 gap-1.5 w-full max-w-lg mb-4">
-                    {Array.from({ length: 10 }, (_, idx) => {
-                      const lv = idx + 1;
-                      const unlocked = lv <= maxUnlockedLevel;
-                      const cleared = Boolean(user) && lv <= paddockWins;
-                      const isSelected = currentLevel === lv;
-                      return (
+                    {/* 10-Level Selector */}
+                    <div className="grid grid-cols-5 gap-1.5 w-full">
+                      {Array.from({ length: 10 }, (_, idx) => {
+                        const lv = idx + 1;
+                        const unlocked = lv <= maxUnlockedLevel;
+                        const cleared = Boolean(user) && lv <= paddockWins;
+                        const isSelected = currentLevel === lv;
+                        return (
+                          <button
+                            key={lv}
+                            type="button"
+                            disabled={!unlocked}
+                            onClick={() => setCurrentLevel(lv)}
+                            className={`py-2 px-1 rounded-lg border text-[11px] font-bold uppercase tracking-wider flex items-center justify-center gap-1 transition-all ${
+                              isSelected
+                                ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 border-neutral-900 dark:border-white'
+                                : unlocked
+                                ? 'bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 border-neutral-200 dark:border-neutral-800 hover:border-neutral-400'
+                                : 'bg-neutral-100/60 dark:bg-neutral-900/40 text-neutral-400 dark:text-neutral-600 border-neutral-200/60 dark:border-neutral-800/60 cursor-not-allowed'
+                            }`}
+                          >
+                            {!unlocked ? (
+                              <Lock className="w-3 h-3" />
+                            ) : cleared ? (
+                              <CheckCircle2 className="w-3 h-3 text-emerald-500" />
+                            ) : null}
+                            <span>LV {lv}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Scrollable Car Selector (data-lenis-prevent allows native wheel + touch scroll) */}
+                  <div
+                    data-lenis-prevent
+                    onWheel={(e) => e.stopPropagation()}
+                    onTouchMove={(e) => e.stopPropagation()}
+                    className="flex-1 min-h-0 w-full max-w-lg my-3 overflow-y-auto overscroll-contain touch-pan-y pr-1"
+                    style={{ WebkitOverflowScrolling: 'touch' }}
+                  >
+                    <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                      {CAR_ROSTER.map((car, idx) => (
                         <button
-                          key={lv}
+                          key={car.id}
                           type="button"
-                          disabled={!unlocked}
-                          onClick={() => setCurrentLevel(lv)}
-                          className={`py-2 px-1 rounded-lg border text-[11px] font-bold uppercase tracking-wider flex items-center justify-center gap-1 transition-all ${
-                            isSelected
-                              ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 border-neutral-900 dark:border-white'
-                              : unlocked
-                              ? 'bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 border-neutral-200 dark:border-neutral-800 hover:border-neutral-400'
-                              : 'bg-neutral-100/60 dark:bg-neutral-900/40 text-neutral-400 dark:text-neutral-600 border-neutral-200/60 dark:border-neutral-800/60 cursor-not-allowed'
+                          onClick={() => setSelectedCarIdx(idx)}
+                          className={`p-2 rounded-xl border flex flex-col items-center gap-1 transition-all ${
+                            selectedCarIdx === idx
+                              ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 border-neutral-900 dark:border-white shadow-sm'
+                              : 'bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 border-neutral-200 dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-600'
                           }`}
                         >
-                          {!unlocked ? (
-                            <Lock className="w-3 h-3" />
-                          ) : cleared ? (
-                            <CheckCircle2 className="w-3 h-3 text-emerald-500" />
-                          ) : null}
-                          <span>LV {lv}</span>
+                          <img
+                            src={`${GITHUB_STICKER_BASE_URL}/${car.file}`}
+                            alt={car.name}
+                            className="w-14 h-9 object-contain pointer-events-none"
+                            loading="lazy"
+                          />
+                          <span className="text-[10px] font-bold uppercase tracking-wider truncate w-full text-center">
+                            {car.name}
+                          </span>
                         </button>
-                      );
-                    })}
+                      ))}
+                    </div>
                   </div>
 
-                  {/* Car Selector */}
-                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 w-full max-w-lg max-h-[210px] overflow-y-auto pr-1 mb-5">
-                    {CAR_ROSTER.map((car, idx) => (
-                      <button
-                        key={car.id}
-                        type="button"
-                        onClick={() => setSelectedCarIdx(idx)}
-                        className={`p-2 rounded-xl border flex flex-col items-center gap-1 transition-all ${
-                          selectedCarIdx === idx
-                            ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 border-neutral-900 dark:border-white shadow-sm'
-                            : 'bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 border-neutral-200 dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-600'
-                        }`}
-                      >
-                        <img
-                          src={`${GITHUB_STICKER_BASE_URL}/${car.file}`}
-                          alt={car.name}
-                          className="w-14 h-9 object-contain pointer-events-none"
-                          loading="lazy"
-                        />
-                        <span className="text-[10px] font-bold uppercase tracking-wider truncate w-full text-center">
-                          {car.name}
-                        </span>
-                      </button>
-                    ))}
+                  <div className="shrink-0 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => startRace(currentLevel)}
+                      className="px-8 py-3.5 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-sm font-bold uppercase tracking-wider hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-all hover:scale-[1.02] active:scale-[0.98]"
+                    >
+                      Start Level {currentLevel}
+                    </button>
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={() => startRace(currentLevel)}
-                    className="px-8 py-3.5 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-sm font-bold uppercase tracking-wider hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-all hover:scale-[1.02] active:scale-[0.98]"
-                  >
-                    Start Level {currentLevel}
-                  </button>
                 </div>
               )}
 
