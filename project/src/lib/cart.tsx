@@ -21,12 +21,16 @@ type CartContextValue = {
   subtotal: number;
   formattedSubtotal: string;
   formatPrice: (usdAmount: number) => string;
+  paddockRewardUnlocked: boolean;
+  paddockPromoCode: string;
+  unlockPaddockReward: () => void;
 };
 
 const CartContext = createContext<CartContextValue | null>(null);
 const STORAGE_KEY = 'monochrome-cart';
+const PADDOCK_REWARD_KEY = 'lcp-paddock-reward-unlocked';
+const PADDOCK_PROMO_CODE = 'PADDOCK10';
 
-// 安全提取純文字顏色名，防止任何 Object 導致 React Error #31
 function sanitizeColorString(raw: unknown): string {
   if (!raw) return 'standard';
   if (typeof raw === 'string') return raw.trim() || 'standard';
@@ -41,6 +45,13 @@ function sanitizeColorString(raw: unknown): string {
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ExtendedCartItem[]>([]);
   const [isOpen, setIsOpen] = useState(false);
+  const [paddockRewardUnlocked, setPaddockRewardUnlocked] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(PADDOCK_REWARD_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
 
   const { formatPrice } = useCurrency();
 
@@ -50,7 +61,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
       if (stored) {
         const parsed = JSON.parse(stored) as ExtendedCartItem[];
         if (Array.isArray(parsed)) {
-          // 清洗舊有 localStorage 壞資料（確保 quantity 係數字、selectedColor 係純字串）
           const cleaned = parsed
             .filter((item) => item && item.product && typeof item.quantity === 'number' && item.quantity > 0)
             .map((item) => {
@@ -73,6 +83,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
   }, [items]);
+
+  const unlockPaddockReward = useCallback(() => {
+    setPaddockRewardUnlocked(true);
+    try {
+      localStorage.setItem(PADDOCK_REWARD_KEY, 'true');
+    } catch {
+      // Ignore storage restrictions.
+    }
+  }, []);
 
   const addItem = useCallback((product: Product, quantity = 1, customColor?: string) => {
     if (!product || !product.id) return;
@@ -171,6 +190,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
         subtotal: subtotalUSD,
         formattedSubtotal,
         formatPrice,
+        paddockRewardUnlocked,
+        paddockPromoCode: PADDOCK_PROMO_CODE,
+        unlockPaddockReward,
       }}
     >
       {children}
