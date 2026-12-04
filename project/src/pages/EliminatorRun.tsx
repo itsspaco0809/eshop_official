@@ -2,8 +2,6 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import {
   Flag,
   Zap,
-  Volume2,
-  VolumeX,
   RotateCcw,
   Trophy,
   ShoppingBag,
@@ -581,87 +579,6 @@ function drawClassicBlackBomb(
 }
 
 /* =========================================================
-   PROCEDURAL WEB AUDIO SFX
-   ========================================================= */
-
-function createAudioEngine() {
-  let ctx: AudioContext | null = null;
-
-  const ensure = () => {
-    if (!ctx && typeof window !== 'undefined') {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext })
-          .webkitAudioContext;
-      if (AudioCtx) ctx = new AudioCtx();
-    }
-    if (ctx && ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
-    }
-    return ctx;
-  };
-
-  const tone = (
-    freq: number,
-    endFreq: number,
-    dur: number,
-    type: OscillatorType,
-    vol: number
-  ) => {
-    const c = ensure();
-    if (!c) return;
-    const osc = c.createOscillator();
-    const gain = c.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, c.currentTime);
-    osc.frequency.exponentialRampToValueAtTime(
-      Math.max(20, endFreq),
-      c.currentTime + dur
-    );
-    gain.gain.setValueAtTime(vol, c.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
-    osc.connect(gain);
-    gain.connect(c.destination);
-    osc.start();
-    osc.stop(c.currentTime + dur);
-  };
-
-  return {
-    laneShift: () => tone(240, 390, 0.07, 'triangle', 0.08),
-    nitroPickup: () => {
-      tone(520, 960, 0.14, 'sine', 0.12);
-      setTimeout(() => tone(780, 1280, 0.12, 'triangle', 0.09), 50);
-    },
-    goldPickup: () => {
-      tone(660, 1180, 0.14, 'sine', 0.14);
-      setTimeout(() => tone(990, 1560, 0.16, 'triangle', 0.12), 60);
-    },
-    boostPad: () => tone(420, 880, 0.18, 'triangle', 0.1),
-    nitroFire: () => tone(180, 680, 0.34, 'sawtooth', 0.11),
-    bossNitro: () => tone(130, 440, 0.28, 'sawtooth', 0.07),
-    bombHit: () => {
-      tone(140, 45, 0.22, 'sawtooth', 0.12);
-      tone(280, 75, 0.15, 'triangle', 0.09);
-    },
-    laneAlert: () => {
-      tone(620, 480, 0.12, 'square', 0.07);
-      setTimeout(() => tone(620, 480, 0.12, 'square', 0.07), 150);
-    },
-    tick: (urgent: boolean) =>
-      tone(urgent ? 880 : 540, urgent ? 880 : 540, 0.05, 'square', 0.05),
-    eliminate: () => {
-      tone(190, 42, 0.42, 'sine', 0.18);
-      tone(320, 68, 0.3, 'triangle', 0.11);
-    },
-    win: () => {
-      tone(523.25, 523.25, 0.12, 'triangle', 0.12);
-      setTimeout(() => tone(659.25, 659.25, 0.12, 'triangle', 0.12), 110);
-      setTimeout(() => tone(783.99, 1046.5, 0.3, 'triangle', 0.14), 220);
-    },
-  };
-}
-
-/* =========================================================
    MAIN COMPONENT
    ========================================================= */
 
@@ -682,14 +599,12 @@ export default function EliminatorRun() {
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const audioRef = useRef<ReturnType<typeof createAudioEngine> | null>(null);
   const spritesRef = useRef<Record<string, HTMLCanvasElement>>({});
 
   const [status, setStatus] = useState<GameStatus>('idle');
   const [garageTab, setGarageTab] = useState<GarageTab>('levels');
   const [selectedCarIdx, setSelectedCarIdx] = useState(0);
   const [currentLevel, setCurrentLevel] = useState(1);
-  const [muted, setMuted] = useState(false);
 
   const [guestPopupOpen, setGuestPopupOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -725,7 +640,6 @@ export default function EliminatorRun() {
   });
 
   const statusRef = useRef<GameStatus>('idle');
-  const mutedRef = useRef(false);
   const themeRef = useRef(theme);
   const userRef = useRef(user);
   const levelConfigRef = useRef<LevelConfig>(getLevelConfig(1));
@@ -780,16 +694,8 @@ export default function EliminatorRun() {
   }, [theme]);
 
   useEffect(() => {
-    mutedRef.current = muted;
-  }, [muted]);
-
-  useEffect(() => {
     userRef.current = user;
   }, [user]);
-
-  useEffect(() => {
-    audioRef.current = createAudioEngine();
-  }, []);
 
   useEffect(() => {
     CAR_ROSTER.forEach((car) => {
@@ -816,7 +722,6 @@ export default function EliminatorRun() {
     if (nextLane !== player.lane) {
       player.lane = nextLane;
       player.roll = delta > 0 ? 0.075 : -0.075;
-      if (!mutedRef.current) audioRef.current?.laneShift();
     }
   }, []);
 
@@ -839,7 +744,6 @@ export default function EliminatorRun() {
     simRef.current.shakeTimer = 0.16;
     simRef.current.bannerText = `NITRO (${totalDur}s)`;
     simRef.current.bannerTimer = 0.9;
-    if (!mutedRef.current) audioRef.current?.nitroFire();
   }, []);
 
   const startRace = useCallback(
@@ -1216,7 +1120,6 @@ export default function EliminatorRun() {
                 sim.laneWarnTimer = 2.0;
                 sim.bannerText = 'WARNING · LANE 4 CLOSING';
                 sim.bannerTimer = 1.8;
-                if (!mutedRef.current) audioRef.current?.laneAlert();
               } else {
                 sim.laneClosed = false;
                 sim.lanePhaseTimer = 7.0;
@@ -1395,7 +1298,6 @@ export default function EliminatorRun() {
                 if (r.aiNitro >= 100 && r.y > 0.28) {
                   r.aiNitro = 0;
                   r.aiNitroTimer = 1.4;
-                  if (!mutedRef.current) audioRef.current?.bossNitro();
                 }
               }
             }
@@ -1449,9 +1351,6 @@ export default function EliminatorRun() {
                   if (c.isGold) {
                     sim.bannerText = 'GOLD N2O · +85% NITRO';
                     sim.bannerTimer = 1.0;
-                    if (!mutedRef.current) audioRef.current?.goldPickup();
-                  } else {
-                    if (!mutedRef.current) audioRef.current?.nitroPickup();
                   }
                 } else {
                   r.slowTimer = 0;
@@ -1473,9 +1372,6 @@ export default function EliminatorRun() {
                 r.slowTimer = 0;
                 r.boostPadTimer = 0.55;
                 r.vy = Math.min(r.vy, -0.28);
-                if (r.isPlayer && !mutedRef.current) {
-                  audioRef.current?.boostPad();
-                }
               }
             }
           }
@@ -1506,9 +1402,6 @@ export default function EliminatorRun() {
                     ? 'NITRO DEFLECTED BOMB!'
                     : 'BOMB HIT · BOOST TO RECOVER';
                   sim.bannerTimer = 1.0;
-                  if (!mutedRef.current) audioRef.current?.bombHit();
-                } else {
-                  if (!mutedRef.current) audioRef.current?.bombHit();
                 }
                 spawnBombBlast(bx, b.y, laneW);
               }
@@ -1544,7 +1437,6 @@ export default function EliminatorRun() {
         const whole = Math.ceil(sim.elimTimer);
         if (whole !== sim.lastWholeSec && whole > 0 && whole <= 3) {
           sim.lastWholeSec = whole;
-          if (!mutedRef.current) audioRef.current?.tick(whole === 1);
         }
 
         if (sim.elimTimer <= 0) {
@@ -1557,7 +1449,6 @@ export default function EliminatorRun() {
             spawnEliminationEffect(vx, vy, laneW, victim);
             sim.slowMoTimer = 0.38;
             sim.shakeTimer = 0.2;
-            if (!mutedRef.current) audioRef.current?.eliminate();
 
             if (victim.isPlayer) {
               statusRef.current = 'eliminated';
@@ -1575,7 +1466,6 @@ export default function EliminatorRun() {
                 } else {
                   setGuestPopupOpen(true);
                 }
-                if (!mutedRef.current) audioRef.current?.win();
               } else {
                 sim.elimTimer = cfg.elimInterval;
                 sim.lastWholeSec = Math.ceil(cfg.elimInterval);
@@ -2066,48 +1956,24 @@ export default function EliminatorRun() {
   ).length;
 
   return (
-    <div className="min-h-[100dvh] bg-white dark:bg-[#121212] text-neutral-900 dark:text-neutral-50 pt-20 sm:pt-24 min-[1536px]:pt-32 pb-10 sm:pb-16 px-3 sm:px-6 lg:px-8 relative overflow-hidden">
-      <div className="bg-grain pointer-events-none fixed inset-0 opacity-20 dark:opacity-15" />
-
-      <div className="max-w-5xl mx-auto relative z-10">
-        {/* Header Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4 sm:mb-6">
-          <div>
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-[10px] sm:text-[11px] font-bold uppercase tracking-widest text-neutral-600 dark:text-neutral-400 mb-1.5 sm:mb-2 relative overflow-hidden">
-              <Flag className="w-3.5 h-3.5 text-neutral-900 dark:text-white" />
-              <span>LCP.works Paddock · 20 Levels</span>
-              <span className="kits-exclusive-sweep absolute inset-y-0 bg-white/40 pointer-events-none" />
-            </div>
-            <h1 className="text-2xl sm:text-4xl font-black tracking-tight uppercase text-neutral-900 dark:text-white">
+    <div className="bg-white dark:bg-neutral-950 min-h-screen text-neutral-900 dark:text-neutral-100 transition-colors duration-200">
+      {/* Header Banner matching Kits / Store / Admin page style */}
+      <div className="pt-16 md:pt-20 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/30">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-8 md:pt-16 md:pb-10">
+          <div className="flex items-center gap-3 mb-2">
+            <Flag className="w-7 h-7 text-neutral-900 dark:text-white" />
+            <h1 className="text-4xl md:text-5xl font-bold text-neutral-900 dark:text-white tracking-tight">
               Eliminator Run
             </h1>
-            <p className="hidden sm:block text-sm text-neutral-500 dark:text-neutral-400 mt-1">
-              Lv 10: 1× Polybag w/ next purchase · Lv 15: 2× Polybags w/ next purchase · Lv 20: 10% off ({paddockPromoCode}).
-            </p>
           </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setMuted((m) => !m)}
-              className="p-2 sm:p-2.5 rounded-full bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-neutral-700 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white transition-colors"
-              aria-label={muted ? 'Unmute sound' : 'Mute sound'}
-            >
-              {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-            </button>
-
-            <button
-              type="button"
-              onClick={openCart}
-              className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-xs font-bold uppercase tracking-wider hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors"
-            >
-              <ShoppingBag className="w-3.5 h-3.5" />
-              <span>Cart</span>
-            </button>
-          </div>
+          <p className="text-neutral-500 dark:text-neutral-400">
+            20 stages · Outrun the zone to win prizes
+          </p>
         </div>
+      </div>
 
-        {/* Main Grid */}
+      {/* Main Content */}
+      <div className="max-w-5xl mx-auto px-3 sm:px-6 lg:px-8 py-8 sm:py-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
           {/* Game Stage */}
           <div className="lg:col-span-8 flex flex-col">
@@ -2191,7 +2057,7 @@ export default function EliminatorRun() {
             >
               <canvas ref={canvasRef} className="w-full h-full block" />
 
-              {/* UPGRADED PADDOCK GARAGE & TELEMETRY OVERLAY */}
+              {/* PADDOCK GARAGE & TELEMETRY OVERLAY */}
               {status === 'idle' && (
                 <div className="absolute inset-0 bg-gradient-to-b from-white/96 via-white/94 to-neutral-100/96 dark:from-[#0c0d10]/96 dark:via-[#090a0c]/95 dark:to-black/97 backdrop-blur-xl flex flex-col justify-between p-4 sm:p-6">
                   {/* Top Bar: Active Telemetry Header + Segmented Tabs */}
@@ -2220,7 +2086,7 @@ export default function EliminatorRun() {
                         <img
                           src={`${GITHUB_STICKER_BASE_URL}/${selectedCar.file}`}
                           alt={selectedCar.name}
-                          className="w-11 h-7 object-contain"
+                          className="w-12 h-8 object-contain"
                         />
                         <div className="text-left">
                           <p className="text-[11px] font-black uppercase tracking-wider text-neutral-900 dark:text-white leading-tight">
@@ -2340,7 +2206,7 @@ export default function EliminatorRun() {
                               type="button"
                               disabled={!carUnlocked}
                               onClick={() => setSelectedCarIdx(idx)}
-                              className={`p-3 rounded-2xl border flex flex-col justify-between gap-2.5 text-left transition-all ${
+                              className={`group p-3 rounded-2xl border flex flex-col justify-between gap-2 text-left transition-all ${
                                 isSelected
                                   ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 border-neutral-900 dark:border-white shadow-lg ring-2 ring-neutral-900/20 dark:ring-white/30'
                                   : carUnlocked
@@ -2363,13 +2229,13 @@ export default function EliminatorRun() {
                                 </span>
                               </div>
 
-                              {/* Larger Car Sticker Showcase */}
-                              <div className="relative w-full h-16 sm:h-20 flex items-center justify-center rounded-xl bg-neutral-100/70 dark:bg-neutral-950/70 px-2">
+                              {/* Full-width Sticker Showcase without dark gray inner box */}
+                              <div className="relative w-full h-24 sm:h-28 flex items-center justify-center">
                                 <img
                                   src={`${GITHUB_STICKER_BASE_URL}/${car.file}`}
                                   alt={car.name}
-                                  className={`max-h-14 sm:max-h-16 w-auto object-contain pointer-events-none transition-transform ${
-                                    isSelected ? 'scale-110' : 'group-hover:scale-105'
+                                  className={`w-full h-full object-contain pointer-events-none transition-transform duration-200 ${
+                                    isSelected ? 'scale-105' : 'group-hover:scale-105'
                                   } ${!carUnlocked ? 'opacity-25 grayscale' : ''}`}
                                   loading="lazy"
                                 />
