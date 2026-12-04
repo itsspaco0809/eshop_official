@@ -64,9 +64,13 @@ const CAR_ROSTER: CarSpec[] = [
 ];
 
 /* =========================================================
-   20-LEVEL DIFFICULTY CURVE
-   - Levels 1–10 preserve the tuned progression (Lv 10 = Bomb Blitz)
-   - Levels 11–20 escalate speed, rival Nitro & bomb blitz
+   20-LEVEL DIFFICULTY & MECHANICS CURVE
+   - Lv 6+: Blue N2O canisters
+   - Lv 9: Rivals use Nitro
+   - Lv 10+: Classic black bombs
+   - Lv 11+: Glowing floor Boost Pad strips (0.5s surge)
+   - Lv 13+: Gold N2O canisters (+85% Nitro, flanked by bombs)
+   - Lv 15+: Dynamic 4-lane -> 3-lane track narrowing mid-race
    ========================================================= */
 
 interface LevelConfig {
@@ -85,6 +89,9 @@ interface LevelConfig {
   laneNitroSpawn: boolean;
   aiCanNitro: boolean;
   hasBombs: boolean;
+  hasBoostPads: boolean;
+  hasGoldNitro: boolean;
+  hasLaneNarrowing: boolean;
 }
 
 function getLevelConfig(level: number): LevelConfig {
@@ -101,10 +108,19 @@ function getLevelConfig(level: number): LevelConfig {
     'Grand Prix',
     'Championship',
     'Bomb Blitz',
+    'Boost Surge',
+    'Turbo Grid',
+    'Gold Rush',
+    'Risk & Reward',
+    'Chicane Squeeze',
+    '3-Lane Brawl',
+    'Overdrive 17',
+    'Overdrive 18',
+    'Overdrive 19',
+    'Grand Finale',
   ];
 
-  const label =
-    lv <= 10 ? baseLabels[lv - 1] : `Overdrive ${lv - 10}`;
+  const label = baseLabels[lv - 1] || `Level ${lv}`;
 
   if (lv <= 10) {
     const effectiveIdx = lv <= 5 ? lv - 1 : lv <= 9 ? lv : 9.3;
@@ -127,27 +143,32 @@ function getLevelConfig(level: number): LevelConfig {
       laneNitroSpawn: lv >= 6,
       aiCanNitro: lv === 9,
       hasBombs: isLevel10,
+      hasBoostPads: false,
+      hasGoldNitro: false,
+      hasLaneNarrowing: false,
     };
   }
 
-  // Levels 11–20 progression toward Level 20 finale
   const u = (lv - 10) / 10; // 0.1 -> 1.0
   return {
     level: lv,
     label,
-    elimInterval: Number((5.5 - u * 1.1).toFixed(1)),     // 5.5s -> 4.4s
-    scrollSpeed: Math.round(610 + u * 130),               // 610 -> 740
-    draftChargeRate: Math.round(49 - u * 11),             // 49/s -> 38/s
-    nitroDuration: Number((1.8 - u * 0.55).toFixed(2)),   // 1.8s -> 1.25s
-    playerStartY: Number((0.67 + u * 0.08).toFixed(3)),   // 0.67 -> 0.75
-    baseDrag: 0.029 + u * 0.014,
-    aiWeaveMin: Number((0.68 - u * 0.28).toFixed(2)),     // 0.68s -> 0.40s
-    aiWeaveChance: Number((0.76 + u * 0.18).toFixed(2)),  // 76% -> 94%
+    elimInterval: Number((5.5 - u * 1.0).toFixed(1)),
+    scrollSpeed: Math.round(610 + u * 120),
+    draftChargeRate: Math.round(49 - u * 10),
+    nitroDuration: Number((1.8 - u * 0.5).toFixed(2)),
+    playerStartY: Number((0.67 + u * 0.07).toFixed(3)),
+    baseDrag: 0.029 + u * 0.013,
+    aiWeaveMin: Number((0.68 - u * 0.26).toFixed(2)),
+    aiWeaveChance: Number((0.76 + u * 0.18).toFixed(2)),
     aiForwardShift: Number((0.15 + u * 0.05).toFixed(3)),
-    aiSurgeStrength: Number((0.58 + u * 0.24).toFixed(2)),
+    aiSurgeStrength: Number((0.58 + u * 0.22).toFixed(2)),
     laneNitroSpawn: true,
     aiCanNitro: lv >= 12,
     hasBombs: true,
+    hasBoostPads: lv >= 11,
+    hasGoldNitro: lv >= 13,
+    hasLaneNarrowing: lv >= 15,
   };
 }
 
@@ -175,13 +196,22 @@ interface Racer {
   aiNitro: number;
   aiNitroTimer: number;
   slowTimer: number;
+  boostPadTimer: number;
 }
 
 interface NitroCanister {
   id: number;
   lane: number;
   y: number;
+  isGold: boolean;
   collected: boolean;
+}
+
+interface BoostPad {
+  id: number;
+  lane: number;
+  y: number;
+  triggeredBy: Set<string>;
 }
 
 interface ClassicBomb {
@@ -275,14 +305,15 @@ function tightCropAlpha(img: HTMLImageElement): HTMLCanvasElement {
 }
 
 /* =========================================================
-   CARTOON NITRO CANISTER CANVAS ICON
+   CARTOON NITRO CANISTER CANVAS ICON (CYAN & GOLD)
    ========================================================= */
 
 function drawNitroCanister(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
-  time: number
+  time: number,
+  isGold: boolean
 ) {
   const bob = Math.sin(time * 0.006) * 3;
   const pulse = 0.85 + Math.sin(time * 0.009) * 0.15;
@@ -290,18 +321,26 @@ function drawNitroCanister(
   ctx.save();
   ctx.translate(x, y + bob);
 
-  const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 26);
-  glow.addColorStop(0, `rgba(14, 165, 233, ${0.42 * pulse})`);
-  glow.addColorStop(1, 'rgba(14, 165, 233, 0)');
+  const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, isGold ? 32 : 26);
+  if (isGold) {
+    glow.addColorStop(0, `rgba(250, 204, 21, ${0.58 * pulse})`);
+    glow.addColorStop(1, 'rgba(250, 204, 21, 0)');
+  } else {
+    glow.addColorStop(0, `rgba(14, 165, 233, ${0.42 * pulse})`);
+    glow.addColorStop(1, 'rgba(14, 165, 233, 0)');
+  }
   ctx.fillStyle = glow;
   ctx.beginPath();
-  ctx.arc(0, 0, 26, 0, Math.PI * 2);
+  ctx.arc(0, 0, isGold ? 32 : 26, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.rotate(-0.18);
+  if (isGold) {
+    ctx.scale(1.12, 1.12);
+  }
 
   // Red valve top
-  ctx.fillStyle = '#ef4444';
+  ctx.fillStyle = isGold ? '#dc2626' : '#ef4444';
   ctx.strokeStyle = '#0f172a';
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -309,19 +348,26 @@ function drawNitroCanister(
   ctx.fill();
   ctx.stroke();
 
-  // Silver neck collar
-  ctx.fillStyle = '#e2e8f0';
+  // Neck collar
+  ctx.fillStyle = isGold ? '#fef08a' : '#e2e8f0';
   ctx.beginPath();
   ctx.roundRect(-4.5, -17, 9, 5, 1.5);
   ctx.fill();
   ctx.stroke();
 
-  // Blue cylinder body
+  // Cylinder body (Gold vs Cyan)
   const bodyGrad = ctx.createLinearGradient(-11, 0, 11, 0);
-  bodyGrad.addColorStop(0, '#0284c7');
-  bodyGrad.addColorStop(0.35, '#38bdf8');
-  bodyGrad.addColorStop(0.75, '#0ea5e9');
-  bodyGrad.addColorStop(1, '#0369a1');
+  if (isGold) {
+    bodyGrad.addColorStop(0, '#b45309');
+    bodyGrad.addColorStop(0.35, '#fde047');
+    bodyGrad.addColorStop(0.75, '#f59e0b');
+    bodyGrad.addColorStop(1, '#92400e');
+  } else {
+    bodyGrad.addColorStop(0, '#0284c7');
+    bodyGrad.addColorStop(0.35, '#38bdf8');
+    bodyGrad.addColorStop(0.75, '#0ea5e9');
+    bodyGrad.addColorStop(1, '#0369a1');
+  }
 
   ctx.fillStyle = bodyGrad;
   ctx.beginPath();
@@ -330,13 +376,13 @@ function drawNitroCanister(
   ctx.stroke();
 
   // Gloss highlight
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
   ctx.beginPath();
   ctx.roundRect(-7.5, -9, 3.5, 22, 2);
   ctx.fill();
 
-  // Yellow lightning bolt
-  ctx.fillStyle = '#facc15';
+  // Lightning bolt
+  ctx.fillStyle = isGold ? '#ffffff' : '#facc15';
   ctx.strokeStyle = '#0f172a';
   ctx.lineWidth = 1.4;
   ctx.beginPath();
@@ -349,6 +395,62 @@ function drawNitroCanister(
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
+
+  if (isGold) {
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '900 6.5px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('2X', 0, 13.5);
+  }
+
+  ctx.restore();
+}
+
+/* =========================================================
+   GLOWING FLOOR BOOST PAD STRIP CANVAS ICON (LEVELS 11+)
+   ========================================================= */
+
+function drawBoostPad(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  laneW: number,
+  time: number
+) {
+  const padW = Math.min(laneW * 0.72, 68);
+  const padH = 54;
+  const pulse = 0.7 + Math.sin(time * 0.012) * 0.3;
+
+  ctx.save();
+  ctx.translate(x, y);
+
+  // Glowing pad plate
+  ctx.fillStyle = `rgba(6, 182, 212, ${0.18 + pulse * 0.08})`;
+  ctx.strokeStyle = `rgba(34, 211, 238, ${0.65 + pulse * 0.3})`;
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.roundRect(-padW / 2, -padH / 2, padW, padH, 10);
+  ctx.fill();
+  ctx.stroke();
+
+  // Animated upward chevrons (>>>)
+  const stepPhase = Math.floor((time * 0.01) % 3);
+  for (let i = 0; i < 3; i++) {
+    const cy = 14 - i * 14;
+    const isLit = (2 - i) === stepPhase;
+    ctx.strokeStyle = isLit
+      ? '#facc15'
+      : 'rgba(34, 211, 238, 0.75)';
+    ctx.lineWidth = isLit ? 3.2 : 2.2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-padW * 0.26, cy + 5);
+    ctx.lineTo(0, cy - 4);
+    ctx.lineTo(padW * 0.26, cy + 5);
+    ctx.stroke();
+  }
 
   ctx.restore();
 }
@@ -482,11 +584,20 @@ function createAudioEngine() {
       tone(520, 960, 0.14, 'sine', 0.12);
       setTimeout(() => tone(780, 1280, 0.12, 'triangle', 0.09), 50);
     },
+    goldPickup: () => {
+      tone(660, 1180, 0.14, 'sine', 0.14);
+      setTimeout(() => tone(990, 1560, 0.16, 'triangle', 0.12), 60);
+    },
+    boostPad: () => tone(420, 880, 0.18, 'triangle', 0.1),
     nitroFire: () => tone(180, 680, 0.34, 'sawtooth', 0.11),
     bossNitro: () => tone(130, 440, 0.28, 'sawtooth', 0.07),
     bombHit: () => {
       tone(140, 45, 0.26, 'sawtooth', 0.14);
       tone(280, 75, 0.18, 'triangle', 0.1);
+    },
+    laneAlert: () => {
+      tone(620, 480, 0.12, 'square', 0.07);
+      setTimeout(() => tone(620, 480, 0.12, 'square', 0.07), 150);
     },
     tick: (urgent: boolean) =>
       tone(urgent ? 880 : 540, urgent ? 880 : 540, 0.05, 'square', 0.05),
@@ -506,7 +617,7 @@ function createAudioEngine() {
    MAIN COMPONENT
    ========================================================= */
 
-const LANES = 4;
+const TOTAL_LANES = 4;
 
 export default function EliminatorRun() {
   const { theme } = useTheme();
@@ -559,6 +670,7 @@ export default function EliminatorRun() {
     nitroActive: false,
     drafting: false,
     slowed: false,
+    activeLanes: 4,
     speedKmh: 230,
     elapsed: 0,
   });
@@ -570,12 +682,13 @@ export default function EliminatorRun() {
   const levelConfigRef = useRef<LevelConfig>(getLevelConfig(1));
   const racersRef = useRef<Racer[]>([]);
   const canistersRef = useRef<NitroCanister[]>([]);
+  const boostPadsRef = useRef<BoostPad[]>([]);
   const bombsRef = useRef<ClassicBomb[]>([]);
   const wavesRef = useRef<EliminationWave[]>([]);
   const ghostsRef = useRef<EliminationGhost[]>([]);
   const sparksRef = useRef<SparkParticle[]>([]);
 
-  // Continuous world-space scroll distance so kerbs & lane lines never flicker
+  // Continuous world-space scroll distance + dynamic 4->3 lane state
   const simRef = useRef({
     scrollDist: 0,
     elimTimer: 8.0,
@@ -586,12 +699,19 @@ export default function EliminatorRun() {
     elapsed: 0,
     canisterId: 1,
     canisterSpawnTimer: 1.1,
+    goldSpawnTimer: 5.5,
+    padId: 1,
+    padSpawnTimer: 2.2,
     bombId: 1,
     bombSpawnTimer: 1.4,
     slowMoTimer: 0,
     shakeTimer: 0,
     bannerText: '',
     bannerTimer: 0,
+    // Dynamic 4 -> 3 lane state (Levels 15+)
+    laneClosed: false,
+    laneWarnTimer: 0,
+    lanePhaseTimer: 6.5,
   });
 
   const touchRef = useRef<{
@@ -644,7 +764,8 @@ export default function EliminatorRun() {
     const player = racersRef.current.find((r) => r.isPlayer && r.alive);
     if (!player) return;
 
-    const nextLane = Math.max(0, Math.min(LANES - 1, player.lane + delta));
+    const maxLaneIdx = simRef.current.laneClosed ? 2 : TOTAL_LANES - 1;
+    const nextLane = Math.max(0, Math.min(maxLaneIdx, player.lane + delta));
     if (nextLane !== player.lane) {
       player.lane = nextLane;
       player.roll = delta > 0 ? 0.075 : -0.075;
@@ -711,6 +832,7 @@ export default function EliminatorRun() {
             aiNitro: 0,
             aiNitroTimer: 0,
             slowTimer: 0,
+            boostPadTimer: 0,
           };
         }
 
@@ -733,10 +855,12 @@ export default function EliminatorRun() {
           aiNitro: Math.round(Math.random() * 45),
           aiNitroTimer: 0,
           slowTimer: 0,
+          boostPadTimer: 0,
         };
       });
 
       canistersRef.current = [];
+      boostPadsRef.current = [];
       bombsRef.current = [];
       wavesRef.current = [];
       ghostsRef.current = [];
@@ -751,18 +875,26 @@ export default function EliminatorRun() {
         elapsed: 0,
         canisterId: 1,
         canisterSpawnTimer: 1.0,
+        goldSpawnTimer: 4.8,
+        padId: 1,
+        padSpawnTimer: 2.0,
         bombId: 1,
         bombSpawnTimer: 1.4,
         slowMoTimer: 0,
         shakeTimer: 0,
-        bannerText: cfg.hasBombs
+        bannerText: cfg.hasLaneNarrowing
+          ? `LEVEL ${cfg.level} · WATCH FOR 3-LANE SQUEEZE`
+          : cfg.hasGoldNitro
+          ? `LEVEL ${cfg.level} · GOLD 2X NITRO & BOMBS`
+          : cfg.hasBoostPads
+          ? `LEVEL ${cfg.level} · BOOST PADS & BOMBS`
+          : cfg.hasBombs
           ? `LEVEL ${cfg.level} · ${cfg.label.toUpperCase()} & BOMBS`
-          : cfg.aiCanNitro
-          ? `LEVEL ${cfg.level} · RIVALS USE NITRO`
-          : cfg.laneNitroSpawn
-          ? `LEVEL ${cfg.level} · DRAFT & NITRO CANS`
           : `LEVEL ${cfg.level} · ${cfg.label.toUpperCase()}`,
-        bannerTimer: 1.6,
+        bannerTimer: 1.7,
+        laneClosed: false,
+        laneWarnTimer: 0,
+        lanePhaseTimer: 6.0,
       };
 
       statusRef.current = 'playing';
@@ -810,7 +942,7 @@ export default function EliminatorRun() {
       const kerbW = Math.min(14, Math.max(8, Math.floor(w * 0.025)));
       const trackW = Math.min(w - kerbW * 2 - 12, 480);
       const trackLeft = (w - trackW) / 2;
-      const laneW = trackW / LANES;
+      const laneW = trackW / TOTAL_LANES;
       return { trackW, trackLeft, laneW, kerbW, h };
     };
 
@@ -1000,42 +1132,143 @@ export default function EliminatorRun() {
           sim.nitroTimer = Math.max(0, sim.nitroTimer - dt);
         }
 
+        // Dynamic 4-lane -> 3-lane narrowing cycle (Levels 15+)
+        if (cfg.hasLaneNarrowing) {
+          if (sim.laneWarnTimer > 0) {
+            sim.laneWarnTimer -= dt;
+            if (sim.laneWarnTimer <= 0) {
+              sim.laneWarnTimer = 0;
+              sim.laneClosed = true;
+              sim.lanePhaseTimer = 7.5;
+              sim.bannerText = '3 LANES ACTIVE · LANE 4 CLOSED';
+              sim.bannerTimer = 1.3;
+              sim.shakeTimer = 0.14;
+
+              // Force any racer still in Lane 3 (index 3) into Lane 2 with a bump
+              racersRef.current.forEach((r) => {
+                if (r.alive && r.lane >= 3) {
+                  r.lane = 2;
+                  r.roll = -0.11;
+                  r.vy += 0.14;
+                }
+              });
+            }
+          } else {
+            sim.lanePhaseTimer -= dt;
+            if (sim.lanePhaseTimer <= 0) {
+              if (!sim.laneClosed) {
+                sim.laneWarnTimer = 2.0;
+                sim.bannerText = 'WARNING · LANE 4 CLOSING';
+                sim.bannerTimer = 1.8;
+                if (!mutedRef.current) audioRef.current?.laneAlert();
+              } else {
+                sim.laneClosed = false;
+                sim.lanePhaseTimer = 7.0;
+                sim.bannerText = '4 LANES REOPENED';
+                sim.bannerTimer = 1.2;
+              }
+            }
+          }
+        }
+
+        const openLaneCount = sim.laneClosed ? 3 : TOTAL_LANES;
+
+        // Spawn standard blue Nitro canisters
         if (cfg.laneNitroSpawn) {
           sim.canisterSpawnTimer -= dt;
           if (sim.canisterSpawnTimer <= 0) {
-            sim.canisterSpawnTimer = 1.45 + Math.random() * 0.65;
+            sim.canisterSpawnTimer = 1.55 + Math.random() * 0.65;
             canistersRef.current.push({
               id: sim.canisterId++,
-              lane: Math.floor(Math.random() * LANES),
+              lane: Math.floor(Math.random() * openLaneCount),
               y: -40,
+              isGold: false,
               collected: false,
             });
           }
         }
 
+        // Spawn rare Gold 2x Nitro canister flanked by classic black bombs (Levels 13+)
+        if (cfg.hasGoldNitro) {
+          sim.goldSpawnTimer -= dt;
+          if (sim.goldSpawnTimer <= 0) {
+            sim.goldSpawnTimer = 6.2 + Math.random() * 2.5;
+            const goldLane = Math.floor(Math.random() * openLaneCount);
+            canistersRef.current.push({
+              id: sim.canisterId++,
+              lane: goldLane,
+              y: -50,
+              isGold: true,
+              collected: false,
+            });
+
+            // Place bombs in adjacent open lanes to tempt high-risk high-reward steering
+            const adjLanes = [goldLane - 1, goldLane + 1].filter(
+              (l) => l >= 0 && l < openLaneCount
+            );
+            adjLanes.forEach((bLane) => {
+              bombsRef.current.push({
+                id: sim.bombId++,
+                lane: bLane,
+                y: -50,
+                exploded: false,
+              });
+            });
+          }
+        }
+
+        // Spawn glowing floor Boost Pad strips (Levels 11+)
+        if (cfg.hasBoostPads) {
+          sim.padSpawnTimer -= dt;
+          if (sim.padSpawnTimer <= 0) {
+            sim.padSpawnTimer = 2.4 + Math.random() * 1.1;
+            const padLane = Math.floor(Math.random() * openLaneCount);
+            boostPadsRef.current.push({
+              id: sim.padId++,
+              lane: padLane,
+              y: -55,
+              triggeredBy: new Set<string>(),
+            });
+          }
+        }
+
+        // Spawn regular Classic Black Bombs (Levels 10+)
         if (cfg.hasBombs) {
           sim.bombSpawnTimer -= dt;
           if (sim.bombSpawnTimer <= 0) {
-            sim.bombSpawnTimer = 1.35 + Math.random() * 0.7;
-            const candLane = Math.floor(Math.random() * LANES);
-            const overlapsCan = canistersRef.current.some(
-              (c) => !c.collected && c.lane === candLane && c.y < 110
-            );
+            sim.bombSpawnTimer = 1.45 + Math.random() * 0.75;
+            const candLane = Math.floor(Math.random() * openLaneCount);
+            const overlapsObject =
+              canistersRef.current.some(
+                (c) => !c.collected && c.lane === candLane && c.y < 120
+              ) ||
+              boostPadsRef.current.some(
+                (p) => p.lane === candLane && p.y < 150
+              );
+            const finalLane = overlapsObject
+              ? (candLane + 1) % openLaneCount
+              : candLane;
             bombsRef.current.push({
               id: sim.bombId++,
-              lane: overlapsCan ? (candLane + 1) % LANES : candLane,
+              lane: finalLane,
               y: -40,
               exploded: false,
             });
           }
         }
 
+        // Advance track items
         canistersRef.current.forEach((c) => {
           c.y += scrollSpeed * dt;
         });
         canistersRef.current = canistersRef.current.filter(
           (c) => !c.collected && c.y < ch + 60
         );
+
+        boostPadsRef.current.forEach((p) => {
+          p.y += scrollSpeed * dt;
+        });
+        boostPadsRef.current = boostPadsRef.current.filter((p) => p.y < ch + 80);
 
         bombsRef.current.forEach((b) => {
           b.y += scrollSpeed * dt;
@@ -1047,6 +1280,7 @@ export default function EliminatorRun() {
         const aliveRacers = racersRef.current.filter((r) => r.alive);
         const player = aliveRacers.find((r) => r.isPlayer);
 
+        // Player drafting & active boost forces
         sim.drafting = false;
         if (player) {
           for (const other of aliveRacers) {
@@ -1073,14 +1307,26 @@ export default function EliminatorRun() {
           }
         }
 
+        // Update all racers
         aliveRacers.forEach((r) => {
           if (!r.sprite && spritesRef.current[r.id]) {
             r.sprite = spritesRef.current[r.id];
           }
 
+          if (sim.laneClosed && r.lane >= 3) {
+            r.lane = 2;
+          }
+
           if (r.slowTimer > 0) {
             r.slowTimer = Math.max(0, r.slowTimer - dt);
             r.vy += 0.58 * dt;
+          }
+
+          if (r.boostPadTimer > 0) {
+            r.boostPadTimer = Math.max(0, r.boostPadTimer - dt);
+            if (r.slowTimer <= 0) {
+              r.vy -= 0.66 * dt;
+            }
           }
 
           const laneDiff = r.lane - r.x;
@@ -1109,16 +1355,21 @@ export default function EliminatorRun() {
               const nearCan =
                 cfg.aiCanNitro &&
                 canistersRef.current.find(
-                  (c) => !c.collected && c.y > 0 && c.y < r.y * ch && r.y * ch - c.y < 220
+                  (c) =>
+                    !c.collected &&
+                    c.lane < openLaneCount &&
+                    c.y > 0 &&
+                    c.y < r.y * ch &&
+                    r.y * ch - c.y < 220
                 );
 
               if (nearCan && Math.random() < 0.45) {
                 const step = Math.sign(nearCan.lane - r.lane);
-                r.lane = Math.max(0, Math.min(LANES - 1, r.lane + step));
+                r.lane = Math.max(0, Math.min(openLaneCount - 1, r.lane + step));
                 r.roll = (r.lane - r.x) * 0.055;
               } else if (Math.random() < cfg.aiWeaveChance) {
                 const delta = Math.random() < 0.5 ? -1 : 1;
-                r.lane = Math.max(0, Math.min(LANES - 1, r.lane + delta));
+                r.lane = Math.max(0, Math.min(openLaneCount - 1, r.lane + delta));
                 r.roll = (r.lane - r.x) * 0.055;
               }
             }
@@ -1132,23 +1383,51 @@ export default function EliminatorRun() {
           const rx = trackLeft + (r.x + 0.5) * laneW;
           const ry = r.y * ch;
 
-          if (cfg.laneNitroSpawn) {
+          // Collect lane Nitro canister (Cyan +40% / Gold +85%)
+          if (cfg.laneNitroSpawn || cfg.hasGoldNitro) {
             for (const c of canistersRef.current) {
               if (c.collected) continue;
               const cx = trackLeft + (c.lane + 0.5) * laneW;
               if (Math.abs(cx - rx) < laneW * 0.48 && Math.abs(c.y - ry) < 46) {
                 c.collected = true;
                 if (r.isPlayer) {
-                  sim.nitro = Math.min(100, sim.nitro + 40);
-                  r.vy -= 0.25;
-                  if (!mutedRef.current) audioRef.current?.nitroPickup();
+                  const gain = c.isGold ? 85 : 40;
+                  sim.nitro = Math.min(100, sim.nitro + gain);
+                  r.vy -= c.isGold ? 0.36 : 0.25;
+                  if (c.isGold) {
+                    sim.bannerText = 'GOLD N2O · +85% NITRO';
+                    sim.bannerTimer = 1.0;
+                    if (!mutedRef.current) audioRef.current?.goldPickup();
+                  } else {
+                    if (!mutedRef.current) audioRef.current?.nitroPickup();
+                  }
                 } else {
-                  r.vy -= 0.14;
+                  r.vy -= c.isGold ? 0.22 : 0.14;
+                  if (c.isGold && cfg.aiCanNitro) {
+                    r.aiNitro = 100;
+                  }
                 }
               }
             }
           }
 
+          // Drive over glowing floor Boost Pad strip (~0.5s instant surge)
+          if (cfg.hasBoostPads) {
+            for (const p of boostPadsRef.current) {
+              if (p.triggeredBy.has(r.id)) continue;
+              const px = trackLeft + (p.lane + 0.5) * laneW;
+              if (Math.abs(px - rx) < laneW * 0.48 && Math.abs(p.y - ry) < 44) {
+                p.triggeredBy.add(r.id);
+                r.boostPadTimer = 0.52;
+                r.vy -= 0.28;
+                if (r.isPlayer && !mutedRef.current) {
+                  audioRef.current?.boostPad();
+                }
+              }
+            }
+          }
+
+          // Hit classic black bomb (applies to BOTH player and AI enemies)
           if (cfg.hasBombs) {
             for (const b of bombsRef.current) {
               if (b.exploded) continue;
@@ -1156,6 +1435,7 @@ export default function EliminatorRun() {
               if (Math.abs(bx - rx) < laneW * 0.44 && Math.abs(b.y - ry) < 40) {
                 b.exploded = true;
                 r.slowTimer = 1.6;
+                r.boostPadTimer = 0;
                 r.vy = Math.max(r.vy, 0.26);
                 if (r.isPlayer) {
                   sim.nitroTimer = 0;
@@ -1246,7 +1526,7 @@ export default function EliminatorRun() {
         sim.scrollDist += 150 * rawDt;
       }
 
-      // 2. Smooth, flicker-free red/white kerbs using continuous world coordinates
+      // 2. Smooth, flicker-free red/white kerbs
       const kerbSegH = 36;
       const drawKerbStrip = (stripX: number) => {
         ctx.save();
@@ -1254,7 +1534,7 @@ export default function EliminatorRun() {
         ctx.rect(stripX, 0, kerbW, ch);
         ctx.clip();
 
-        const firstIdx = Math.floor((-sim.scrollDist) / kerbSegH) - 1;
+        const firstIdx = Math.floor(-sim.scrollDist / kerbSegH) - 1;
         const lastIdx = Math.floor((ch - sim.scrollDist) / kerbSegH) + 1;
 
         for (let idx = firstIdx; idx <= lastIdx; idx++) {
@@ -1273,6 +1553,53 @@ export default function EliminatorRun() {
       drawKerbStrip(trackLeft - kerbW);
       drawKerbStrip(trackLeft + trackW);
 
+      // 3. Lane 4 Warning / Closed Barrier Overlay (Levels 15+)
+      const lane4Left = trackLeft + 3 * laneW;
+      if (sim.laneWarnTimer > 0 && statusRef.current === 'playing') {
+        const blink = Math.floor(now / 120) % 2 === 0;
+        ctx.save();
+        ctx.fillStyle = blink
+          ? 'rgba(245, 158, 11, 0.22)'
+          : 'rgba(239, 68, 68, 0.12)';
+        ctx.fillRect(lane4Left, 0, laneW, ch);
+
+        ctx.fillStyle = '#f59e0b';
+        ctx.font = '800 10px Inter, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('CLOSING', lane4Left + laneW / 2, ch * 0.45);
+        ctx.restore();
+      } else if (sim.laneClosed && statusRef.current === 'playing') {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(lane4Left, 0, laneW, ch);
+        ctx.clip();
+
+        ctx.fillStyle = isDark ? 'rgba(24, 24, 27, 0.92)' : 'rgba(228, 228, 231, 0.92)';
+        ctx.fillRect(lane4Left, 0, laneW, ch);
+
+        // Scrolling diagonal hazard stripes
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.35)';
+        ctx.lineWidth = 8;
+        const stripeStep = 28;
+        const offset = sim.scrollDist % stripeStep;
+        for (let y = -laneW - stripeStep + offset; y < ch + laneW; y += stripeStep) {
+          ctx.beginPath();
+          ctx.moveTo(lane4Left - 10, y);
+          ctx.lineTo(lane4Left + laneW + 10, y + laneW);
+          ctx.stroke();
+        }
+
+        // Barrier divider line
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(lane4Left, 0);
+        ctx.lineTo(lane4Left, ch);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
       // Track border & smooth dashed lane dividers
       ctx.strokeStyle = isDark ? '#2e323b' : '#d4d4d8';
       ctx.lineWidth = 1.5;
@@ -1280,7 +1607,8 @@ export default function EliminatorRun() {
 
       const dashPeriod = 40;
       const dashOffset = sim.scrollDist % dashPeriod;
-      for (let i = 1; i < LANES; i++) {
+      const dividerCount = sim.laneClosed ? 2 : TOTAL_LANES - 1;
+      for (let i = 1; i <= dividerCount; i++) {
         const lx = trackLeft + i * laneW;
         ctx.save();
         ctx.strokeStyle = isDark
@@ -1296,7 +1624,7 @@ export default function EliminatorRun() {
         ctx.restore();
       }
 
-      // 3. Elimination Zone
+      // 4. Elimination Zone
       const aliveNow = racersRef.current.filter((r) => r.alive);
       const sortedNow = [...aliveNow].sort((a, b) => a.y - b.y);
       const lastPlace = sortedNow[sortedNow.length - 1];
@@ -1327,19 +1655,28 @@ export default function EliminatorRun() {
         zoneTop + 15
       );
 
-      // 4. Cartoon Nitro Canisters
-      canistersRef.current.forEach((c) => {
-        const cx = trackLeft + (c.lane + 0.5) * laneW;
-        drawNitroCanister(ctx, cx, c.y, now);
+      // 5. Glowing Floor Boost Pads (drawn under cars)
+      boostPadsRef.current.forEach((p) => {
+        if (sim.laneClosed && p.lane >= 3) return;
+        const px = trackLeft + (p.lane + 0.5) * laneW;
+        drawBoostPad(ctx, px, p.y, laneW, now);
       });
 
-      // 5. Cartoonish Classic Black Bombs
+      // 6. Cartoon Nitro Canisters (Cyan & Gold)
+      canistersRef.current.forEach((c) => {
+        if (sim.laneClosed && c.lane >= 3) return;
+        const cx = trackLeft + (c.lane + 0.5) * laneW;
+        drawNitroCanister(ctx, cx, c.y, now, c.isGold);
+      });
+
+      // 7. Cartoonish Classic Black Bombs
       bombsRef.current.forEach((b) => {
+        if (sim.laneClosed && b.lane >= 3) return;
         const bx = trackLeft + (b.lane + 0.5) * laneW;
         drawClassicBlackBomb(ctx, bx, b.y, now);
       });
 
-      // 6. Drafting Slipstream Lines
+      // 8. Drafting Slipstream Lines
       const player = aliveNow.find((r) => r.isPlayer);
       if (player && sim.drafting && statusRef.current === 'playing') {
         const px = trackLeft + (player.x + 0.5) * laneW;
@@ -1358,7 +1695,7 @@ export default function EliminatorRun() {
         ctx.restore();
       }
 
-      // 7. Eliminated Car Burnout Ghost
+      // 9. Eliminated Car Burnout Ghost
       ghostsRef.current.forEach((g) => {
         g.y += g.vy * rawDt;
         g.life -= rawDt * 1.45;
@@ -1398,7 +1735,7 @@ export default function EliminatorRun() {
       });
       ghostsRef.current = ghostsRef.current.filter((g) => g.life > 0);
 
-      // 8. Racers
+      // 10. Racers
       sortedNow.forEach((r) => {
         const cx = trackLeft + (r.x + 0.5) * laneW;
         const cy = r.y * ch;
@@ -1417,6 +1754,17 @@ export default function EliminatorRun() {
           ctx.moveTo(-13, 20);
           ctx.lineTo(13, 20);
           ctx.lineTo(0, 70 + Math.random() * 14);
+          ctx.closePath();
+          ctx.fill();
+        } else if (r.boostPadTimer > 0) {
+          const padFlame = ctx.createLinearGradient(0, 18, 0, 56);
+          padFlame.addColorStop(0, 'rgba(250, 204, 21, 0.85)');
+          padFlame.addColorStop(1, 'rgba(34, 211, 238, 0)');
+          ctx.fillStyle = padFlame;
+          ctx.beginPath();
+          ctx.moveTo(-10, 20);
+          ctx.lineTo(10, 20);
+          ctx.lineTo(0, 54 + Math.random() * 10);
           ctx.closePath();
           ctx.fill();
         }
@@ -1507,7 +1855,7 @@ export default function EliminatorRun() {
         ctx.restore();
       });
 
-      // 9. Shockwave Rings & Sparks
+      // 11. Shockwave Rings & Sparks
       wavesRef.current.forEach((w) => {
         w.radius += (w.maxRadius - w.radius) * Math.min(1, rawDt * 8.5);
         w.life -= rawDt * 1.8;
@@ -1540,14 +1888,14 @@ export default function EliminatorRun() {
       });
       sparksRef.current = sparksRef.current.filter((s) => s.life > 0);
 
-      // 10. Status banner
+      // 12. Status banner
       if (sim.bannerTimer > 0 && sim.bannerText) {
         ctx.save();
         ctx.globalAlpha = Math.min(1, sim.bannerTimer);
         ctx.fillStyle = isDark ? 'rgba(10,10,10,0.88)' : 'rgba(255,255,255,0.94)';
         ctx.strokeStyle = isDark ? '#2e323b' : '#d4d4d8';
         ctx.lineWidth = 1.2;
-        const bw = 275;
+        const bw = 285;
         const bh = 32;
         ctx.beginPath();
         ctx.roundRect(cw / 2 - bw / 2, 18, bw, bh, 999);
@@ -1571,6 +1919,7 @@ export default function EliminatorRun() {
         const pRacer = aliveNow.find((r) => r.isPlayer);
         const baseKmh = 220 + cfg.level * 6;
         const isSlowed = Boolean(pRacer && pRacer.slowTimer > 0);
+        const onPad = Boolean(pRacer && pRacer.boostPadTimer > 0);
         setHud({
           rank: pIdx >= 0 ? pIdx + 1 : aliveNow.length,
           aliveCount: aliveNow.length,
@@ -1579,10 +1928,13 @@ export default function EliminatorRun() {
           nitroActive: sim.nitroTimer > 0,
           drafting: sim.drafting,
           slowed: isSlowed,
+          activeLanes: sim.laneClosed ? 3 : 4,
           speedKmh: isSlowed
             ? Math.max(145, baseKmh - 65)
             : sim.nitroTimer > 0
             ? baseKmh + 85
+            : onPad
+            ? baseKmh + 55
             : sim.drafting
             ? baseKmh + 34
             : baseKmh,
@@ -1740,7 +2092,7 @@ export default function EliminatorRun() {
 
               <div className="rounded-xl bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 px-2.5 sm:px-3 py-2 sm:py-2.5">
                 <p className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
-                  {hud.slowed ? 'Slowed' : 'Nitro'}
+                  {hud.slowed ? 'Slowed' : hud.activeLanes === 3 ? '3-Lane' : 'Nitro'}
                 </p>
                 <div className="flex items-center gap-1 mt-1">
                   <div className="flex-1 h-2 rounded-full bg-neutral-200 dark:bg-neutral-800 overflow-hidden">
@@ -1783,8 +2135,15 @@ export default function EliminatorRun() {
                   <div className="w-full max-w-lg shrink-0">
                     <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-widest text-neutral-500 block mb-0.5">
                       Level {activeCfg.level}: {activeCfg.label} · Elim {activeCfg.elimInterval}s
-                      {activeCfg.hasBombs ? ' · Bombs' : ''}
-                      {activeCfg.aiCanNitro ? ' · Boss Nitro' : activeCfg.laneNitroSpawn ? ' · Nitro Cans' : ''}
+                      {activeCfg.hasLaneNarrowing
+                        ? ' · 3-Lane Squeeze'
+                        : activeCfg.hasGoldNitro
+                        ? ' · Gold 2x Nitro'
+                        : activeCfg.hasBoostPads
+                        ? ' · Boost Pads'
+                        : activeCfg.hasBombs
+                        ? ' · Bombs'
+                        : ''}
                     </span>
                     <h2 className="text-lg sm:text-2xl font-black uppercase tracking-tight text-neutral-900 dark:text-white mb-2">
                       Select Level & Car ({unlockedCarCount}/20)
@@ -2217,8 +2576,8 @@ export default function EliminatorRun() {
                   Swipe left or right (1 lane per swipe), and <strong>long-hold on the track</strong> to fire Nitro at 100%.
                 </li>
                 <li>
-                  <strong className="text-neutral-900 dark:text-white">Hazards & Gifts:</strong>{' '}
-                  Draft rivals to charge Nitro, grab Nitro cans in Lv 6+, dodge black bombs (Lv 10+), and complete an order to receive unlocked Polybag gifts.
+                  <strong className="text-neutral-900 dark:text-white">Track Specials:</strong>{' '}
+                  Boost Pads (Lv 11+) surge you forward; Gold N2O cans (Lv 13+) grant +85% Nitro between bombs; Lane 4 closes periodically in Lv 15+.
                 </li>
               </ul>
             </div>
