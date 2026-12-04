@@ -923,6 +923,8 @@ export default function Checkout() {
   /*
 - =========================================================
 - PADDOCK POLYBAG GIFT ENTRY (COMES WITH PURCHASE)
+- - Level 10+: 1x Random Polybag Gift
+- - Level 15+: 2x Random Polybag Gifts
 - =========================================================
    */
 
@@ -960,14 +962,14 @@ export default function Checkout() {
     if (code === paddockPromoCode) {
       if (!user) {
         setCouponError(
-          `Please sign in and clear Level 5 in Eliminator Run to unlock ${paddockPromoCode}.`
+          `Please sign in and clear Level 20 in Eliminator Run to unlock ${paddockPromoCode}.`
         );
         return;
       }
 
       if (!paddockDiscountUnlocked) {
         setCouponError(
-          `Clear Level 5 in Eliminator Run to unlock ${paddockPromoCode}.`
+          `Clear Level 20 in Eliminator Run to unlock ${paddockPromoCode}.`
         );
         return;
       }
@@ -1481,10 +1483,10 @@ export default function Checkout() {
     ) {
       setAppliedCoupon(null);
       setCouponError(
-        `Clear Level 5 in Eliminator Run to use ${paddockPromoCode}.`
+        `Clear Level 20 in Eliminator Run to use ${paddockPromoCode}.`
       );
       setErrorMessage(
-        `Coupon ${paddockPromoCode} requires clearing Level 5 in Eliminator Run.`
+        `Coupon ${paddockPromoCode} requires clearing Level 20 in Eliminator Run.`
       );
       return;
     }
