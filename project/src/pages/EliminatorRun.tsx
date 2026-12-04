@@ -30,6 +30,8 @@ import AuthModal from '@/components/AuthModal';
 const GITHUB_STICKER_BASE_URL =
   'https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/stroke_webp';
 
+const TOTAL_LEVELS = 20;
+
 interface CarSpec {
   id: string;
   name: string;
@@ -45,27 +47,26 @@ const CAR_ROSTER: CarSpec[] = [
   { id: 'car-3', name: 'Car 4', file: '3.webp', accent: '#1e3a8a', unlockLevel: 1 },
   { id: 'car-4', name: 'Car 5', file: '4.webp', accent: '#ca8a04', unlockLevel: 2 },
   { id: 'car-5', name: 'Car 6', file: '5.webp', accent: '#525252', unlockLevel: 2 },
-  { id: 'car-6', name: 'Car 7', file: '6.webp', accent: '#b91c1c', unlockLevel: 3 },
-  { id: 'car-7', name: 'Car 8', file: '7.webp', accent: '#991b1b', unlockLevel: 3 },
-  { id: 'car-8', name: 'Car 9', file: '8.webp', accent: '#15803d', unlockLevel: 4 },
-  { id: 'car-9', name: 'Car 10', file: '9.webp', accent: '#404040', unlockLevel: 4 },
-  { id: 'car-10', name: 'Car 11', file: '10.webp', accent: '#ea580c', unlockLevel: 5 },
-  { id: 'car-11', name: 'Car 12', file: '11.webp', accent: '#7f1d1d', unlockLevel: 5 },
-  { id: 'car-12', name: 'Car 13', file: '12.webp', accent: '#262626', unlockLevel: 6 },
-  { id: 'car-13', name: 'Car 14', file: '13.webp', accent: '#2563eb', unlockLevel: 6 },
-  { id: 'car-14', name: 'Car 15', file: '14.webp', accent: '#dc2626', unlockLevel: 7 },
-  { id: 'car-15', name: 'Car 16', file: '15.webp', accent: '#525252', unlockLevel: 7 },
-  { id: 'car-16', name: 'Car 17', file: '16.webp', accent: '#059669', unlockLevel: 8 },
-  { id: 'car-17', name: 'Car 18', file: '17.webp', accent: '#7c3aed', unlockLevel: 8 },
-  { id: 'car-18', name: 'Car 19', file: '18.webp', accent: '#f97316', unlockLevel: 9 },
-  { id: 'car-19', name: 'Car 20', file: '19.webp', accent: '#e11d48', unlockLevel: 9 },
+  { id: 'car-6', name: 'Car 7', file: '6.webp', accent: '#b91c1c', unlockLevel: 4 },
+  { id: 'car-7', name: 'Car 8', file: '7.webp', accent: '#991b1b', unlockLevel: 4 },
+  { id: 'car-8', name: 'Car 9', file: '8.webp', accent: '#15803d', unlockLevel: 6 },
+  { id: 'car-9', name: 'Car 10', file: '9.webp', accent: '#404040', unlockLevel: 6 },
+  { id: 'car-10', name: 'Car 11', file: '10.webp', accent: '#ea580c', unlockLevel: 8 },
+  { id: 'car-11', name: 'Car 12', file: '11.webp', accent: '#7f1d1d', unlockLevel: 8 },
+  { id: 'car-12', name: 'Car 13', file: '12.webp', accent: '#262626', unlockLevel: 10 },
+  { id: 'car-13', name: 'Car 14', file: '13.webp', accent: '#2563eb', unlockLevel: 10 },
+  { id: 'car-14', name: 'Car 15', file: '14.webp', accent: '#dc2626', unlockLevel: 13 },
+  { id: 'car-15', name: 'Car 16', file: '15.webp', accent: '#525252', unlockLevel: 13 },
+  { id: 'car-16', name: 'Car 17', file: '16.webp', accent: '#059669', unlockLevel: 16 },
+  { id: 'car-17', name: 'Car 18', file: '17.webp', accent: '#7c3aed', unlockLevel: 16 },
+  { id: 'car-18', name: 'Car 19', file: '18.webp', accent: '#f97316', unlockLevel: 18 },
+  { id: 'car-19', name: 'Car 20', file: '19.webp', accent: '#e11d48', unlockLevel: 18 },
 ];
 
 /* =========================================================
-   10-LEVEL DIFFICULTY CURVE
-   - Old Lv 7 -> Lv 6, Old Lv 8 -> Lv 7, Old Lv 9 -> Lv 8, Old Lv 10 -> Lv 9
-   - Lane Nitro canisters spawn from Level 6 to 10
-   - New Level 10: Cartoonish classic black bombs slow down player & AI
+   20-LEVEL DIFFICULTY CURVE
+   - Levels 1–10 preserve the tuned progression (Lv 10 = Bomb Blitz)
+   - Levels 11–20 escalate speed, rival Nitro & bomb blitz
    ========================================================= */
 
 interface LevelConfig {
@@ -87,42 +88,66 @@ interface LevelConfig {
 }
 
 function getLevelConfig(level: number): LevelConfig {
-  const lv = Math.max(1, Math.min(10, level));
+  const lv = Math.max(1, Math.min(TOTAL_LEVELS, level));
 
-  const labels = [
+  const baseLabels = [
     'Warm-Up',
     'Street Pace',
     'Clubman',
     'Track Day',
     'GT Qualifier',
-    'Endurance',      // Old Lv 7
-    'Apex Masters',   // Old Lv 8
-    'Grand Prix',     // Old Lv 9
-    'Championship',   // Old Lv 10
-    'Bomb Blitz',     // New Lv 10
+    'Endurance',
+    'Apex Masters',
+    'Grand Prix',
+    'Championship',
+    'Bomb Blitz',
   ];
 
-  // Shift old 7,8,9,10 -> 6,7,8,9
-  const effectiveIdx = lv <= 5 ? lv - 1 : lv <= 9 ? lv : 9.3;
-  const t = Math.min(1, effectiveIdx / 9);
-  const isLevel10 = lv === 10;
+  const label =
+    lv <= 10 ? baseLabels[lv - 1] : `Overdrive ${lv - 10}`;
 
+  if (lv <= 10) {
+    const effectiveIdx = lv <= 5 ? lv - 1 : lv <= 9 ? lv : 9.3;
+    const t = Math.min(1, effectiveIdx / 9);
+    const isLevel10 = lv === 10;
+
+    return {
+      level: lv,
+      label,
+      elimInterval: isLevel10 ? 5.6 : Number((8.0 - t * 2.4).toFixed(1)),
+      scrollSpeed: isLevel10 ? 600 : Math.round(430 + t * 170),
+      draftChargeRate: isLevel10 ? 50 : Math.round(68 - t * 20),
+      nitroDuration: isLevel10 ? 1.85 : Number((2.8 - t * 1.0).toFixed(2)),
+      playerStartY: isLevel10 ? 0.66 : Number((0.52 + t * 0.16).toFixed(3)),
+      baseDrag: isLevel10 ? 0.028 : 0.008 + t * 0.024,
+      aiWeaveMin: isLevel10 ? 0.72 : Number((1.45 - t * 0.75).toFixed(2)),
+      aiWeaveChance: isLevel10 ? 0.74 : Number((0.38 + t * 0.37).toFixed(2)),
+      aiForwardShift: isLevel10 ? 0.14 : Number((t * 0.14).toFixed(3)),
+      aiSurgeStrength: isLevel10 ? 0.56 : Number((0.28 + t * 0.32).toFixed(2)),
+      laneNitroSpawn: lv >= 6,
+      aiCanNitro: lv === 9,
+      hasBombs: isLevel10,
+    };
+  }
+
+  // Levels 11–20 progression toward Level 20 finale
+  const u = (lv - 10) / 10; // 0.1 -> 1.0
   return {
     level: lv,
-    label: labels[lv - 1],
-    elimInterval: isLevel10 ? 5.6 : Number((8.0 - t * 2.4).toFixed(1)),
-    scrollSpeed: isLevel10 ? 600 : Math.round(430 + t * 170),
-    draftChargeRate: isLevel10 ? 50 : Math.round(68 - t * 20),
-    nitroDuration: isLevel10 ? 1.85 : Number((2.8 - t * 1.0).toFixed(2)),
-    playerStartY: isLevel10 ? 0.66 : Number((0.52 + t * 0.16).toFixed(3)),
-    baseDrag: isLevel10 ? 0.028 : 0.008 + t * 0.024,
-    aiWeaveMin: isLevel10 ? 0.72 : Number((1.45 - t * 0.75).toFixed(2)),
-    aiWeaveChance: isLevel10 ? 0.74 : Number((0.38 + t * 0.37).toFixed(2)),
-    aiForwardShift: isLevel10 ? 0.14 : Number((t * 0.14).toFixed(3)),
-    aiSurgeStrength: isLevel10 ? 0.56 : Number((0.28 + t * 0.32).toFixed(2)),
-    laneNitroSpawn: lv >= 6,
-    aiCanNitro: lv === 9,
-    hasBombs: isLevel10,
+    label,
+    elimInterval: Number((5.5 - u * 1.1).toFixed(1)),     // 5.5s -> 4.4s
+    scrollSpeed: Math.round(610 + u * 130),               // 610 -> 740
+    draftChargeRate: Math.round(49 - u * 11),             // 49/s -> 38/s
+    nitroDuration: Number((1.8 - u * 0.55).toFixed(2)),   // 1.8s -> 1.25s
+    playerStartY: Number((0.67 + u * 0.08).toFixed(3)),   // 0.67 -> 0.75
+    baseDrag: 0.029 + u * 0.014,
+    aiWeaveMin: Number((0.68 - u * 0.28).toFixed(2)),     // 0.68s -> 0.40s
+    aiWeaveChance: Number((0.76 + u * 0.18).toFixed(2)),  // 76% -> 94%
+    aiForwardShift: Number((0.15 + u * 0.05).toFixed(3)),
+    aiSurgeStrength: Number((0.58 + u * 0.24).toFixed(2)),
+    laneNitroSpawn: true,
+    aiCanNitro: lv >= 12,
+    hasBombs: true,
   };
 }
 
@@ -329,7 +354,7 @@ function drawNitroCanister(
 }
 
 /* =========================================================
-   CARTOONISH CLASSIC BLACK BOMB CANVAS ICON (LEVEL 10)
+   CARTOONISH CLASSIC BLACK BOMB CANVAS ICON
    ========================================================= */
 
 function drawClassicBlackBomb(
@@ -345,7 +370,6 @@ function drawClassicBlackBomb(
   ctx.translate(x, y + bob);
   ctx.rotate(wobble);
 
-  // Subtle warning aura
   const aura = ctx.createRadialGradient(0, 2, 4, 0, 2, 26);
   aura.addColorStop(0, 'rgba(249, 115, 22, 0.28)');
   aura.addColorStop(1, 'rgba(249, 115, 22, 0)');
@@ -354,7 +378,6 @@ function drawClassicBlackBomb(
   ctx.arc(0, 2, 26, 0, Math.PI * 2);
   ctx.fill();
 
-  // Fuse cap on top
   ctx.fillStyle = '#52525b';
   ctx.strokeStyle = '#09090b';
   ctx.lineWidth = 2;
@@ -363,7 +386,6 @@ function drawClassicBlackBomb(
   ctx.fill();
   ctx.stroke();
 
-  // Curved fuse cord
   ctx.strokeStyle = '#d6d3d1';
   ctx.lineWidth = 2.4;
   ctx.lineCap = 'round';
@@ -372,7 +394,6 @@ function drawClassicBlackBomb(
   ctx.quadraticCurveTo(8, -26, 13, -22);
   ctx.stroke();
 
-  // Spark at fuse tip
   const sparkScale = 0.8 + Math.sin(time * 0.025) * 0.35;
   ctx.save();
   ctx.translate(14, -22);
@@ -387,7 +408,6 @@ function drawClassicBlackBomb(
   ctx.fill();
   ctx.restore();
 
-  // Classic round black bomb sphere
   const sphereGrad = ctx.createRadialGradient(-5, -4, 2, 0, 2, 16);
   sphereGrad.addColorStop(0, '#52525b');
   sphereGrad.addColorStop(0.45, '#18181b');
@@ -401,7 +421,6 @@ function drawClassicBlackBomb(
   ctx.fill();
   ctx.stroke();
 
-  // Cartoon specular shine crescent
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
   ctx.lineWidth = 2.2;
   ctx.beginPath();
@@ -497,6 +516,7 @@ export default function EliminatorRun() {
     paddockWins,
     paddockDiscountUnlocked,
     paddockPolybagUnlocked,
+    paddockDoublePolybagUnlocked,
     paddockPromoCode,
     recordLevelWin,
   } = useCart();
@@ -514,7 +534,7 @@ export default function EliminatorRun() {
   const [guestPopupOpen, setGuestPopupOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
-  const maxUnlockedLevel = user ? Math.min(10, paddockWins + 1) : 1;
+  const maxUnlockedLevel = user ? Math.min(TOTAL_LEVELS, paddockWins + 1) : 1;
 
   useEffect(() => {
     if (!user) {
@@ -523,7 +543,7 @@ export default function EliminatorRun() {
         CAR_ROSTER[prev]?.unlockLevel === 1 ? prev : 0
       );
     } else {
-      const unlockedLv = Math.min(10, paddockWins + 1);
+      const unlockedLv = Math.min(TOTAL_LEVELS, paddockWins + 1);
       setCurrentLevel((prev) => Math.min(prev, unlockedLv));
       setSelectedCarIdx((prev) =>
         (CAR_ROSTER[prev]?.unlockLevel ?? 1) <= unlockedLv ? prev : 0
@@ -554,8 +574,10 @@ export default function EliminatorRun() {
   const wavesRef = useRef<EliminationWave[]>([]);
   const ghostsRef = useRef<EliminationGhost[]>([]);
   const sparksRef = useRef<SparkParticle[]>([]);
+
+  // Continuous world-space scroll distance so kerbs & lane lines never flicker
   const simRef = useRef({
-    roadOffset: 0,
+    scrollDist: 0,
     elimTimer: 8.0,
     lastWholeSec: 8,
     nitro: 0,
@@ -565,7 +587,7 @@ export default function EliminatorRun() {
     canisterId: 1,
     canisterSpawnTimer: 1.1,
     bombId: 1,
-    bombSpawnTimer: 1.6,
+    bombSpawnTimer: 1.4,
     slowMoTimer: 0,
     shakeTimer: 0,
     bannerText: '',
@@ -602,7 +624,6 @@ export default function EliminatorRun() {
     audioRef.current = createAudioEngine();
   }, []);
 
-  // Preload all 20 GitHub WebP stickers (0.webp – 19.webp)
   useEffect(() => {
     CAR_ROSTER.forEach((car) => {
       const img = new Image();
@@ -721,7 +742,7 @@ export default function EliminatorRun() {
       ghostsRef.current = [];
       sparksRef.current = [];
       simRef.current = {
-        roadOffset: 0,
+        scrollDist: 0,
         elimTimer: cfg.elimInterval,
         lastWholeSec: Math.ceil(cfg.elimInterval),
         nitro: 0,
@@ -735,9 +756,9 @@ export default function EliminatorRun() {
         slowMoTimer: 0,
         shakeTimer: 0,
         bannerText: cfg.hasBombs
-          ? 'LEVEL 10 · WATCH OUT FOR BOMBS'
+          ? `LEVEL ${cfg.level} · ${cfg.label.toUpperCase()} & BOMBS`
           : cfg.aiCanNitro
-          ? 'LEVEL 9 · RIVALS USE NITRO'
+          ? `LEVEL ${cfg.level} · RIVALS USE NITRO`
           : cfg.laneNitroSpawn
           ? `LEVEL ${cfg.level} · DRAFT & NITRO CANS`
           : `LEVEL ${cfg.level} · ${cfg.label.toUpperCase()}`,
@@ -756,7 +777,6 @@ export default function EliminatorRun() {
     setStatus('idle');
   }, []);
 
-  // Keyboard controls (PC)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (statusRef.current !== 'playing') return;
@@ -781,7 +801,6 @@ export default function EliminatorRun() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [shiftPlayerLane, triggerNitro]);
 
-  // Main 60fps Canvas Loop
   useEffect(() => {
     let rafId = 0;
     let lastTime = performance.now();
@@ -955,7 +974,7 @@ export default function EliminatorRun() {
         );
       }
 
-      // 1. Cartoonish Turf / Paddock Surroundings & Track Surface
+      // 1. Background & Track Surface
       ctx.fillStyle = isDark ? '#0b120e' : '#eef7f0';
       ctx.fillRect(0, 0, cw, ch);
 
@@ -972,27 +991,15 @@ export default function EliminatorRun() {
       ctx.fillStyle = roadGrad;
       ctx.fillRect(trackLeft, 0, trackW, ch);
 
-      // Cartoonish red/white racing kerbs on left & right edges
-      const kerbSegH = 32;
-      const kerbShift = sim.roadOffset % (kerbSegH * 2);
-      for (let y = kerbShift - kerbSegH * 2; y < ch + kerbSegH; y += kerbSegH) {
-        const idx = Math.floor((y - kerbShift) / kerbSegH);
-        const isRed = Math.abs(idx) % 2 === 0;
-        ctx.fillStyle = isRed ? '#ef4444' : isDark ? '#e4e4e7' : '#ffffff';
-        ctx.fillRect(trackLeft - kerbW, y, kerbW, kerbSegH + 0.5);
-        ctx.fillRect(trackLeft + trackW, y, kerbW, kerbSegH + 0.5);
-      }
-
       const scrollSpeed = sim.nitroTimer > 0 ? cfg.scrollSpeed + 220 : cfg.scrollSpeed;
       if (statusRef.current === 'playing') {
         sim.elapsed += dt;
-        sim.roadOffset = (sim.roadOffset + scrollSpeed * dt) % 80;
+        sim.scrollDist += scrollSpeed * dt;
 
         if (sim.nitroTimer > 0) {
           sim.nitroTimer = Math.max(0, sim.nitroTimer - dt);
         }
 
-        // Spawn Nitro canisters on lanes (Levels 6–10)
         if (cfg.laneNitroSpawn) {
           sim.canisterSpawnTimer -= dt;
           if (sim.canisterSpawnTimer <= 0) {
@@ -1006,13 +1013,11 @@ export default function EliminatorRun() {
           }
         }
 
-        // Spawn Cartoon Black Bombs in Level 10
         if (cfg.hasBombs) {
           sim.bombSpawnTimer -= dt;
           if (sim.bombSpawnTimer <= 0) {
             sim.bombSpawnTimer = 1.35 + Math.random() * 0.7;
             const candLane = Math.floor(Math.random() * LANES);
-            // Avoid spawning directly on top of a Nitro canister
             const overlapsCan = canistersRef.current.some(
               (c) => !c.collected && c.lane === candLane && c.y < 110
             );
@@ -1042,7 +1047,6 @@ export default function EliminatorRun() {
         const aliveRacers = racersRef.current.filter((r) => r.alive);
         const player = aliveRacers.find((r) => r.isPlayer);
 
-        // Player drafting Nitro charging
         sim.drafting = false;
         if (player) {
           for (const other of aliveRacers) {
@@ -1069,7 +1073,6 @@ export default function EliminatorRun() {
           }
         }
 
-        // Update all racers
         aliveRacers.forEach((r) => {
           if (!r.sprite && spritesRef.current[r.id]) {
             r.sprite = spritesRef.current[r.id];
@@ -1077,7 +1080,6 @@ export default function EliminatorRun() {
 
           if (r.slowTimer > 0) {
             r.slowTimer = Math.max(0, r.slowTimer - dt);
-            // Slowed cars get pushed down-track toward the elimination zone
             r.vy += 0.58 * dt;
           }
 
@@ -1123,14 +1125,13 @@ export default function EliminatorRun() {
 
             const targetY =
               r.aiBaseY +
-              Math.sin(sim.elapsed * (1.0 + cfg.level * 0.08) + r.aiPhase) * 0.08;
+              Math.sin(sim.elapsed * (1.0 + cfg.level * 0.06) + r.aiPhase) * 0.08;
             r.vy += (targetY - r.y) * cfg.aiSurgeStrength * dt;
           }
 
           const rx = trackLeft + (r.x + 0.5) * laneW;
           const ry = r.y * ch;
 
-          // Collect lane Nitro canister
           if (cfg.laneNitroSpawn) {
             for (const c of canistersRef.current) {
               if (c.collected) continue;
@@ -1148,7 +1149,6 @@ export default function EliminatorRun() {
             }
           }
 
-          // Hit classic black bomb (applies to BOTH player and AI enemies)
           if (cfg.hasBombs) {
             for (const b of bombsRef.current) {
               if (b.exploded) continue;
@@ -1185,7 +1185,6 @@ export default function EliminatorRun() {
           }
         });
 
-        // Soft car-to-car bump resolution
         for (let i = 0; i < aliveRacers.length; i++) {
           for (let j = i + 1; j < aliveRacers.length; j++) {
             const a = aliveRacers[i];
@@ -1198,7 +1197,6 @@ export default function EliminatorRun() {
           }
         }
 
-        // Elimination countdown
         sim.elimTimer -= dt;
         const whole = Math.ceil(sim.elimTimer);
         if (whole !== sim.lastWholeSec && whole > 0 && whole <= 3) {
@@ -1245,14 +1243,43 @@ export default function EliminatorRun() {
           }
         }
       } else {
-        sim.roadOffset = (sim.roadOffset + 150 * rawDt) % 80;
+        sim.scrollDist += 150 * rawDt;
       }
 
-      // 2. Track borders & cartoonish dashed lane dividers
+      // 2. Smooth, flicker-free red/white kerbs using continuous world coordinates
+      const kerbSegH = 36;
+      const drawKerbStrip = (stripX: number) => {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(stripX, 0, kerbW, ch);
+        ctx.clip();
+
+        const firstIdx = Math.floor((-sim.scrollDist) / kerbSegH) - 1;
+        const lastIdx = Math.floor((ch - sim.scrollDist) / kerbSegH) + 1;
+
+        for (let idx = firstIdx; idx <= lastIdx; idx++) {
+          const segTop = idx * kerbSegH + sim.scrollDist;
+          ctx.fillStyle =
+            Math.abs(idx) % 2 === 0
+              ? '#ef4444'
+              : isDark
+              ? '#e4e4e7'
+              : '#ffffff';
+          ctx.fillRect(stripX, segTop, kerbW, kerbSegH + 0.5);
+        }
+        ctx.restore();
+      };
+
+      drawKerbStrip(trackLeft - kerbW);
+      drawKerbStrip(trackLeft + trackW);
+
+      // Track border & smooth dashed lane dividers
       ctx.strokeStyle = isDark ? '#2e323b' : '#d4d4d8';
       ctx.lineWidth = 1.5;
       ctx.strokeRect(trackLeft, 0, trackW, ch);
 
+      const dashPeriod = 40;
+      const dashOffset = sim.scrollDist % dashPeriod;
       for (let i = 1; i < LANES; i++) {
         const lx = trackLeft + i * laneW;
         ctx.save();
@@ -1261,7 +1288,7 @@ export default function EliminatorRun() {
           : 'rgba(24,24,27,0.14)';
         ctx.lineWidth = 2;
         ctx.setLineDash([20, 20]);
-        ctx.lineDashOffset = -sim.roadOffset;
+        ctx.lineDashOffset = -dashOffset;
         ctx.beginPath();
         ctx.moveTo(lx, 0);
         ctx.lineTo(lx, ch);
@@ -1306,7 +1333,7 @@ export default function EliminatorRun() {
         drawNitroCanister(ctx, cx, c.y, now);
       });
 
-      // 5. Cartoonish Classic Black Bombs (Level 10)
+      // 5. Cartoonish Classic Black Bombs
       bombsRef.current.forEach((b) => {
         const bx = trackLeft + (b.lane + 0.5) * laneW;
         drawClassicBlackBomb(ctx, bx, b.y, now);
@@ -1321,7 +1348,7 @@ export default function EliminatorRun() {
         ctx.strokeStyle = 'rgba(14, 165, 233, 0.75)';
         ctx.lineWidth = 2;
         ctx.setLineDash([10, 10]);
-        ctx.lineDashOffset = -sim.roadOffset * 1.6;
+        ctx.lineDashOffset = -(dashOffset * 1.6);
         ctx.beginPath();
         ctx.moveTo(px - 16, py - 82);
         ctx.lineTo(px - 16, py - 10);
@@ -1347,7 +1374,7 @@ export default function EliminatorRun() {
             ctx.drawImage(
               g.sprite,
               -g.targetW / 2,
-              -g.targetH / 2,
+              -targetH / 2,
               g.targetW,
               targetH
             );
@@ -1542,7 +1569,7 @@ export default function EliminatorRun() {
         hudSyncAccum = 0;
         const pIdx = sortedNow.findIndex((r) => r.isPlayer);
         const pRacer = aliveNow.find((r) => r.isPlayer);
-        const baseKmh = 220 + cfg.level * 8;
+        const baseKmh = 220 + cfg.level * 6;
         const isSlowed = Boolean(pRacer && pRacer.slowTimer > 0);
         setHud({
           rank: pIdx >= 0 ? pIdx + 1 : aliveNow.length,
@@ -1570,7 +1597,6 @@ export default function EliminatorRun() {
     return () => cancelAnimationFrame(rafId);
   }, [recordLevelWin]);
 
-  // Touch handlers: strict 1-lane-per-swipe + long-hold (280ms) to release Nitro
   const clearHoldTimer = () => {
     if (touchRef.current.holdTimer) {
       clearTimeout(touchRef.current.holdTimer);
@@ -1635,14 +1661,14 @@ export default function EliminatorRun() {
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-[10px] sm:text-[11px] font-bold uppercase tracking-widest text-neutral-600 dark:text-neutral-400 mb-1.5 sm:mb-2 relative overflow-hidden">
               <Flag className="w-3.5 h-3.5 text-neutral-900 dark:text-white" />
-              <span>LCP.works Paddock · 10 Levels</span>
+              <span>LCP.works Paddock · 20 Levels</span>
               <span className="kits-exclusive-sweep absolute inset-y-0 bg-white/40 pointer-events-none" />
             </div>
             <h1 className="text-2xl sm:text-4xl font-black tracking-tight uppercase text-neutral-900 dark:text-white">
               Eliminator Run
             </h1>
             <p className="hidden sm:block text-sm text-neutral-500 dark:text-neutral-400 mt-1">
-              Clear levels to unlock new cars, earn 10% off ({paddockPromoCode}) at Level 5, and a free Polybag at Level 10.
+              Lv 5: 10% off ({paddockPromoCode}) · Lv 10: 1× Polybag w/ next purchase · Lv 20: 2× Polybags w/ next purchase.
             </p>
           </div>
 
@@ -1680,7 +1706,7 @@ export default function EliminatorRun() {
                 <p className="text-base sm:text-lg font-black tabular-nums text-neutral-900 dark:text-white">
                   LV {currentLevel}
                   <span className="text-[11px] font-semibold text-neutral-400">
-                    /10
+                    /{TOTAL_LEVELS}
                   </span>
                 </p>
               </div>
@@ -1757,21 +1783,21 @@ export default function EliminatorRun() {
                   <div className="w-full max-w-lg shrink-0">
                     <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-widest text-neutral-500 block mb-0.5">
                       Level {activeCfg.level}: {activeCfg.label} · Elim {activeCfg.elimInterval}s
-                      {activeCfg.hasBombs
-                        ? ' · Black Bombs'
-                        : activeCfg.aiCanNitro
-                        ? ' · Rivals Use Nitro'
-                        : activeCfg.laneNitroSpawn
-                        ? ' · Nitro Cans'
-                        : ''}
+                      {activeCfg.hasBombs ? ' · Bombs' : ''}
+                      {activeCfg.aiCanNitro ? ' · Boss Nitro' : activeCfg.laneNitroSpawn ? ' · Nitro Cans' : ''}
                     </span>
                     <h2 className="text-lg sm:text-2xl font-black uppercase tracking-tight text-neutral-900 dark:text-white mb-2">
                       Select Level & Car ({unlockedCarCount}/20)
                     </h2>
 
-                    {/* 10-Level Selector */}
-                    <div className="grid grid-cols-5 gap-1.5 w-full">
-                      {Array.from({ length: 10 }, (_, idx) => {
+                    {/* 20-Level Scrollable Selector */}
+                    <div
+                      data-lenis-prevent
+                      onWheel={(e) => e.stopPropagation()}
+                      onTouchMove={(e) => e.stopPropagation()}
+                      className="grid grid-cols-5 gap-1.5 w-full max-h-[112px] overflow-y-auto overscroll-contain touch-pan-y pr-0.5"
+                    >
+                      {Array.from({ length: TOTAL_LEVELS }, (_, idx) => {
                         const lv = idx + 1;
                         const unlocked = lv <= maxUnlockedLevel;
                         const cleared = Boolean(user) && lv <= paddockWins;
@@ -1782,7 +1808,7 @@ export default function EliminatorRun() {
                             type="button"
                             disabled={!unlocked}
                             onClick={() => setCurrentLevel(lv)}
-                            className={`py-1.5 sm:py-2 px-1 rounded-lg border text-[10px] sm:text-[11px] font-bold uppercase tracking-wider flex items-center justify-center gap-1 transition-all ${
+                            className={`py-1.5 px-1 rounded-lg border text-[10px] sm:text-[11px] font-bold uppercase tracking-wider flex items-center justify-center gap-1 transition-all ${
                               isSelected
                                 ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 border-neutral-900 dark:border-white'
                                 : unlocked
@@ -1871,7 +1897,7 @@ export default function EliminatorRun() {
                     <Trophy className="w-6 h-6 sm:w-7 sm:h-7" />
                   </div>
                   <p className="text-xs font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400 mb-1">
-                    Level {currentLevel} Cleared · {user ? `${paddockWins}/10 Levels` : 'Guest Run'}
+                    Level {currentLevel} Cleared · {user ? `${paddockWins}/${TOTAL_LEVELS} Levels` : 'Guest Run'}
                   </p>
                   <h2 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-neutral-900 dark:text-white mb-2">
                     Victory
@@ -1879,19 +1905,27 @@ export default function EliminatorRun() {
                   <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-400 max-w-sm mb-5 sm:mb-6">
                     {!user ? (
                       <>
-                        Great drive! Sign in or register to save your wins, unlock new cars & Levels 2–10, and earn{' '}
+                        Great drive! Sign in or register to save your progress across all 20 levels and earn{' '}
                         <span className="font-mono font-bold text-neutral-900 dark:text-white">
                           {paddockPromoCode}
                         </span>{' '}
-                        + a free Polybag.
+                        + Polybag gifts with purchase.
+                      </>
+                    ) : paddockDoublePolybagUnlocked ? (
+                      <>
+                        All 20 levels conquered! Use{' '}
+                        <span className="font-mono font-bold text-neutral-900 dark:text-white">
+                          {paddockPromoCode}
+                        </span>{' '}
+                        for 10% off + 2× free random Polybags included with your next purchase.
                       </>
                     ) : paddockPolybagUnlocked ? (
                       <>
-                        All 10 levels conquered! Use code{' '}
+                        Code{' '}
                         <span className="font-mono font-bold text-neutral-900 dark:text-white">
                           {paddockPromoCode}
                         </span>{' '}
-                        for 10% off + a free extra Polybag.
+                        (10% off) + 1× free Polybag gift with your next purchase are unlocked! Clear Level 20 for 2× Polybags with purchase.
                       </>
                     ) : paddockDiscountUnlocked ? (
                       <>
@@ -1899,21 +1933,21 @@ export default function EliminatorRun() {
                         <span className="font-mono font-bold text-neutral-900 dark:text-white">
                           {paddockPromoCode}
                         </span>{' '}
-                        (10% off) is unlocked! Clear Level 10 to unlock a free extra Polybag.
+                        (10% off) is unlocked! Clear Level 10 for 1× Polybag with purchase, or Level 20 for 2× Polybags with purchase.
                       </>
                     ) : (
                       <>
-                        New cars unlocked in your garage! Clear Level 5 to unlock 10% off (
+                        New cars unlocked! Clear Level 5 for 10% off (
                         <span className="font-mono font-bold text-neutral-900 dark:text-white">
                           {paddockPromoCode}
                         </span>
-                        ).
+                        ), Level 10 for 1× Polybag w/ purchase, and Level 20 for 2× Polybags w/ purchase.
                       </>
                     )}
                   </p>
 
                   <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
-                    {user && currentLevel < 10 ? (
+                    {user && currentLevel < TOTAL_LEVELS ? (
                       <button
                         type="button"
                         onClick={() => startRace(currentLevel + 1)}
@@ -2047,14 +2081,16 @@ export default function EliminatorRun() {
                   Paddock Rewards
                 </span>
                 <span className="text-xs font-bold tabular-nums text-neutral-900 dark:text-white">
-                  {user ? `${paddockWins}/10 Cleared` : 'Guest Mode'}
+                  {user ? `${paddockWins}/${TOTAL_LEVELS} Cleared` : 'Guest Mode'}
                 </span>
               </div>
 
               <div className="w-full h-2 rounded-full bg-neutral-200 dark:bg-neutral-800 overflow-hidden mb-4">
                 <div
                   className="h-full bg-emerald-500 transition-all duration-300"
-                  style={{ width: `${user ? Math.min(100, (paddockWins / 10) * 100) : 0}%` }}
+                  style={{
+                    width: `${user ? Math.min(100, (paddockWins / TOTAL_LEVELS) * 100) : 0}%`,
+                  }}
                 />
               </div>
 
@@ -2083,7 +2119,7 @@ export default function EliminatorRun() {
                       <span className="font-mono font-bold text-neutral-900 dark:text-white">
                         {paddockPromoCode}
                       </span>{' '}
-                      for checkout.
+                      at checkout.
                     </p>
                   </div>
                   {paddockDiscountUnlocked ? (
@@ -2099,10 +2135,10 @@ export default function EliminatorRun() {
                   <div>
                     <p className="text-sm font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
                       <Gift className="w-3.5 h-3.5 text-emerald-500" />
-                      Level 10 · Free Extra Polybag
+                      Level 10 · 1× Random Polybag
                     </p>
                     <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                      Bonus Polybag included with your order.
+                      Comes with your next purchase (not instant).
                     </p>
                   </div>
                   {paddockPolybagUnlocked ? (
@@ -2110,6 +2146,25 @@ export default function EliminatorRun() {
                   ) : (
                     <span className="text-[11px] font-bold tabular-nums text-neutral-400 shrink-0">
                       {user ? `${Math.min(paddockWins, 10)}/10` : '0/10'}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-start justify-between gap-2 pt-3 border-t border-neutral-200 dark:border-neutral-800">
+                  <div>
+                    <p className="text-sm font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
+                      <Gift className="w-3.5 h-3.5 text-emerald-500" />
+                      Level 20 · 2× Random Polybags
+                    </p>
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                      2 random Polybag gifts come with your next purchase.
+                    </p>
+                  </div>
+                  {paddockDoublePolybagUnlocked ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                  ) : (
+                    <span className="text-[11px] font-bold tabular-nums text-neutral-400 shrink-0">
+                      {user ? `${Math.min(paddockWins, 20)}/20` : '0/20'}
                     </span>
                   )}
                 </div>
@@ -2162,8 +2217,8 @@ export default function EliminatorRun() {
                   Swipe left or right (1 lane per swipe), and <strong>long-hold on the track</strong> to fire Nitro at 100%.
                 </li>
                 <li>
-                  <strong className="text-neutral-900 dark:text-white">Hazards & Nitro:</strong>{' '}
-                  Draft rivals to charge Nitro, grab Nitro cans in Levels 6–10, and dodge black bombs in Level 10 (hits both you and rivals).
+                  <strong className="text-neutral-900 dark:text-white">Hazards & Gifts:</strong>{' '}
+                  Draft rivals to charge Nitro, grab Nitro cans in Lv 6+, dodge black bombs (Lv 10+), and complete an order to receive unlocked Polybag gifts.
                 </li>
               </ul>
             </div>
@@ -2201,7 +2256,7 @@ export default function EliminatorRun() {
               Save Your Wins & Earn Gifts
             </h3>
             <p className="text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed mb-4">
-              Register or sign in to save your level progress across devices, unlock all 20 cars & 10 levels, and claim store rewards:
+              Register or sign in to save your level progress across devices, unlock all 20 cars & 20 levels, and claim gifts with your next purchase:
             </p>
 
             <div className="rounded-xl bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-3.5 space-y-2 mb-6 text-xs">
@@ -2218,7 +2273,15 @@ export default function EliminatorRun() {
                   Clear Level 10
                 </span>
                 <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                  Free Extra Polybag
+                  1× Polybag w/ Next Purchase
+                </span>
+              </div>
+              <div className="flex items-center justify-between pt-2 border-t border-neutral-200 dark:border-neutral-800">
+                <span className="font-bold text-neutral-900 dark:text-white">
+                  Clear Level 20
+                </span>
+                <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                  2× Polybags w/ Next Purchase
                 </span>
               </div>
             </div>
