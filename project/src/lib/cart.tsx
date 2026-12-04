@@ -23,11 +23,13 @@ type CartContextValue = {
   formattedSubtotal: string;
   formatPrice: (usdAmount: number) => string;
   paddockWins: number;
+  paddockRewardClaimed: boolean;
   paddockDiscountUnlocked: boolean;
   paddockPolybagUnlocked: boolean;
   paddockDoublePolybagUnlocked: boolean;
   paddockPromoCode: string;
   recordLevelWin: (clearedLevel: number) => number;
+  markPaddockRewardClaimed: () => Promise<void>;
 };
 
 const CartContext = createContext<CartContextValue | null>(null);
@@ -50,6 +52,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ExtendedCartItem[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const [paddockWins, setPaddockWins] = useState<number>(0);
+  const [paddockRewardClaimed, setPaddockRewardClaimed] = useState<boolean>(false);
 
   const { formatPrice } = useCurrency();
   const { user } = useAuth();
@@ -57,18 +60,24 @@ export function CartProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user) {
       setPaddockWins(0);
+      setPaddockRewardClaimed(false);
       return;
     }
 
     const userKey = `lcp-paddock-wins-${user.id}`;
+    const claimedKey = `lcp-paddock-claimed-${user.id}`;
     const metaWins = Number(user.user_metadata?.paddock_wins ?? 0);
+    const metaClaimed = Boolean(user.user_metadata?.paddock_reward_claimed);
+
     let localWins = 0;
+    let localClaimed = false;
 
     try {
       const saved = Number(localStorage.getItem(userKey) ?? 0);
       if (Number.isFinite(saved) && saved >= 0) {
         localWins = Math.floor(saved);
       }
+      localClaimed = localStorage.getItem(claimedKey) === 'true';
     } catch {
       // Ignore storage restrictions.
     }
@@ -81,11 +90,29 @@ export function CartProvider({ children }: { children: ReactNode }) {
       )
     );
 
+    const isClaimed = metaClaimed || localClaimed;
+
     setPaddockWins(bestWins);
+    setPaddockRewardClaimed(isClaimed);
+
     try {
       localStorage.setItem(userKey, String(bestWins));
+      if (isClaimed) {
+        localStorage.setItem(claimedKey, 'true');
+      }
     } catch {
       // Ignore storage restrictions.
+    }
+
+    if (bestWins > (Number(user.user_metadata?.paddock_wins ?? 0) || 0) || (isClaimed && !metaClaimed)) {
+      supabase.auth
+        .updateUser({
+          data: {
+            paddock_wins: bestWins,
+            ...(isClaimed ? { paddock_reward_claimed: true } : {}),
+          },
+        })
+        .catch(() => {});
     }
   }, [user]);
 
@@ -133,15 +160,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
         } catch {
           // Ignore storage restrictions.
         }
-        if (nextWins > prev) {
-          supabase.auth
-            .updateUser({
-              data: { paddock_wins: nextWins },
-            })
-            .catch(() => {
-              // Keep local cache even if offline.
-            });
-        }
+        supabase.auth
+          .updateUser({
+            data: { paddock_wins: nextWins },
+          })
+          .catch(() => {
+            // Keep local cache even if offline.
+          });
         return nextWins;
       });
 
@@ -149,6 +174,24 @@ export function CartProvider({ children }: { children: ReactNode }) {
     },
     [user]
   );
+
+  const markPaddockRewardClaimed = useCallback(async () => {
+    if (!user) return;
+    setPaddockRewardClaimed(true);
+    const claimedKey = `lcp-paddock-claimed-${user.id}`;
+    try {
+      localStorage.setItem(claimedKey, 'true');
+    } catch {
+      // Ignore storage restrictions.
+    }
+    try {
+      await supabase.auth.updateUser({
+        data: { paddock_reward_claimed: true },
+      });
+    } catch {
+      // Ignore network errors.
+    }
+  }, [user]);
 
   const addItem = useCallback((product: Product, quantity = 1, customColor?: string) => {
     if (!product || !product.id) return;
@@ -231,9 +274,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, 0);
 
   const formattedSubtotal = formatPrice(subtotalUSD);
-  const paddockPolybagUnlocked = Boolean(user) && paddockWins >= 10;
-  const paddockDoublePolybagUnlocked = Boolean(user) && paddockWins >= 15;
-  const paddockDiscountUnlocked = Boolean(user) && paddockWins >= 20;
+  const canClaimPaddockReward = Boolean(user) && !paddockRewardClaimed;
+  const paddockPolybagUnlocked = canClaimPaddockReward && paddockWins >= 10;
+  const paddockDoublePolybagUnlocked = canClaimPaddockReward && paddockWins >= 15;
+  const paddockDiscountUnlocked = canClaimPaddockReward && paddockWins >= 20;
 
   return (
     <CartContext.Provider
@@ -251,11 +295,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
         formattedSubtotal,
         formatPrice,
         paddockWins,
+        paddockRewardClaimed,
         paddockDiscountUnlocked,
         paddockPolybagUnlocked,
         paddockDoublePolybagUnlocked,
         paddockPromoCode: PADDOCK_PROMO_CODE,
         recordLevelWin,
+        markPaddockRewardClaimed,
       }}
     >
       {children}
