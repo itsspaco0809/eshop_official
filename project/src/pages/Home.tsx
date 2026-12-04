@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowRight, ChevronLeft, ChevronRight, Star, House, Flag } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight, Star, House } from 'lucide-react';
 import { Link } from '@/lib/router';
 import { supabase, type Product } from '@/lib/supabase';
 import ProductCard from '@/components/ProductCard';
@@ -296,6 +296,52 @@ export default function Home() {
           ease: 'power1.inOut',
         }
       );
+
+      // Live mini-track animations on the right side
+      gsap.to('.mini-track-scroll', {
+        y: 36,
+        duration: 0.35,
+        repeat: -1,
+        ease: 'none',
+      });
+
+      gsap.to('.mini-car-player', {
+        y: -14,
+        x: 6,
+        duration: 1.6,
+        repeat: -1,
+        yoyo: true,
+        ease: 'sine.inOut',
+      });
+
+      gsap.to('.mini-car-rival-1', {
+        y: 12,
+        x: -8,
+        duration: 2.1,
+        repeat: -1,
+        yoyo: true,
+        ease: 'sine.inOut',
+      });
+
+      gsap.to('.mini-car-rival-2', {
+        y: -10,
+        x: -6,
+        duration: 1.9,
+        repeat: -1,
+        yoyo: true,
+        ease: 'sine.inOut',
+        delay: 0.4,
+      });
+
+      gsap.to('.mini-car-rival-3', {
+        y: 8,
+        x: 5,
+        duration: 2.3,
+        repeat: -1,
+        yoyo: true,
+        ease: 'sine.inOut',
+        delay: 0.2,
+      });
     }, pageRef);
 
     return () => ctx.revert();
@@ -785,15 +831,10 @@ export default function Home() {
         ref={gameRef}
         className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20 sm:pb-24"
       >
-        <div className="relative rounded-3xl bg-neutral-50 dark:bg-neutral-900/70 p-6 sm:p-10 md:p-14 border border-neutral-200/80 dark:border-neutral-800/80">
+        <div className="relative rounded-3xl bg-white dark:bg-neutral-950 p-6 sm:p-10 md:p-16 border-0 shadow-none">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             {/* Left: Copy & Play Button */}
-            <div className="lg:col-span-7 flex flex-col items-center lg:items-start text-center lg:text-left order-2 lg:order-1">
-              <div className="game-section-reveal opacity-0 translate-y-3 transform-gpu inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-[11px] font-bold uppercase tracking-widest text-neutral-600 dark:text-neutral-400 mb-4">
-                <Flag className="w-3.5 h-3.5 text-neutral-900 dark:text-white" />
-                <span>LCP Paddock · Eliminator Run</span>
-              </div>
-
+            <div className="lg:col-span-6 flex flex-col items-center lg:items-start text-center lg:text-left order-2 lg:order-1">
               <h2 className="game-section-reveal opacity-0 translate-y-3 transform-gpu text-3xl sm:text-4xl lg:text-5xl font-bold text-neutral-900 dark:text-white tracking-tight mb-4 leading-tight">
                 Play a Game,{' '}
                 <span className="relative inline-block">
@@ -846,53 +887,103 @@ export default function Home() {
               </div>
             </div>
 
-            {/* Right: Paddock Arcade Preview Card */}
-            <div className="game-section-reveal opacity-0 translate-y-3 transform-gpu lg:col-span-5 flex justify-center order-1 lg:order-2">
+            {/* Right: Live Mini Racing Track with Sticker Cars */}
+            <div className="game-section-reveal opacity-0 translate-y-3 transform-gpu lg:col-span-6 flex justify-center order-1 lg:order-2">
               <Link
                 to="/eliminator"
-                className="group w-full max-w-sm rounded-2xl bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 p-5 shadow-lg hover:border-neutral-400 dark:hover:border-neutral-600 transition-all"
+                aria-label="Play Eliminator Run"
+                className="group relative w-full max-w-sm h-[300px] sm:h-[340px] rounded-2xl overflow-hidden bg-neutral-100 dark:bg-[#121317] select-none shadow-2xl"
               >
-                <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-widest text-neutral-500 mb-3">
-                  <span>20 STAGES · 20 CARS</span>
-                  <span className="text-emerald-600 dark:text-emerald-400 font-bold">
-                    FREE TO PLAY
+                {/* Left Red/White Racing Kerb */}
+                <div
+                  className="mini-track-scroll absolute -top-9 bottom-0 left-0 w-3"
+                  style={{
+                    backgroundImage:
+                      'repeating-linear-gradient(to bottom, #ef4444 0px, #ef4444 18px, #ffffff 18px, #ffffff 36px)',
+                  }}
+                />
+
+                {/* Right Red/White Racing Kerb */}
+                <div
+                  className="mini-track-scroll absolute -top-9 bottom-0 right-0 w-3"
+                  style={{
+                    backgroundImage:
+                      'repeating-linear-gradient(to bottom, #ef4444 0px, #ef4444 18px, #ffffff 18px, #ffffff 36px)',
+                  }}
+                />
+
+                {/* 4-Lane Dashed Dividers */}
+                <div className="absolute inset-x-3 inset-y-0 grid grid-cols-4 pointer-events-none">
+                  <div className="border-r border-dashed border-neutral-300/80 dark:border-white/15" />
+                  <div className="border-r border-dashed border-neutral-300/80 dark:border-white/15" />
+                  <div className="border-r border-dashed border-neutral-300/80 dark:border-white/15" />
+                  <div />
+                </div>
+
+                {/* Top Track Telemetry Strip */}
+                <div className="relative z-20 flex items-center justify-between px-5 pt-3 text-[10px] font-mono font-bold uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
+                  <span>P1 / 6</span>
+                  <span className="text-emerald-600 dark:text-emerald-400">
+                    20 STAGES · FREE
                   </span>
                 </div>
 
-                <div className="rounded-xl bg-neutral-100/80 dark:bg-neutral-900 border border-neutral-200/70 dark:border-neutral-800 py-5 px-4 flex items-center justify-center">
+                {/* Rival Sticker Car 1 (Lane 1) */}
+                <div className="mini-car-rival-1 absolute left-[11%] top-[24%] w-16 sm:w-20 flex flex-col items-center pointer-events-none will-change-transform">
                   <img
-                    src="https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/stroke_webp/19.webp"
-                    alt="Eliminator Run Car"
-                    className="w-44 h-24 object-contain transition-transform duration-300 group-hover:scale-105"
+                    src="https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/stroke_webp/0.webp"
+                    alt="Rival Car 1"
+                    className="w-full h-auto object-contain drop-shadow-md"
                     loading="lazy"
                   />
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 text-center pt-4 mt-4 border-t border-neutral-200/70 dark:border-neutral-800">
-                  <div>
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                      Level 5
-                    </p>
-                    <p className="text-xs font-black text-neutral-900 dark:text-white mt-0.5">
-                      10% OFF
-                    </p>
-                  </div>
-                  <div className="border-x border-neutral-200/70 dark:border-neutral-800 px-1">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                      Level 10
-                    </p>
-                    <p className="text-xs font-black text-emerald-600 dark:text-emerald-400 mt-0.5">
-                      1× POLYBAG
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-                      Level 20
-                    </p>
-                    <p className="text-xs font-black text-emerald-600 dark:text-emerald-400 mt-0.5">
-                      2× POLYBAGS
-                    </p>
-                  </div>
+                {/* Player Sticker Car with Cyan Nitro Flame (Lane 2) */}
+                <div className="mini-car-player absolute left-[33%] top-[44%] w-16 sm:w-20 flex flex-col items-center z-10 pointer-events-none will-change-transform">
+                  <span className="text-[8px] font-black uppercase tracking-widest text-sky-500 mb-0.5">
+                    YOU
+                  </span>
+                  <img
+                    src="https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/stroke_webp/19.webp"
+                    alt="Player Car"
+                    className="w-full h-auto object-contain drop-shadow-lg transition-transform duration-300 group-hover:scale-105"
+                    loading="lazy"
+                  />
+                  {/* Cyan Nitro Flame */}
+                  <div className="w-3 h-7 -mt-1 rounded-b-full bg-gradient-to-b from-sky-400 via-cyan-300/70 to-transparent blur-[1px]" />
+                </div>
+
+                {/* Rival Sticker Car 2 (Lane 3) */}
+                <div className="mini-car-rival-2 absolute left-[55%] top-[18%] w-16 sm:w-20 flex flex-col items-center pointer-events-none will-change-transform">
+                  <img
+                    src="https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/stroke_webp/14.webp"
+                    alt="Rival Car 2"
+                    className="w-full h-auto object-contain drop-shadow-md"
+                    loading="lazy"
+                  />
+                </div>
+
+                {/* Rival Sticker Car 3 At Risk (Lane 4) */}
+                <div className="mini-car-rival-3 absolute left-[76%] top-[56%] w-16 sm:w-20 flex flex-col items-center pointer-events-none will-change-transform">
+                  <span className="text-[8px] font-black uppercase tracking-widest text-red-500 mb-0.5">
+                    AT RISK
+                  </span>
+                  <img
+                    src="https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/stroke_webp/8.webp"
+                    alt="Rival Car 3"
+                    className="w-full h-auto object-contain drop-shadow-md"
+                    loading="lazy"
+                  />
+                </div>
+
+                {/* Bottom Red Elimination Zone */}
+                <div className="absolute inset-x-3 bottom-0 h-12 bg-gradient-to-t from-red-500/30 to-red-500/10 border-t-2 border-red-500 flex items-center justify-between px-3 z-20">
+                  <span className="text-[9px] font-black uppercase tracking-wider text-red-500">
+                    ELIMINATION ZONE
+                  </span>
+                  <span className="text-[9px] font-mono font-bold text-red-500">
+                    03.2s
+                  </span>
                 </div>
               </Link>
             </div>
