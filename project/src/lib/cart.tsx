@@ -231,9 +231,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, 0);
 
   const formattedSubtotal = formatPrice(subtotalUSD);
-  const paddockDiscountUnlocked = Boolean(user) && paddockWins >= 5;
   const paddockPolybagUnlocked = Boolean(user) && paddockWins >= 10;
-  const paddockDoublePolybagUnlocked = Boolean(user) && paddockWins >= 20;
+  const paddockDoublePolybagUnlocked = Boolean(user) && paddockWins >= 15;
+  const paddockDiscountUnlocked = Boolean(user) && paddockWins >= 20;
 
   return (
     <CartContext.Provider
