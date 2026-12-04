@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
 import { useRouter } from '@/lib/router';
 import { globalLenis } from '@/lib/lenis';
-import { ChartBar as BarChart3, Users, Eye, DollarSign, ShoppingBag, UserCheck, Plus, PencilLine, Trash2, Copy, Check, Loader as Loader2, Package, FileCode, Upload, CircleAlert as AlertCircle, TriangleAlert as AlertTriangle, Calendar, ShieldAlert, ChevronDown, ChevronRight, ArrowUpDown, ShoppingCart, MessageSquare, Layers, Image as ImageIcon, Search, MoreHorizontal } from 'lucide-react';
+import { ChartBar as BarChart3, Users, Eye, DollarSign, ShoppingBag, UserCheck, Plus, PencilLine, Trash2, Copy, Check, Loader as Loader2, Package, FileCode, Upload, CircleAlert as AlertCircle, TriangleAlert as AlertTriangle, Calendar, ShieldAlert, ChevronDown, ChevronRight, ArrowUpDown, ShoppingCart, MessageSquare, Layers, Image as ImageIcon, Search, MoreHorizontal, Gift } from 'lucide-react';
 
 export type ProductColor = {
   hex: string;
@@ -570,7 +570,6 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
     return map;
   }, [products]);
 
-  // 尋找對應嘅同款 Kit 或 [Instruction] 產品，方便一鍵同步寫入兩邊
   const counterpartProduct = useMemo(() => {
     if (!fileForm.product_id) return null;
     const current = productById[fileForm.product_id];
@@ -2287,7 +2286,6 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
                     </button>
                   </div>
 
-                  {/* LIVE VISUAL PREVIEW CARD (縮圖 + 顏色 + Section 一目了然，唔使再靠睇純文字) */}
                   {selectedProduct && (
                     <div className="flex items-center gap-4 p-4 rounded-2xl bg-neutral-50 dark:bg-neutral-950/80 border border-neutral-200 dark:border-neutral-800">
                       <div
@@ -2350,7 +2348,6 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
                   )}
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                    {/* VISUAL PRODUCT PICKER WITH THUMBNAILS */}
                     <div className="md:col-span-2 relative">
                       <label className="block text-xs uppercase text-neutral-500 dark:text-neutral-400 mb-1.5">
                         Product (Click to search with thumbnails)
@@ -2463,7 +2460,6 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
                       )}
                     </div>
 
-                    {/* VISUAL COLOR SWATCH BUTTONS (一撳色點+縮圖揀色，唔再用純文字下拉選單) */}
                     <div className="md:col-span-2">
                       <label className="block text-xs uppercase text-neutral-500 dark:text-neutral-400 mb-2">
                         Instruction Color
@@ -2473,7 +2469,6 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
                         <div className="text-xs text-neutral-400 py-2">Select a product first...</div>
                       ) : (
                         <div className="flex flex-wrap gap-2.5">
-                          {/* General / All Colors 按鈕 */}
                           <button
                             type="button"
                             onClick={() => setFileForm({ ...fileForm, color: '' })}
@@ -2493,7 +2488,6 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
                             <span>General / All Colors</span>
                           </button>
 
-                          {/* 各隻實際配色按鈕（連同迷你 0.webp 縮圖同色點） */}
                           {selectedProductColors.map((colorObj, index) => {
                             const normalizedName = colorObj.name.trim();
                             if (!normalizedName) return null;
@@ -2533,7 +2527,6 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
                       </p>
                     </div>
 
-                    {/* 一鍵同時同步到對應嘅 Kit / [Instruction] 產品 */}
                     {isAddingFile && counterpartProduct && (
                       <div className="md:col-span-2">
                         <label className="flex items-center gap-3 p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/70 cursor-pointer">
@@ -3156,6 +3149,7 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
                                       ) : (
                                         <div className="space-y-3">
                                           {items.map((item) => {
+                                            const isGiftItem = !item.product_id || item.product_name === 'Random Polybag Gift';
                                             const img = getItemImage(item);
                                             const price = Number(item.unit_price ?? item.price ?? 0);
                                             const quantity = Number(item.quantity) || 0;
@@ -3164,10 +3158,21 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
                                             const itemCategories = Array.isArray(item.products?.category) ? item.products.category.filter((value) => typeof value === 'string' && value.trim()) : typeof item.products?.category === 'string' && item.products.category.trim() ? [item.products.category] : [];
 
                                             return (
-                                              <div key={item.id} className="bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800 p-3 sm:p-4">
+                                              <div
+                                                key={item.id}
+                                                className={`rounded-xl border p-3 sm:p-4 ${
+                                                  isGiftItem
+                                                    ? 'bg-emerald-500/5 border-emerald-500/30'
+                                                    : 'bg-white dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800'
+                                                }`}
+                                              >
                                                 <div className="flex flex-col sm:flex-row gap-4">
                                                   <div className="shrink-0">
-                                                    {img ? (
+                                                    {isGiftItem && !img ? (
+                                                      <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center">
+                                                        <Gift className="w-9 h-9 text-emerald-600 dark:text-emerald-400" />
+                                                      </div>
+                                                    ) : img ? (
                                                       <img src={img} alt={item.product_name || 'Ordered item'} className="w-24 h-24 sm:w-28 sm:h-28 object-cover rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-100 dark:bg-neutral-950" />
                                                     ) : (
                                                       <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-xl bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center border border-neutral-200 dark:border-neutral-800">
@@ -3180,7 +3185,13 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
                                                     <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
                                                       <div className="min-w-0">
                                                         <div className="text-base font-bold text-neutral-900 dark:text-white break-words min-w-0">{item.product_name || 'Product'}</div>
-                                                        {itemCategories.length > 0 && (
+                                                        {isGiftItem ? (
+                                                          <div className="flex flex-wrap gap-1.5 mt-1.5">
+                                                            <span className="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                                                              Free Gift
+                                                            </span>
+                                                          </div>
+                                                        ) : itemCategories.length > 0 && (
                                                           <div className="flex flex-wrap gap-1.5 mt-1.5">
                                                             {itemCategories.map((itemCategory, categoryIndex) => (
                                                               <span
@@ -3195,17 +3206,19 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
                                                       </div>
                                                       <div className="shrink-0 sm:text-right">
                                                         <div className="text-[10px] uppercase tracking-wider text-neutral-400 dark:text-neutral-500">Subtotal</div>
-                                                        <div className="text-lg font-mono font-bold text-neutral-900 dark:text-white">
-                                                          {order.currency || 'USD'} {(subtotal / 100).toFixed(2)}
+                                                        <div className={`text-lg font-mono font-bold ${isGiftItem ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-900 dark:text-white'}`}>
+                                                          {isGiftItem && subtotal === 0
+                                                            ? 'FREE'
+                                                            : `${order.currency || 'USD'} ${(subtotal / 100).toFixed(2)}`}
                                                         </div>
                                                       </div>
                                                     </div>
 
                                                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4 pt-3 border-t border-neutral-100 dark:border-neutral-800">
                                                       <div><div className="text-[10px] uppercase tracking-wider text-neutral-400 dark:text-neutral-500">Quantity</div><div className="mt-1 text-sm font-bold text-neutral-900 dark:text-white">{quantity}</div></div>
-                                                      <div><div className="text-[10px] uppercase tracking-wider text-neutral-400 dark:text-neutral-500">Unit Price</div><div className="mt-1 text-sm font-mono font-semibold text-neutral-900 dark:text-white">{order.currency || 'USD'} {(price / 100).toFixed(2)}</div></div>
+                                                      <div><div className="text-[10px] uppercase tracking-wider text-neutral-400 dark:text-neutral-500">Unit Price</div><div className="mt-1 text-sm font-mono font-semibold text-neutral-900 dark:text-white">{isGiftItem && price === 0 ? 'FREE' : `${order.currency || 'USD'} ${(price / 100).toFixed(2)}`}</div></div>
                                                       <div><div className="text-[10px] uppercase tracking-wider text-neutral-400 dark:text-neutral-500">Color</div><div className="mt-1 text-sm font-semibold capitalize text-neutral-900 dark:text-white">{itemColor || 'N/A'}</div></div>
-                                                      <div><div className="text-[10px] uppercase tracking-wider text-neutral-400 dark:text-neutral-500">Product ID</div><div className="mt-1 text-xs font-mono truncate text-neutral-900 dark:text-white">{item.product_id || 'N/A'}</div></div>
+                                                      <div><div className="text-[10px] uppercase tracking-wider text-neutral-400 dark:text-neutral-500">Product ID</div><div className="mt-1 text-xs font-mono truncate text-neutral-900 dark:text-white">{item.product_id || (isGiftItem ? 'GIFT' : 'N/A')}</div></div>
                                                     </div>
                                                   </div>
                                                 </div>
