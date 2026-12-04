@@ -16,6 +16,9 @@ import {
   UserPlus,
   X,
   ArrowRight,
+  Gauge,
+  Layers,
+  CarFront,
 } from 'lucide-react';
 import { useTheme } from '@/lib/theme';
 import { useCart } from '@/lib/cart';
@@ -25,6 +28,7 @@ import AuthModal from '@/components/AuthModal';
 
 /* =========================================================
    GITHUB WEBP ASSET CONFIG (0.webp – 19.webp -> Car 1 – Car 20)
+   Higher Car # = slightly stronger performance (balanced curve)
    ========================================================= */
 
 const GITHUB_STICKER_BASE_URL =
@@ -34,43 +38,63 @@ const TOTAL_LEVELS = 20;
 
 interface CarSpec {
   id: string;
+  index: number;
   name: string;
+  tier: string;
   file: string;
   accent: string;
   unlockLevel: number;
+  paceRating: number;  // 1 - 100 visual bar
+  nitroRating: number; // 1 - 100 visual bar
+  perfRatio: number;   // 0.0 (Car 1) -> 1.0 (Car 20)
 }
 
-const CAR_ROSTER: CarSpec[] = [
-  { id: 'car-0', name: 'Car 1', file: '0.webp', accent: '#1d4ed8', unlockLevel: 1 },
-  { id: 'car-1', name: 'Car 2', file: '1.webp', accent: '#0284c7', unlockLevel: 1 },
-  { id: 'car-2', name: 'Car 3', file: '2.webp', accent: '#dc2626', unlockLevel: 1 },
-  { id: 'car-3', name: 'Car 4', file: '3.webp', accent: '#1e3a8a', unlockLevel: 1 },
-  { id: 'car-4', name: 'Car 5', file: '4.webp', accent: '#ca8a04', unlockLevel: 2 },
-  { id: 'car-5', name: 'Car 6', file: '5.webp', accent: '#525252', unlockLevel: 2 },
-  { id: 'car-6', name: 'Car 7', file: '6.webp', accent: '#b91c1c', unlockLevel: 4 },
-  { id: 'car-7', name: 'Car 8', file: '7.webp', accent: '#991b1b', unlockLevel: 4 },
-  { id: 'car-8', name: 'Car 9', file: '8.webp', accent: '#15803d', unlockLevel: 6 },
-  { id: 'car-9', name: 'Car 10', file: '9.webp', accent: '#404040', unlockLevel: 6 },
-  { id: 'car-10', name: 'Car 11', file: '10.webp', accent: '#ea580c', unlockLevel: 8 },
-  { id: 'car-11', name: 'Car 12', file: '11.webp', accent: '#7f1d1d', unlockLevel: 8 },
-  { id: 'car-12', name: 'Car 13', file: '12.webp', accent: '#262626', unlockLevel: 10 },
-  { id: 'car-13', name: 'Car 14', file: '13.webp', accent: '#2563eb', unlockLevel: 10 },
-  { id: 'car-14', name: 'Car 15', file: '14.webp', accent: '#dc2626', unlockLevel: 13 },
-  { id: 'car-15', name: 'Car 16', file: '15.webp', accent: '#525252', unlockLevel: 13 },
-  { id: 'car-16', name: 'Car 17', file: '16.webp', accent: '#059669', unlockLevel: 16 },
-  { id: 'car-17', name: 'Car 18', file: '17.webp', accent: '#7c3aed', unlockLevel: 16 },
-  { id: 'car-18', name: 'Car 19', file: '18.webp', accent: '#f97316', unlockLevel: 18 },
-  { id: 'car-19', name: 'Car 20', file: '19.webp', accent: '#e11d48', unlockLevel: 18 },
+const RAW_CARS: Array<{
+  file: string;
+  accent: string;
+  unlockLevel: number;
+  tier: string;
+}> = [
+  { file: '0.webp', accent: '#1d4ed8', unlockLevel: 1, tier: 'Street' },
+  { file: '1.webp', accent: '#0284c7', unlockLevel: 1, tier: 'Street' },
+  { file: '2.webp', accent: '#dc2626', unlockLevel: 1, tier: 'Street' },
+  { file: '3.webp', accent: '#1e3a8a', unlockLevel: 1, tier: 'Street' },
+  { file: '4.webp', accent: '#ca8a04', unlockLevel: 2, tier: 'Club' },
+  { file: '5.webp', accent: '#525252', unlockLevel: 2, tier: 'Club' },
+  { file: '6.webp', accent: '#b91c1c', unlockLevel: 4, tier: 'Club' },
+  { file: '7.webp', accent: '#991b1b', unlockLevel: 4, tier: 'Club' },
+  { file: '8.webp', accent: '#15803d', unlockLevel: 6, tier: 'Track' },
+  { file: '9.webp', accent: '#404040', unlockLevel: 6, tier: 'Track' },
+  { file: '10.webp', accent: '#ea580c', unlockLevel: 8, tier: 'Track' },
+  { file: '11.webp', accent: '#7f1d1d', unlockLevel: 8, tier: 'Track' },
+  { file: '12.webp', accent: '#262626', unlockLevel: 10, tier: 'GT' },
+  { file: '13.webp', accent: '#2563eb', unlockLevel: 10, tier: 'GT' },
+  { file: '14.webp', accent: '#dc2626', unlockLevel: 13, tier: 'GT' },
+  { file: '15.webp', accent: '#525252', unlockLevel: 13, tier: 'GT' },
+  { file: '16.webp', accent: '#059669', unlockLevel: 16, tier: 'Prototype' },
+  { file: '17.webp', accent: '#7c3aed', unlockLevel: 16, tier: 'Prototype' },
+  { file: '18.webp', accent: '#f97316', unlockLevel: 18, tier: 'Prototype' },
+  { file: '19.webp', accent: '#e11d48', unlockLevel: 18, tier: 'Prototype' },
 ];
+
+const CAR_ROSTER: CarSpec[] = RAW_CARS.map((item, idx) => {
+  const perfRatio = idx / (RAW_CARS.length - 1);
+  return {
+    id: `car-${idx}`,
+    index: idx,
+    name: `Car ${idx + 1}`,
+    tier: item.tier,
+    file: item.file,
+    accent: item.accent,
+    unlockLevel: item.unlockLevel,
+    paceRating: Math.round(62 + perfRatio * 34),   // 62 -> 96
+    nitroRating: Math.round(60 + perfRatio * 36),  // 60 -> 96
+    perfRatio,
+  };
+});
 
 /* =========================================================
    20-LEVEL DIFFICULTY & MECHANICS CURVE
-   - Lv 6+: Blue N2O canisters
-   - Lv 9: Rivals use Nitro
-   - Lv 10+: Classic black bombs
-   - Lv 11+: Glowing floor Boost Pad strips (0.5s surge)
-   - Lv 13+: Gold N2O canisters (+85% Nitro, flanked by bombs)
-   - Lv 15+: Dynamic 4-lane -> 3-lane track narrowing mid-race
    ========================================================= */
 
 interface LevelConfig {
@@ -149,7 +173,7 @@ function getLevelConfig(level: number): LevelConfig {
     };
   }
 
-  const u = (lv - 10) / 10; // 0.1 -> 1.0
+  const u = (lv - 10) / 10;
   return {
     level: lv,
     label,
@@ -177,11 +201,13 @@ function getLevelConfig(level: number): LevelConfig {
    ========================================================= */
 
 type GameStatus = 'idle' | 'playing' | 'won' | 'eliminated';
+type GarageTab = 'levels' | 'cars';
 
 interface Racer {
   id: string;
   name: string;
   isPlayer: boolean;
+  perfRatio: number;
   lane: number;
   x: number;
   y: number;
@@ -339,7 +365,6 @@ function drawNitroCanister(
     ctx.scale(1.12, 1.12);
   }
 
-  // Red valve top
   ctx.fillStyle = isGold ? '#dc2626' : '#ef4444';
   ctx.strokeStyle = '#0f172a';
   ctx.lineWidth = 2;
@@ -348,14 +373,12 @@ function drawNitroCanister(
   ctx.fill();
   ctx.stroke();
 
-  // Neck collar
   ctx.fillStyle = isGold ? '#fef08a' : '#e2e8f0';
   ctx.beginPath();
   ctx.roundRect(-4.5, -17, 9, 5, 1.5);
   ctx.fill();
   ctx.stroke();
 
-  // Cylinder body (Gold vs Cyan)
   const bodyGrad = ctx.createLinearGradient(-11, 0, 11, 0);
   if (isGold) {
     bodyGrad.addColorStop(0, '#b45309');
@@ -375,13 +398,11 @@ function drawNitroCanister(
   ctx.fill();
   ctx.stroke();
 
-  // Gloss highlight
   ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
   ctx.beginPath();
   ctx.roundRect(-7.5, -9, 3.5, 22, 2);
   ctx.fill();
 
-  // Lightning bolt
   ctx.fillStyle = isGold ? '#ffffff' : '#facc15';
   ctx.strokeStyle = '#0f172a';
   ctx.lineWidth = 1.4;
@@ -408,7 +429,7 @@ function drawNitroCanister(
 }
 
 /* =========================================================
-   GLOWING FLOOR BOOST PAD STRIP CANVAS ICON (LEVELS 11+)
+   GLOWING FLOOR BOOST PAD STRIP CANVAS ICON
    ========================================================= */
 
 function drawBoostPad(
@@ -425,7 +446,6 @@ function drawBoostPad(
   ctx.save();
   ctx.translate(x, y);
 
-  // Glowing pad plate
   ctx.fillStyle = `rgba(6, 182, 212, ${0.18 + pulse * 0.08})`;
   ctx.strokeStyle = `rgba(34, 211, 238, ${0.65 + pulse * 0.3})`;
   ctx.lineWidth = 1.8;
@@ -434,14 +454,11 @@ function drawBoostPad(
   ctx.fill();
   ctx.stroke();
 
-  // Animated upward chevrons (>>>)
   const stepPhase = Math.floor((time * 0.01) % 3);
   for (let i = 0; i < 3; i++) {
     const cy = 14 - i * 14;
-    const isLit = (2 - i) === stepPhase;
-    ctx.strokeStyle = isLit
-      ? '#facc15'
-      : 'rgba(34, 211, 238, 0.75)';
+    const isLit = 2 - i === stepPhase;
+    ctx.strokeStyle = isLit ? '#facc15' : 'rgba(34, 211, 238, 0.75)';
     ctx.lineWidth = isLit ? 3.2 : 2.2;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -592,8 +609,8 @@ function createAudioEngine() {
     nitroFire: () => tone(180, 680, 0.34, 'sawtooth', 0.11),
     bossNitro: () => tone(130, 440, 0.28, 'sawtooth', 0.07),
     bombHit: () => {
-      tone(140, 45, 0.26, 'sawtooth', 0.14);
-      tone(280, 75, 0.18, 'triangle', 0.1);
+      tone(140, 45, 0.22, 'sawtooth', 0.12);
+      tone(280, 75, 0.15, 'triangle', 0.09);
     },
     laneAlert: () => {
       tone(620, 480, 0.12, 'square', 0.07);
@@ -638,6 +655,7 @@ export default function EliminatorRun() {
   const spritesRef = useRef<Record<string, HTMLCanvasElement>>({});
 
   const [status, setStatus] = useState<GameStatus>('idle');
+  const [garageTab, setGarageTab] = useState<GarageTab>('levels');
   const [selectedCarIdx, setSelectedCarIdx] = useState(0);
   const [currentLevel, setCurrentLevel] = useState(1);
   const [muted, setMuted] = useState(false);
@@ -688,7 +706,6 @@ export default function EliminatorRun() {
   const ghostsRef = useRef<EliminationGhost[]>([]);
   const sparksRef = useRef<SparkParticle[]>([]);
 
-  // Continuous world-space scroll distance + dynamic 4->3 lane state
   const simRef = useRef({
     scrollDist: 0,
     elimTimer: 8.0,
@@ -708,7 +725,6 @@ export default function EliminatorRun() {
     shakeTimer: 0,
     bannerText: '',
     bannerTimer: 0,
-    // Dynamic 4 -> 3 lane state (Levels 15+)
     laneClosed: false,
     laneWarnTimer: 0,
     lanePhaseTimer: 6.5,
@@ -778,10 +794,20 @@ export default function EliminatorRun() {
     if (simRef.current.nitro < 100 || simRef.current.nitroTimer > 0) return;
 
     const cfg = levelConfigRef.current;
+    const player = racersRef.current.find((r) => r.isPlayer && r.alive);
+    const perfBonus = (player?.perfRatio ?? 0) * 0.25; // up to +0.25s on Car 20
+    const totalDur = Number((cfg.nitroDuration + perfBonus).toFixed(2));
+
+    // Firing Nitro immediately clears any bomb slowdown and pushes forward
+    if (player && player.slowTimer > 0) {
+      player.slowTimer = 0;
+      player.vy = Math.min(player.vy, -0.22);
+    }
+
     simRef.current.nitro = 0;
-    simRef.current.nitroTimer = cfg.nitroDuration;
+    simRef.current.nitroTimer = totalDur;
     simRef.current.shakeTimer = 0.16;
-    simRef.current.bannerText = `NITRO (${cfg.nitroDuration}s)`;
+    simRef.current.bannerText = `NITRO (${totalDur}s)`;
     simRef.current.bannerTimer = 0.9;
     if (!mutedRef.current) audioRef.current?.nitroFire();
   }, []);
@@ -818,6 +844,7 @@ export default function EliminatorRun() {
             id: spec.id,
             name: spec.name,
             isPlayer: true,
+            perfRatio: spec.perfRatio,
             lane: 1,
             x: 1,
             y: cfg.playerStartY,
@@ -841,6 +868,7 @@ export default function EliminatorRun() {
           id: spec.id,
           name: spec.name,
           isPlayer: false,
+          perfRatio: spec.perfRatio,
           lane: slot.lane,
           x: slot.lane,
           y: slot.y,
@@ -1144,7 +1172,6 @@ export default function EliminatorRun() {
               sim.bannerTimer = 1.3;
               sim.shakeTimer = 0.14;
 
-              // Force any racer still in Lane 3 (index 3) into Lane 2 with a bump
               racersRef.current.forEach((r) => {
                 if (r.alive && r.lane >= 3) {
                   r.lane = 2;
@@ -1173,7 +1200,6 @@ export default function EliminatorRun() {
 
         const openLaneCount = sim.laneClosed ? 3 : TOTAL_LANES;
 
-        // Spawn standard blue Nitro canisters
         if (cfg.laneNitroSpawn) {
           sim.canisterSpawnTimer -= dt;
           if (sim.canisterSpawnTimer <= 0) {
@@ -1188,7 +1214,6 @@ export default function EliminatorRun() {
           }
         }
 
-        // Spawn rare Gold 2x Nitro canister flanked by classic black bombs (Levels 13+)
         if (cfg.hasGoldNitro) {
           sim.goldSpawnTimer -= dt;
           if (sim.goldSpawnTimer <= 0) {
@@ -1202,7 +1227,6 @@ export default function EliminatorRun() {
               collected: false,
             });
 
-            // Place bombs in adjacent open lanes to tempt high-risk high-reward steering
             const adjLanes = [goldLane - 1, goldLane + 1].filter(
               (l) => l >= 0 && l < openLaneCount
             );
@@ -1217,7 +1241,6 @@ export default function EliminatorRun() {
           }
         }
 
-        // Spawn glowing floor Boost Pad strips (Levels 11+)
         if (cfg.hasBoostPads) {
           sim.padSpawnTimer -= dt;
           if (sim.padSpawnTimer <= 0) {
@@ -1232,7 +1255,6 @@ export default function EliminatorRun() {
           }
         }
 
-        // Spawn regular Classic Black Bombs (Levels 10+)
         if (cfg.hasBombs) {
           sim.bombSpawnTimer -= dt;
           if (sim.bombSpawnTimer <= 0) {
@@ -1257,7 +1279,6 @@ export default function EliminatorRun() {
           }
         }
 
-        // Advance track items
         canistersRef.current.forEach((c) => {
           c.y += scrollSpeed * dt;
         });
@@ -1280,9 +1301,10 @@ export default function EliminatorRun() {
         const aliveRacers = racersRef.current.filter((r) => r.alive);
         const player = aliveRacers.find((r) => r.isPlayer);
 
-        // Player drafting & active boost forces
+        // Player drafting & scaled performance curve (Car 1 -> Car 20)
         sim.drafting = false;
         if (player) {
+          const perf = player.perfRatio; // 0.0 -> 1.0
           for (const other of aliveRacers) {
             if (other.isPlayer) continue;
             const sameLane = Math.abs(other.x - player.x) < 0.55;
@@ -1294,16 +1316,21 @@ export default function EliminatorRun() {
           }
 
           if (sim.drafting && sim.nitroTimer <= 0) {
-            sim.nitro = Math.min(100, sim.nitro + cfg.draftChargeRate * dt);
+            const chargeMult = 1 + perf * 0.15; // up to +15% faster charge on Car 20
+            sim.nitro = Math.min(100, sim.nitro + cfg.draftChargeRate * chargeMult * dt);
             if (player.slowTimer <= 0) {
-              player.vy -= 0.34 * dt;
+              player.vy -= (0.34 + perf * 0.05) * dt;
             }
           }
 
-          if (sim.nitroTimer > 0 && player.slowTimer <= 0) {
-            player.vy -= 0.72 * dt;
+          if (sim.nitroTimer > 0) {
+            // Active Nitro overrides any residual slowdown and pushes hard
+            player.slowTimer = 0;
+            player.vy -= (0.72 + perf * 0.10) * dt;
           } else {
-            player.vy += cfg.baseDrag * dt;
+            // Higher Car # holds speed slightly better (up to 16% less drag)
+            const effectiveDrag = cfg.baseDrag * (1 - perf * 0.16);
+            player.vy += effectiveDrag * dt;
           }
         }
 
@@ -1317,20 +1344,22 @@ export default function EliminatorRun() {
             r.lane = 2;
           }
 
+          // Reduced bomb slowdown pull (0.26 instead of 0.58)
           if (r.slowTimer > 0) {
             r.slowTimer = Math.max(0, r.slowTimer - dt);
-            r.vy += 0.58 * dt;
+            r.vy += 0.26 * dt;
           }
 
+          // Floor Boost Pad overrides slowdown and surges forward
           if (r.boostPadTimer > 0) {
             r.boostPadTimer = Math.max(0, r.boostPadTimer - dt);
-            if (r.slowTimer <= 0) {
-              r.vy -= 0.66 * dt;
-            }
+            r.slowTimer = 0;
+            r.vy -= (0.68 + r.perfRatio * 0.08) * dt;
           }
 
           const laneDiff = r.lane - r.x;
-          r.x += laneDiff * Math.min(1, dt * 14);
+          const handlingRate = 14 + r.perfRatio * 3.5; // sharper turn-in on higher cars
+          r.x += laneDiff * Math.min(1, dt * handlingRate);
           r.roll *= Math.pow(0.08, dt);
 
           if (!r.isPlayer) {
@@ -1393,6 +1422,8 @@ export default function EliminatorRun() {
                 if (r.isPlayer) {
                   const gain = c.isGold ? 85 : 40;
                   sim.nitro = Math.min(100, sim.nitro + gain);
+                  // Picking up Nitro clears slowdown and nudges car back up to pace
+                  r.slowTimer = 0;
                   r.vy -= c.isGold ? 0.36 : 0.25;
                   if (c.isGold) {
                     sim.bannerText = 'GOLD N2O · +85% NITRO';
@@ -1402,6 +1433,7 @@ export default function EliminatorRun() {
                     if (!mutedRef.current) audioRef.current?.nitroPickup();
                   }
                 } else {
+                  r.slowTimer = 0;
                   r.vy -= c.isGold ? 0.22 : 0.14;
                   if (c.isGold && cfg.aiCanNitro) {
                     r.aiNitro = 100;
@@ -1411,15 +1443,16 @@ export default function EliminatorRun() {
             }
           }
 
-          // Drive over glowing floor Boost Pad strip (~0.5s instant surge)
+          // Drive over glowing floor Boost Pad strip (~0.55s instant surge + cancels bomb slow)
           if (cfg.hasBoostPads) {
             for (const p of boostPadsRef.current) {
               if (p.triggeredBy.has(r.id)) continue;
               const px = trackLeft + (p.lane + 0.5) * laneW;
               if (Math.abs(px - rx) < laneW * 0.48 && Math.abs(p.y - ry) < 44) {
                 p.triggeredBy.add(r.id);
-                r.boostPadTimer = 0.52;
-                r.vy -= 0.28;
+                r.slowTimer = 0;
+                r.boostPadTimer = 0.55;
+                r.vy = Math.min(r.vy, -0.28);
                 if (r.isPlayer && !mutedRef.current) {
                   audioRef.current?.boostPad();
                 }
@@ -1427,24 +1460,36 @@ export default function EliminatorRun() {
             }
           }
 
-          // Hit classic black bomb (applies to BOTH player and AI enemies)
+          // Hit classic black bomb (lighter 1.05s penalty; Nitro/Boost Pad overrides it)
           if (cfg.hasBombs) {
             for (const b of bombsRef.current) {
               if (b.exploded) continue;
               const bx = trackLeft + (b.lane + 0.5) * laneW;
               if (Math.abs(bx - rx) < laneW * 0.44 && Math.abs(b.y - ry) < 40) {
                 b.exploded = true;
-                r.slowTimer = 1.6;
-                r.boostPadTimer = 0;
-                r.vy = Math.max(r.vy, 0.26);
+
+                // If currently boosting via Nitro or Boost Pad, shrug off most of the blast
+                const isBoosting =
+                  (r.isPlayer && sim.nitroTimer > 0) ||
+                  (!r.isPlayer && r.aiNitroTimer > 0) ||
+                  r.boostPadTimer > 0;
+
+                if (isBoosting) {
+                  r.slowTimer = 0.35;
+                  r.vy = Math.max(r.vy, 0.04);
+                } else {
+                  r.slowTimer = 1.05;
+                  r.vy = Math.max(r.vy, 0.13);
+                }
+
                 if (r.isPlayer) {
-                  sim.nitroTimer = 0;
-                  sim.shakeTimer = 0.22;
-                  sim.bannerText = 'BOMB HIT · SLOWED';
+                  sim.shakeTimer = 0.18;
+                  sim.bannerText = isBoosting
+                    ? 'NITRO DEFLECTED BOMB!'
+                    : 'BOMB HIT · BOOST TO RECOVER';
                   sim.bannerTimer = 1.0;
                   if (!mutedRef.current) audioRef.current?.bombHit();
                 } else {
-                  r.aiNitroTimer = 0;
                   if (!mutedRef.current) audioRef.current?.bombHit();
                 }
                 spawnBombBlast(bx, b.y, laneW);
@@ -1577,7 +1622,6 @@ export default function EliminatorRun() {
         ctx.fillStyle = isDark ? 'rgba(24, 24, 27, 0.92)' : 'rgba(228, 228, 231, 0.92)';
         ctx.fillRect(lane4Left, 0, laneW, ch);
 
-        // Scrolling diagonal hazard stripes
         ctx.strokeStyle = 'rgba(239, 68, 68, 0.35)';
         ctx.lineWidth = 8;
         const stripeStep = 28;
@@ -1589,7 +1633,6 @@ export default function EliminatorRun() {
           ctx.stroke();
         }
 
-        // Barrier divider line
         ctx.strokeStyle = '#ef4444';
         ctx.lineWidth = 2;
         ctx.beginPath();
@@ -1600,7 +1643,6 @@ export default function EliminatorRun() {
         ctx.restore();
       }
 
-      // Track border & smooth dashed lane dividers
       ctx.strokeStyle = isDark ? '#2e323b' : '#d4d4d8';
       ctx.lineWidth = 1.5;
       ctx.strokeRect(trackLeft, 0, trackW, ch);
@@ -1655,7 +1697,7 @@ export default function EliminatorRun() {
         zoneTop + 15
       );
 
-      // 5. Glowing Floor Boost Pads (drawn under cars)
+      // 5. Glowing Floor Boost Pads
       boostPadsRef.current.forEach((p) => {
         if (sim.laneClosed && p.lane >= 3) return;
         const px = trackLeft + (p.lane + 0.5) * laneW;
@@ -1917,7 +1959,8 @@ export default function EliminatorRun() {
         hudSyncAccum = 0;
         const pIdx = sortedNow.findIndex((r) => r.isPlayer);
         const pRacer = aliveNow.find((r) => r.isPlayer);
-        const baseKmh = 220 + cfg.level * 6;
+        const perfBonusKmh = Math.round((pRacer?.perfRatio ?? 0) * 14);
+        const baseKmh = 220 + cfg.level * 6 + perfBonusKmh;
         const isSlowed = Boolean(pRacer && pRacer.slowTimer > 0);
         const onPad = Boolean(pRacer && pRacer.boostPadTimer > 0);
         setHud({
@@ -1930,7 +1973,7 @@ export default function EliminatorRun() {
           slowed: isSlowed,
           activeLanes: sim.laneClosed ? 3 : 4,
           speedKmh: isSlowed
-            ? Math.max(145, baseKmh - 65)
+            ? Math.max(175, baseKmh - 42)
             : sim.nitroTimer > 0
             ? baseKmh + 85
             : onPad
@@ -1999,6 +2042,7 @@ export default function EliminatorRun() {
 
   const nitroReady = hud.nitro >= 100 && !hud.nitroActive;
   const activeCfg = getLevelConfig(currentLevel);
+  const selectedCar = CAR_ROSTER[selectedCarIdx] || CAR_ROSTER[0];
   const unlockedCarCount = CAR_ROSTER.filter(
     (c) => c.unlockLevel <= maxUnlockedLevel
   ).length;
@@ -2123,127 +2167,238 @@ export default function EliminatorRun() {
               onTouchMove={handleTouchMove}
               onTouchEnd={handleTouchEnd}
               onTouchCancel={handleTouchEnd}
-              className={`relative w-full h-[450px] sm:h-[580px] rounded-2xl overflow-hidden border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-[#0a0a0a] select-none ${
+              className={`relative w-full h-[460px] sm:h-[580px] rounded-2xl overflow-hidden border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-[#0a0a0a] select-none ${
                 status === 'playing' ? 'touch-none' : ''
               }`}
             >
               <canvas ref={canvasRef} className="w-full h-full block" />
 
-              {/* Start / Level & Car Selector Overlay */}
+              {/* REDESIGNED PADDOCK GARAGE OVERLAY (CLEAN SEGMENTED TABS + SPEC CARDS) */}
               {status === 'idle' && (
-                <div className="absolute inset-0 bg-white/92 dark:bg-neutral-950/92 backdrop-blur-md flex flex-col items-center justify-between p-4 sm:p-5 text-center">
-                  <div className="w-full max-w-lg shrink-0">
-                    <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-widest text-neutral-500 block mb-0.5">
-                      Level {activeCfg.level}: {activeCfg.label} · Elim {activeCfg.elimInterval}s
-                      {activeCfg.hasLaneNarrowing
-                        ? ' · 3-Lane Squeeze'
-                        : activeCfg.hasGoldNitro
-                        ? ' · Gold 2x Nitro'
-                        : activeCfg.hasBoostPads
-                        ? ' · Boost Pads'
-                        : activeCfg.hasBombs
-                        ? ' · Bombs'
-                        : ''}
-                    </span>
-                    <h2 className="text-lg sm:text-2xl font-black uppercase tracking-tight text-neutral-900 dark:text-white mb-2">
-                      Select Level & Car ({unlockedCarCount}/20)
-                    </h2>
+                <div className="absolute inset-0 bg-white/95 dark:bg-[#0a0a0a]/95 backdrop-blur-xl flex flex-col justify-between p-4 sm:p-6">
+                  {/* Top Header & Active Setup Summary */}
+                  <div className="w-full max-w-lg mx-auto shrink-0 space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-left">
+                        <p className="text-[10px] font-bold uppercase tracking-widest text-neutral-400">
+                          Paddock Setup
+                        </p>
+                        <h2 className="text-base sm:text-xl font-black uppercase tracking-tight text-neutral-900 dark:text-white">
+                          LV {activeCfg.level} · {activeCfg.label}
+                        </h2>
+                      </div>
 
-                    {/* 20-Level Scrollable Selector */}
-                    <div
-                      data-lenis-prevent
-                      onWheel={(e) => e.stopPropagation()}
-                      onTouchMove={(e) => e.stopPropagation()}
-                      className="grid grid-cols-5 gap-1.5 w-full max-h-[112px] overflow-y-auto overscroll-contain touch-pan-y pr-0.5"
-                    >
-                      {Array.from({ length: TOTAL_LEVELS }, (_, idx) => {
-                        const lv = idx + 1;
-                        const unlocked = lv <= maxUnlockedLevel;
-                        const cleared = Boolean(user) && lv <= paddockWins;
-                        const isSelected = currentLevel === lv;
-                        return (
-                          <button
-                            key={lv}
-                            type="button"
-                            disabled={!unlocked}
-                            onClick={() => setCurrentLevel(lv)}
-                            className={`py-1.5 px-1 rounded-lg border text-[10px] sm:text-[11px] font-bold uppercase tracking-wider flex items-center justify-center gap-1 transition-all ${
-                              isSelected
-                                ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 border-neutral-900 dark:border-white'
-                                : unlocked
-                                ? 'bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 border-neutral-200 dark:border-neutral-800 hover:border-neutral-400'
-                                : 'bg-neutral-100/60 dark:bg-neutral-900/40 text-neutral-400 dark:text-neutral-600 border-neutral-200/60 dark:border-neutral-800/60 cursor-not-allowed'
-                            }`}
-                          >
-                            {!unlocked ? (
-                              <Lock className="w-3 h-3" />
-                            ) : cleared ? (
-                              <CheckCircle2 className="w-3 h-3 text-emerald-500" />
-                            ) : null}
-                            <span>LV {lv}</span>
-                          </button>
-                        );
-                      })}
+                      {/* Selected Car Quick Pill */}
+                      <button
+                        type="button"
+                        onClick={() => setGarageTab('cars')}
+                        className="inline-flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-600 transition-colors"
+                      >
+                        <img
+                          src={`${GITHUB_STICKER_BASE_URL}/${selectedCar.file}`}
+                          alt={selectedCar.name}
+                          className="w-8 h-5 object-contain"
+                        />
+                        <div className="text-left">
+                          <p className="text-[10px] font-black uppercase tracking-wider text-neutral-900 dark:text-white leading-none">
+                            {selectedCar.name}
+                          </p>
+                          <p className="text-[9px] font-semibold uppercase tracking-wider text-neutral-400 mt-0.5 leading-none">
+                            {selectedCar.tier}
+                          </p>
+                        </div>
+                      </button>
+                    </div>
+
+                    {/* Segmented Pill Switcher (Levels vs Garage) */}
+                    <div className="grid grid-cols-2 p-1 rounded-full bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
+                      <button
+                        type="button"
+                        onClick={() => setGarageTab('levels')}
+                        className={`py-2 px-3 rounded-full text-[11px] font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all ${
+                          garageTab === 'levels'
+                            ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 shadow-sm'
+                            : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white'
+                        }`}
+                      >
+                        <Layers className="w-3.5 h-3.5" />
+                        <span>Levels ({maxUnlockedLevel}/{TOTAL_LEVELS})</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setGarageTab('cars')}
+                        className={`py-2 px-3 rounded-full text-[11px] font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all ${
+                          garageTab === 'cars'
+                            ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 shadow-sm'
+                            : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white'
+                        }`}
+                      >
+                        <CarFront className="w-3.5 h-3.5" />
+                        <span>Garage ({unlockedCarCount}/20)</span>
+                      </button>
                     </div>
                   </div>
 
-                  {/* Scrollable Car Selector */}
+                  {/* Middle Scrollable Panel (scrollbar-hide for clean mobile/desktop look) */}
                   <div
                     data-lenis-prevent
                     onWheel={(e) => e.stopPropagation()}
                     onTouchMove={(e) => e.stopPropagation()}
-                    className="flex-1 min-h-0 w-full max-w-lg my-2.5 overflow-y-auto overscroll-contain touch-pan-y pr-1"
+                    className="flex-1 min-h-0 w-full max-w-lg mx-auto my-3 overflow-y-auto overscroll-contain touch-pan-y scrollbar-hide"
                     style={{ WebkitOverflowScrolling: 'touch' }}
                   >
-                    <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
-                      {CAR_ROSTER.map((car, idx) => {
-                        const carUnlocked = car.unlockLevel <= maxUnlockedLevel;
-                        const isSelected = selectedCarIdx === idx;
-                        return (
-                          <button
-                            key={car.id}
-                            type="button"
-                            disabled={!carUnlocked}
-                            onClick={() => setSelectedCarIdx(idx)}
-                            className={`p-2 rounded-xl border flex flex-col items-center gap-1 relative transition-all ${
-                              isSelected
-                                ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 border-neutral-900 dark:border-white shadow-sm'
-                                : carUnlocked
-                                ? 'bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 border-neutral-200 dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-600'
-                                : 'bg-neutral-100/60 dark:bg-neutral-900/40 text-neutral-400 dark:text-neutral-600 border-neutral-200/60 dark:border-neutral-800/60 cursor-not-allowed'
-                            }`}
-                          >
-                            <img
-                              src={`${GITHUB_STICKER_BASE_URL}/${car.file}`}
-                              alt={car.name}
-                              className={`w-12 sm:w-14 h-8 sm:h-9 object-contain pointer-events-none ${
-                                !carUnlocked ? 'opacity-25 grayscale' : ''
+                    {garageTab === 'levels' ? (
+                      <div className="grid grid-cols-4 sm:grid-cols-5 gap-2 pb-1">
+                        {Array.from({ length: TOTAL_LEVELS }, (_, idx) => {
+                          const lv = idx + 1;
+                          const cfg = getLevelConfig(lv);
+                          const unlocked = lv <= maxUnlockedLevel;
+                          const cleared = Boolean(user) && lv <= paddockWins;
+                          const isSelected = currentLevel === lv;
+                          const isMilestone = lv === 5 || lv === 10 || lv === 20;
+
+                          return (
+                            <button
+                              key={lv}
+                              type="button"
+                              disabled={!unlocked}
+                              onClick={() => setCurrentLevel(lv)}
+                              className={`p-2.5 rounded-xl border flex flex-col items-center justify-between gap-1 text-center transition-all ${
+                                isSelected
+                                  ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 border-neutral-900 dark:border-white shadow-md scale-[1.02]'
+                                  : unlocked
+                                  ? 'bg-neutral-50 dark:bg-neutral-900/90 text-neutral-900 dark:text-white border-neutral-200 dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-600'
+                                  : 'bg-neutral-100/50 dark:bg-neutral-900/30 text-neutral-400 dark:text-neutral-600 border-neutral-200/50 dark:border-neutral-800/40 cursor-not-allowed'
                               }`}
-                              loading="lazy"
-                            />
-                            {carUnlocked ? (
-                              <span className="text-[10px] font-bold uppercase tracking-wider truncate w-full text-center">
-                                {car.name}
+                            >
+                              <div className="flex items-center justify-center gap-1">
+                                {!unlocked ? (
+                                  <Lock className="w-3 h-3" />
+                                ) : cleared ? (
+                                  <CheckCircle2
+                                    className={`w-3 h-3 ${
+                                      isSelected ? 'text-emerald-400 dark:text-emerald-600' : 'text-emerald-500'
+                                    }`}
+                                  />
+                                ) : isMilestone ? (
+                                  <Gift className="w-3 h-3 text-amber-500" />
+                                ) : null}
+                                <span className="text-xs font-black tracking-wider">
+                                  LV {lv}
+                                </span>
+                              </div>
+                              <span
+                                className={`text-[9px] font-semibold uppercase tracking-wider truncate w-full ${
+                                  isSelected
+                                    ? 'text-neutral-300 dark:text-neutral-600'
+                                    : 'text-neutral-400 dark:text-neutral-500'
+                                }`}
+                              >
+                                {isMilestone
+                                  ? lv === 5
+                                    ? '10% OFF'
+                                    : lv === 10
+                                    ? '1× GIFT'
+                                    : '2× GIFTS'
+                                  : cfg.label}
                               </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-0.5 text-[9px] font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">
-                                <Lock className="w-2.5 h-2.5" />
-                                LV {car.unlockLevel}
-                              </span>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pb-1">
+                        {CAR_ROSTER.map((car, idx) => {
+                          const carUnlocked = car.unlockLevel <= maxUnlockedLevel;
+                          const isSelected = selectedCarIdx === idx;
+                          return (
+                            <button
+                              key={car.id}
+                              type="button"
+                              disabled={!carUnlocked}
+                              onClick={() => setSelectedCarIdx(idx)}
+                              className={`p-2.5 rounded-xl border flex flex-col justify-between gap-2 text-left transition-all ${
+                                isSelected
+                                  ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 border-neutral-900 dark:border-white shadow-md'
+                                  : carUnlocked
+                                  ? 'bg-neutral-50 dark:bg-neutral-900/90 text-neutral-900 dark:text-white border-neutral-200 dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-600'
+                                  : 'bg-neutral-100/50 dark:bg-neutral-900/30 text-neutral-400 dark:text-neutral-600 border-neutral-200/50 dark:border-neutral-800/40 cursor-not-allowed'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between w-full">
+                                <span className="text-[11px] font-black uppercase tracking-wider">
+                                  {car.name}
+                                </span>
+                                <span
+                                  className={`text-[8px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded-full ${
+                                    isSelected
+                                      ? 'bg-white/15 dark:bg-black/10 text-white dark:text-neutral-900'
+                                      : 'bg-neutral-200/70 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400'
+                                  }`}
+                                >
+                                  {car.tier}
+                                </span>
+                              </div>
+
+                              <div className="w-full h-11 flex items-center justify-center">
+                                <img
+                                  src={`${GITHUB_STICKER_BASE_URL}/${car.file}`}
+                                  alt={car.name}
+                                  className={`max-h-10 w-auto object-contain pointer-events-none transition-transform ${
+                                    isSelected ? 'scale-105' : ''
+                                  } ${!carUnlocked ? 'opacity-25 grayscale' : ''}`}
+                                  loading="lazy"
+                                />
+                              </div>
+
+                              {carUnlocked ? (
+                                <div className="space-y-1 w-full">
+                                  <div className="flex items-center justify-between text-[8px] font-bold uppercase tracking-wider opacity-75">
+                                    <span className="inline-flex items-center gap-0.5">
+                                      <Gauge className="w-2.5 h-2.5" />
+                                      Pace
+                                    </span>
+                                    <span className="tabular-nums">{car.paceRating}</span>
+                                  </div>
+                                  <div
+                                    className={`w-full h-1 rounded-full overflow-hidden ${
+                                      isSelected
+                                        ? 'bg-white/20 dark:bg-black/15'
+                                        : 'bg-neutral-200 dark:bg-neutral-800'
+                                    }`}
+                                  >
+                                    <div
+                                      className={`h-full rounded-full ${
+                                        isSelected
+                                          ? 'bg-white dark:bg-neutral-950'
+                                          : 'bg-neutral-900 dark:bg-white'
+                                      }`}
+                                      style={{ width: `${car.paceRating}%` }}
+                                    />
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="w-full py-0.5 rounded-md bg-neutral-200/60 dark:bg-neutral-800/80 flex items-center justify-center gap-1 text-[9px] font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+                                  <Lock className="w-2.5 h-2.5" />
+                                  <span>Clear LV {car.unlockLevel}</span>
+                                </div>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
 
-                  <div className="shrink-0 pt-0.5">
+                  {/* Bottom CTA Bar */}
+                  <div className="w-full max-w-lg mx-auto shrink-0 pt-1 flex items-center gap-2">
                     <button
                       type="button"
                       onClick={() => startRace(currentLevel)}
-                      className="px-7 sm:px-8 py-3 sm:py-3.5 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-xs sm:text-sm font-bold uppercase tracking-wider hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-all hover:scale-[1.02] active:scale-[0.98]"
+                      className="flex-1 py-3.5 px-6 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-xs sm:text-sm font-black uppercase tracking-wider hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-all hover:scale-[1.01] active:scale-[0.99] shadow-lg"
                     >
-                      Start Level {currentLevel}
+                      Start Level {currentLevel} · {selectedCar.name}
                     </button>
                   </div>
                 </div>
@@ -2251,7 +2406,7 @@ export default function EliminatorRun() {
 
               {/* Win Overlay */}
               {status === 'won' && (
-                <div className="absolute inset-0 bg-white/90 dark:bg-neutral-950/90 backdrop-blur-md flex flex-col items-center justify-center p-5 sm:p-6 text-center">
+                <div className="absolute inset-0 bg-white/92 dark:bg-neutral-950/92 backdrop-blur-md flex flex-col items-center justify-center p-5 sm:p-6 text-center">
                   <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-emerald-500/15 text-emerald-500 flex items-center justify-center mb-3 sm:mb-4">
                     <Trophy className="w-6 h-6 sm:w-7 sm:h-7" />
                   </div>
@@ -2332,7 +2487,7 @@ export default function EliminatorRun() {
                       className="inline-flex items-center gap-2 px-4 sm:px-5 py-3 rounded-full bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-neutral-900 dark:text-white text-xs font-bold uppercase tracking-wider hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-colors"
                     >
                       <SlidersHorizontal className="w-3.5 h-3.5" />
-                      Levels / Car
+                      Garage
                     </button>
 
                     {!user && (
@@ -2362,7 +2517,7 @@ export default function EliminatorRun() {
 
               {/* Eliminated Overlay */}
               {status === 'eliminated' && (
-                <div className="absolute inset-0 bg-white/90 dark:bg-neutral-950/90 backdrop-blur-md flex flex-col items-center justify-center p-5 sm:p-6 text-center">
+                <div className="absolute inset-0 bg-white/92 dark:bg-neutral-950/92 backdrop-blur-md flex flex-col items-center justify-center p-5 sm:p-6 text-center">
                   <p className="text-xs font-bold uppercase tracking-widest text-red-500 mb-1">
                     Level {currentLevel} · Eliminated
                   </p>
@@ -2370,7 +2525,7 @@ export default function EliminatorRun() {
                     Caught By The Zone
                   </h2>
                   <p className="text-xs sm:text-sm text-neutral-500 dark:text-neutral-400 max-w-xs mb-5 sm:mb-6">
-                    Draft behind rivals to charge Nitro to 100%, then fire it to stay ahead of the red line.
+                    Draft behind rivals to charge Nitro, or fire Nitro / hit Boost Pads to recover from black bombs.
                   </p>
                   <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
                     <button
@@ -2387,7 +2542,7 @@ export default function EliminatorRun() {
                       className="inline-flex items-center gap-2 px-4 sm:px-5 py-3 rounded-full bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-neutral-900 dark:text-white text-xs font-bold uppercase tracking-wider hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-colors"
                     >
                       <SlidersHorizontal className="w-3.5 h-3.5" />
-                      Levels / Car
+                      Garage
                     </button>
                   </div>
                 </div>
@@ -2457,10 +2612,10 @@ export default function EliminatorRun() {
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="text-sm font-bold text-neutral-900 dark:text-white">
-                      Level Unlocks · {unlockedCarCount}/20 Cars
+                      Garage Unlocks · {unlockedCarCount}/20 Cars
                     </p>
                     <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                      Clear levels to unlock new cars in your garage.
+                      Higher car numbers offer slightly stronger pace & Nitro efficiency.
                     </p>
                   </div>
                   <span className="text-[11px] font-bold tabular-nums text-neutral-400 shrink-0">
@@ -2577,7 +2732,7 @@ export default function EliminatorRun() {
                 </li>
                 <li>
                   <strong className="text-neutral-900 dark:text-white">Track Specials:</strong>{' '}
-                  Boost Pads (Lv 11+) surge you forward; Gold N2O cans (Lv 13+) grant +85% Nitro between bombs; Lane 4 closes periodically in Lv 15+.
+                  Boost Pads (Lv 11+) surge you forward; Gold N2O cans (Lv 13+) grant +85% Nitro; firing Nitro or hitting a Boost Pad cancels bomb slowdowns.
                 </li>
               </ul>
             </div>
