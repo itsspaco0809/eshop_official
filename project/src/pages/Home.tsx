@@ -857,23 +857,31 @@ export default function Home() {
               </h2>
 
               <p className="game-section-reveal opacity-0 translate-y-3 transform-gpu text-neutral-600 dark:text-neutral-400 text-sm sm:text-base leading-relaxed max-w-xl mb-8">
-                Outrun rivals across 20 escalating stages. Clear{' '}
+                Outrun rivals across 20 escalating stages. Pass{' '}
                 <strong className="text-neutral-900 dark:text-white font-semibold">
-                  Level 5
+                  Level 10
                 </strong>{' '}
                 for{' '}
                 <strong className="text-neutral-900 dark:text-white font-semibold">
-                  10% off (GAME10)
+                  1× random Polybag
                 </strong>
-                , and conquer{' '}
+                , pass{' '}
                 <strong className="text-neutral-900 dark:text-white font-semibold">
-                  Level 10 or Level 20
+                  Level 15
+                </strong>{' '}
+                for{' '}
+                <strong className="text-neutral-900 dark:text-white font-semibold">
+                  2× random Polybags
+                </strong>{' '}
+                with your next purchase, and beat{' '}
+                <strong className="text-neutral-900 dark:text-white font-semibold">
+                  Level 20
                 </strong>{' '}
                 to unlock{' '}
                 <strong className="text-neutral-900 dark:text-white font-semibold">
-                  free random Polybag gifts
-                </strong>{' '}
-                with your next purchase.
+                  10% off
+                </strong>
+                .
               </p>
 
               <div className="game-section-reveal opacity-0 translate-y-3 transform-gpu">
@@ -887,12 +895,11 @@ export default function Home() {
               </div>
             </div>
 
-            {/* Right: Live Mini Racing Track with Sticker Cars */}
+            {/* Right: Non-clickable Live Mini Racing Track with Sticker Cars */}
             <div className="game-section-reveal opacity-0 translate-y-3 transform-gpu lg:col-span-6 flex justify-center order-1 lg:order-2">
-              <Link
-                to="/eliminator"
-                aria-label="Play Eliminator Run"
-                className="group relative w-full max-w-sm h-[300px] sm:h-[340px] rounded-2xl overflow-hidden bg-neutral-100 dark:bg-[#121317] select-none shadow-2xl"
+              <div
+                aria-hidden="true"
+                className="relative w-full max-w-sm h-[300px] sm:h-[340px] rounded-2xl overflow-hidden bg-neutral-100 dark:bg-[#121317] select-none pointer-events-none shadow-2xl"
               >
                 {/* Left Red/White Racing Kerb */}
                 <div
@@ -913,7 +920,7 @@ export default function Home() {
                 />
 
                 {/* 4-Lane Dashed Dividers */}
-                <div className="absolute inset-x-3 inset-y-0 grid grid-cols-4 pointer-events-none">
+                <div className="absolute inset-x-3 inset-y-0 grid grid-cols-4">
                   <div className="border-r border-dashed border-neutral-300/80 dark:border-white/15" />
                   <div className="border-r border-dashed border-neutral-300/80 dark:border-white/15" />
                   <div className="border-r border-dashed border-neutral-300/80 dark:border-white/15" />
@@ -929,24 +936,24 @@ export default function Home() {
                 </div>
 
                 {/* Rival Sticker Car 1 (Lane 1) */}
-                <div className="mini-car-rival-1 absolute left-[11%] top-[24%] w-16 sm:w-20 flex flex-col items-center pointer-events-none will-change-transform">
+                <div className="mini-car-rival-1 absolute left-[11%] top-[24%] w-16 sm:w-20 flex flex-col items-center will-change-transform">
                   <img
                     src="https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/stroke_webp/0.webp"
-                    alt="Rival Car 1"
+                    alt=""
                     className="w-full h-auto object-contain drop-shadow-md"
                     loading="lazy"
                   />
                 </div>
 
                 {/* Player Sticker Car with Cyan Nitro Flame (Lane 2) */}
-                <div className="mini-car-player absolute left-[33%] top-[44%] w-16 sm:w-20 flex flex-col items-center z-10 pointer-events-none will-change-transform">
+                <div className="mini-car-player absolute left-[33%] top-[44%] w-16 sm:w-20 flex flex-col items-center z-10 will-change-transform">
                   <span className="text-[8px] font-black uppercase tracking-widest text-sky-500 mb-0.5">
                     YOU
                   </span>
                   <img
                     src="https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/stroke_webp/19.webp"
-                    alt="Player Car"
-                    className="w-full h-auto object-contain drop-shadow-lg transition-transform duration-300 group-hover:scale-105"
+                    alt=""
+                    className="w-full h-auto object-contain drop-shadow-lg"
                     loading="lazy"
                   />
                   {/* Cyan Nitro Flame */}
@@ -954,23 +961,23 @@ export default function Home() {
                 </div>
 
                 {/* Rival Sticker Car 2 (Lane 3) */}
-                <div className="mini-car-rival-2 absolute left-[55%] top-[18%] w-16 sm:w-20 flex flex-col items-center pointer-events-none will-change-transform">
+                <div className="mini-car-rival-2 absolute left-[55%] top-[18%] w-16 sm:w-20 flex flex-col items-center will-change-transform">
                   <img
                     src="https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/stroke_webp/14.webp"
-                    alt="Rival Car 2"
+                    alt=""
                     className="w-full h-auto object-contain drop-shadow-md"
                     loading="lazy"
                   />
                 </div>
 
                 {/* Rival Sticker Car 3 At Risk (Lane 4) */}
-                <div className="mini-car-rival-3 absolute left-[76%] top-[56%] w-16 sm:w-20 flex flex-col items-center pointer-events-none will-change-transform">
+                <div className="mini-car-rival-3 absolute left-[76%] top-[56%] w-16 sm:w-20 flex flex-col items-center will-change-transform">
                   <span className="text-[8px] font-black uppercase tracking-widest text-red-500 mb-0.5">
                     AT RISK
                   </span>
                   <img
                     src="https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/stroke_webp/8.webp"
-                    alt="Rival Car 3"
+                    alt=""
                     className="w-full h-auto object-contain drop-shadow-md"
                     loading="lazy"
                   />
@@ -985,7 +992,7 @@ export default function Home() {
                     03.2s
                   </span>
                 </div>
-              </Link>
+              </div>
             </div>
           </div>
         </div>
