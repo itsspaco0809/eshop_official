@@ -8,6 +8,7 @@ import {
   Flag,
   CheckCircle2,
   ChevronRight,
+  Gift,
 } from 'lucide-react';
 
 import { useCart } from '@/lib/cart';
@@ -26,7 +27,10 @@ export default function CartDrawer() {
     subtotal,
     totalItems,
     formatPrice,
-    paddockRewardUnlocked,
+    paddockWins,
+    paddockDiscountUnlocked,
+    paddockPolybagUnlocked,
+    paddockDoublePolybagUnlocked,
     paddockPromoCode,
   } = useCart();
 
@@ -343,21 +347,61 @@ export default function CartDrawer() {
         {validItems.length > 0 && (
           <div className="flex-shrink-0 border-t border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950">
             <div className="px-6 pt-3 min-[768px]:pt-2 min-[768px]:-translate-y-1 pb-8 min-[768px]:pb-8 space-y-4 bg-white dark:bg-neutral-950">
-              {/* ELIMINATOR RUN CHALLENGE BANNER */}
-              {paddockRewardUnlocked ? (
-                <div className="rounded-xl p-3 bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                        Eliminator Winner · 10% Off
-                      </p>
-                      <p className="text-[11px] text-neutral-600 dark:text-neutral-300 truncate">
-                        Use code <span className="font-mono font-bold">{paddockPromoCode}</span> at checkout
-                      </p>
-                    </div>
+              {/* ELIMINATOR RUN REWARD BANNER */}
+              {paddockDoublePolybagUnlocked ? (
+                <div className="rounded-xl p-3 bg-emerald-500/10 border border-emerald-500/30 space-y-1">
+                  <div className="flex items-center gap-2">
+                    <Gift className="w-4 h-4 text-emerald-500 shrink-0" />
+                    <p className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                      Level 20 · 10% Off + 2x Polybag Gifts
+                    </p>
                   </div>
+                  <p className="text-[11px] text-neutral-600 dark:text-neutral-300">
+                    Use code <span className="font-mono font-bold">{paddockPromoCode}</span> at checkout — 2 random Polybag gifts come with your next purchase.
+                  </p>
                 </div>
+              ) : paddockPolybagUnlocked ? (
+                <Link
+                  to="/eliminator"
+                  onClick={closeCart}
+                  className="group block rounded-xl p-3 bg-emerald-500/10 border border-emerald-500/30 hover:border-emerald-500/60 transition-colors"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Gift className="w-4 h-4 text-emerald-500 shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                          {paddockPromoCode} + 1x Polybag Gift w/ Order
+                        </p>
+                        <p className="text-[11px] text-neutral-600 dark:text-neutral-300 truncate">
+                          {paddockWins}/20 cleared — clear Level 20 for 2x Polybag gifts with purchase
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-emerald-500 group-hover:translate-x-0.5 transition-transform shrink-0" />
+                  </div>
+                </Link>
+              ) : paddockDiscountUnlocked ? (
+                <Link
+                  to="/eliminator"
+                  onClick={closeCart}
+                  className="group block rounded-xl p-3 bg-emerald-500/10 border border-emerald-500/30 hover:border-emerald-500/60 transition-colors"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                          10% Off Unlocked · Code {paddockPromoCode}
+                        </p>
+                        <p className="text-[11px] text-neutral-600 dark:text-neutral-300 truncate">
+                          {paddockWins}/20 cleared — Level 10: 1x Polybag w/ order · Level 20: 2x Polybags w/ order
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-emerald-500 group-hover:translate-x-0.5 transition-transform shrink-0" />
+                  </div>
+                </Link>
               ) : (
                 <Link
                   to="/eliminator"
@@ -370,10 +414,10 @@ export default function CartDrawer() {
                     </div>
                     <div className="min-w-0">
                       <p className="text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-white">
-                        Eliminator Run Challenge
+                        Eliminator Run ({paddockWins}/20 Levels)
                       </p>
                       <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
-                        Win P1 to unlock 10% off your cart
+                        Lv 5: 10% off · Lv 10: 1× Polybag w/ order · Lv 20: 2× Polybags w/ order
                       </p>
                     </div>
                   </div>
