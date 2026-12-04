@@ -1326,6 +1326,35 @@ export default function Checkout() {
             message =
               body.message;
           }
+        } else if (
+          funcError?.context &&
+          typeof funcError
+            .context
+            .text === 'function'
+        ) {
+          const text = await funcError.context.text();
+          if (text) {
+            try {
+              const parsed = JSON.parse(text);
+              if (parsed?.error) {
+                message = parsed.error;
+              } else if (parsed?.message) {
+                message = parsed.message;
+              }
+            } catch {
+              message = text;
+            }
+          }
+        } else if (
+          funcError?.context?.body &&
+          typeof funcError.context.body === 'string'
+        ) {
+          const parsedBody = JSON.parse(funcError.context.body);
+          if (parsedBody?.error) {
+            message = parsedBody.error;
+          } else if (parsedBody?.message) {
+            message = parsedBody.message;
+          }
         }
       } catch (_) {}
 
@@ -2266,7 +2295,6 @@ export default function Checkout() {
                   </div>
                 )}
 
-              {/* ITEMS + UNLOCKED RANDOM POLYBAG GIFT ROW */}
               <div className="space-y-3 max-h-64 overflow-y-auto">
                 {items.map(
                   (
@@ -2387,7 +2415,6 @@ export default function Checkout() {
                 )}
               </div>
 
-              {/* COUPON */}
               <div className="pt-4 border-t border-neutral-200 dark:border-neutral-800 space-y-2">
                 <label className="block text-xs text-neutral-500 dark:text-neutral-400 font-medium">
                   Coupon Code
@@ -2474,7 +2501,6 @@ export default function Checkout() {
                 )}
               </div>
 
-              {/* TOTALS */}
               <div className="space-y-2 pt-4 border-t border-neutral-200 dark:border-neutral-800">
                 <div className="flex justify-between text-sm">
                   <span className="text-neutral-600 dark:text-neutral-400">
@@ -2564,7 +2590,6 @@ export default function Checkout() {
                 </div>
               </div>
 
-              {/* SUBMIT */}
               <button
                 type="submit"
                 form="checkout-form"
