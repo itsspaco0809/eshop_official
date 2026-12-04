@@ -348,19 +348,19 @@ export default function CartDrawer() {
           <div className="flex-shrink-0 border-t border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950">
             <div className="px-6 pt-3 min-[768px]:pt-2 min-[768px]:-translate-y-1 pb-8 min-[768px]:pb-8 space-y-4 bg-white dark:bg-neutral-950">
               {/* ELIMINATOR RUN REWARD BANNER */}
-              {paddockDoublePolybagUnlocked ? (
+              {paddockDiscountUnlocked ? (
                 <div className="rounded-xl p-3 bg-emerald-500/10 border border-emerald-500/30 space-y-1">
                   <div className="flex items-center gap-2">
                     <Gift className="w-4 h-4 text-emerald-500 shrink-0" />
                     <p className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                      Level 20 · 10% Off + 2x Polybag Gifts
+                      Level 20 · 2× Polybags + 10% Off
                     </p>
                   </div>
                   <p className="text-[11px] text-neutral-600 dark:text-neutral-300">
                     Use code <span className="font-mono font-bold">{paddockPromoCode}</span> at checkout — 2 random Polybag gifts come with your next purchase.
                   </p>
                 </div>
-              ) : paddockPolybagUnlocked ? (
+              ) : paddockDoublePolybagUnlocked ? (
                 <Link
                   to="/eliminator"
                   onClick={closeCart}
@@ -371,17 +371,17 @@ export default function CartDrawer() {
                       <Gift className="w-4 h-4 text-emerald-500 shrink-0" />
                       <div className="min-w-0">
                         <p className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                          {paddockPromoCode} + 1x Polybag Gift w/ Order
+                          2× Polybag Gifts Unlocked w/ Order
                         </p>
                         <p className="text-[11px] text-neutral-600 dark:text-neutral-300 truncate">
-                          {paddockWins}/20 cleared — clear Level 20 for 2x Polybag gifts with purchase
+                          {paddockWins}/20 cleared — clear Level 20 for 10% off
                         </p>
                       </div>
                     </div>
                     <ChevronRight className="w-4 h-4 text-emerald-500 group-hover:translate-x-0.5 transition-transform shrink-0" />
                   </div>
                 </Link>
-              ) : paddockDiscountUnlocked ? (
+              ) : paddockPolybagUnlocked ? (
                 <Link
                   to="/eliminator"
                   onClick={closeCart}
@@ -392,10 +392,10 @@ export default function CartDrawer() {
                       <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
                       <div className="min-w-0">
                         <p className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                          10% Off Unlocked · Code {paddockPromoCode}
+                          1× Polybag Gift Unlocked w/ Order
                         </p>
                         <p className="text-[11px] text-neutral-600 dark:text-neutral-300 truncate">
-                          {paddockWins}/20 cleared — Level 10: 1x Polybag w/ order · Level 20: 2x Polybags w/ order
+                          {paddockWins}/20 cleared — Lv 15: 2× Polybags · Lv 20: 10% off
                         </p>
                       </div>
                     </div>
@@ -417,7 +417,7 @@ export default function CartDrawer() {
                         Eliminator Run ({paddockWins}/20 Levels)
                       </p>
                       <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
-                        Lv 5: 10% off · Lv 10: 1× Polybag w/ order · Lv 20: 2× Polybags w/ order
+                        Lv 10: 1× Polybag · Lv 15: 2× Polybags · Lv 20: 10% off
                       </p>
                     </div>
                   </div>
