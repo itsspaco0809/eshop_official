@@ -197,6 +197,7 @@ export default function Checkout() {
     paddockPolybagUnlocked,
     paddockDoublePolybagUnlocked,
     paddockPromoCode,
+    markPaddockRewardClaimed,
   } = useCart();
 
   const { navigate } = useRouter();
@@ -307,12 +308,6 @@ export default function Checkout() {
     }
   };
 
-  /*
-- =========================================================
-- DOWNLOAD INSTRUCTION (GUEST & REGISTERED USERS)
-- =========================================================
-   */
-
   const handleDownloadInstruction = async () => {
     if (!orderId || isDownloadingInstruction) {
       return;
@@ -375,12 +370,6 @@ export default function Checkout() {
       setIsDownloadingInstruction(false);
     }
   };
-
-  /*
-- =========================================================
-- STRIPE WEBHOOK CONFIRMATION
-- =========================================================
-   */
 
   useEffect(() => {
     let cancelled = false;
@@ -638,12 +627,6 @@ export default function Checkout() {
     };
   }, [clearCart]);
 
-  /*
-- =========================================================
-- CURRENCY → COUNTRY SYNC
-- =========================================================
-   */
-
   useEffect(() => {
     const matchingCountry =
       CURRENCY_TO_COUNTRY[globalCurrency];
@@ -657,10 +640,12 @@ export default function Checkout() {
         country: matchingCountry,
       }));
 
-      setAppliedCoupon(null);
+      if (appliedCoupon?.code !== paddockPromoCode) {
+        setAppliedCoupon(null);
+      }
       setCouponError(null);
     }
-  }, [globalCurrency]);
+  }, [globalCurrency, appliedCoupon?.code, paddockPromoCode]);
 
   const selectedCountryConfig =
     COUNTRY_CONFIG[form.country] ||
@@ -675,12 +660,6 @@ export default function Checkout() {
 
   const SelectedCountryFlag =
     selectedCountryConfig.Flag;
-
-  /*
-- =========================================================
-- PRICE HELPERS
-- =========================================================
-   */
 
   const calculateLocalAmount = (
     usdAmount: number
@@ -735,12 +714,6 @@ export default function Checkout() {
     return `${symbol}${formattedNumber}`;
   };
 
-  /*
-- =========================================================
-- COUNTRY
-- =========================================================
-   */
-
   const handleCountryChange = (
     country: string
   ) => {
@@ -758,16 +731,12 @@ export default function Checkout() {
     ) {
       setGlobalCurrency(newCurrencyKey);
 
-      setAppliedCoupon(null);
+      if (appliedCoupon?.code !== paddockPromoCode) {
+        setAppliedCoupon(null);
+      }
       setCouponError(null);
     }
   };
-
-  /*
-- =========================================================
-- NOTES
-- =========================================================
-   */
 
   const handleNotesChange = (
     e: ChangeEvent<HTMLTextAreaElement>
@@ -788,12 +757,6 @@ export default function Checkout() {
       }));
     }
   };
-
-  /*
-- =========================================================
-- PRODUCT HELPERS
-- =========================================================
-   */
 
   const getProductPriceUSD = (
     price?: number
@@ -873,12 +836,6 @@ export default function Checkout() {
     );
   };
 
-  /*
-- =========================================================
-- SUBTOTAL (PER-UNIT LOCAL ROUNDING TO MATCH BACKEND)
-- =========================================================
-   */
-
   const normalizedSubtotalUSD =
     items.reduce(
       (acc, item) => {
@@ -896,6 +853,8 @@ export default function Checkout() {
       },
       0
     );
+
+  void normalizedSubtotalUSD;
 
   const localSubtotalMinor =
     items.reduce(
@@ -920,14 +879,6 @@ export default function Checkout() {
       0
     );
 
-  /*
-- =========================================================
-- PADDOCK POLYBAG GIFT ENTRY (COMES WITH PURCHASE)
-- - Level 10+: 1x Random Polybag Gift
-- - Level 15+: 2x Random Polybag Gifts
-- =========================================================
-   */
-
   const polybagGiftQty =
     !user
       ? 0
@@ -936,12 +887,6 @@ export default function Checkout() {
       : paddockPolybagUnlocked
       ? 1
       : 0;
-
-  /*
-- =========================================================
-- COUPON
-- =========================================================
-   */
 
   const handleApplyCoupon = async (
     e: FormEvent
@@ -998,7 +943,7 @@ export default function Checkout() {
         !coupon
       ) {
         setCouponError(
-          'Invalid coupon code.'
+          data?.error || 'Invalid coupon code.'
         );
 
         return;
@@ -1017,6 +962,9 @@ export default function Checkout() {
         return;
       }
 
+      const isPaddockCode =
+        String(coupon.code || '').toUpperCase() === paddockPromoCode;
+
       const couponCurrency = String(
         coupon.currency ?? ''
       )
@@ -1024,6 +972,7 @@ export default function Checkout() {
         .toUpperCase();
 
       if (
+        !isPaddockCode &&
         couponCurrency &&
         couponCurrency !== 'ALL' &&
         couponCurrency !== selectedCurrency
@@ -1039,6 +988,7 @@ export default function Checkout() {
         localSubtotalMinor / 100;
 
       if (
+        !isPaddockCode &&
         coupon.min_spend &&
         currentSubtotalLocal <
           coupon.min_spend
@@ -1059,7 +1009,7 @@ export default function Checkout() {
             coupon.discount_value
           ),
         currency:
-          couponCurrency,
+          isPaddockCode ? 'ALL' : couponCurrency,
       });
 
       setCouponInput('');
@@ -1082,23 +1032,11 @@ export default function Checkout() {
     setCouponError(null);
   };
 
-  /*
-- =========================================================
-- SUCCESS SCROLL
-- =========================================================
-   */
-
   useEffect(() => {
     if (status === 'success') {
       scrollToTop();
     }
   }, [status]);
-
-  /*
-- =========================================================
-- ORDER STATUS LISTENER
-- =========================================================
-   */
 
   useEffect(() => {
     if (!orderId) {
@@ -1157,12 +1095,6 @@ export default function Checkout() {
     };
   }, [orderId]);
 
-  /*
-- =========================================================
-- DISCOUNT
-- =========================================================
-   */
-
   let localDiscountMinor = 0;
 
   if (appliedCoupon) {
@@ -1194,12 +1126,6 @@ export default function Checkout() {
       localSubtotalMinor -
         localDiscountMinor
     );
-
-  /*
-- =========================================================
-- PHYSICAL ITEMS
-- =========================================================
-   */
 
   const basePhysicalSubtotalUSD =
     items.reduce(
@@ -1236,12 +1162,6 @@ export default function Checkout() {
         item?.product &&
         isInstructionItem(item)
     );
-
-  /*
-- =========================================================
-- SHIPPING / TAX & FREE SHIPPING PROGRESS
-- =========================================================
-   */
 
   const freeShippingThresholdUSD =
     99;
@@ -1462,12 +1382,6 @@ export default function Checkout() {
       };
     };
 
-  /*
-- =========================================================
-- SUBMIT ORDER
-- =========================================================
-   */
-
   const handleSubmit = async (
     e: FormEvent
   ) => {
@@ -1546,6 +1460,10 @@ export default function Checkout() {
 
         activeSession = null;
       }
+
+      const usingPaddockReward =
+        polybagGiftQty > 0 ||
+        appliedCoupon?.code === paddockPromoCode;
 
       const requestBody = {
         user_id:
@@ -1733,6 +1651,10 @@ export default function Checkout() {
         );
       }
 
+      if (usingPaddockReward) {
+        await markPaddockRewardClaimed();
+      }
+
       if (
         isCashPayment ||
         localTotalMinor === 0
@@ -1841,12 +1763,6 @@ export default function Checkout() {
     }
   };
 
-  /*
-- =========================================================
-- STRIPE RETURN LOADING
-- =========================================================
-   */
-
   if (
     isConfirmingStripeReturn &&
     status !== 'success'
@@ -1863,12 +1779,6 @@ export default function Checkout() {
       </div>
     );
   }
-
-  /*
-- =========================================================
-- SUCCESS
-- =========================================================
-   */
 
   if (
     status === 'success'
@@ -1967,12 +1877,6 @@ export default function Checkout() {
     );
   }
 
-  /*
-- =========================================================
-- EMPTY CART
-- =========================================================
-   */
-
   if (
     items.length === 0
   ) {
@@ -2001,12 +1905,6 @@ export default function Checkout() {
       </div>
     );
   }
-
-  /*
-- =========================================================
-- CHECKOUT UI
-- =========================================================
-   */
 
   return (
     <div className="bg-neutral-50 dark:bg-neutral-950 min-h-screen transition-colors pt-20 md:pt-24">
@@ -2043,8 +1941,6 @@ export default function Checkout() {
           className="flex flex-col lg:grid lg:grid-cols-2 gap-8 items-start"
         >
           <div className="w-full space-y-6 order-1">
-            {/* CONTACT */}
-
             <div className="bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800 p-6 shadow-sm dark:shadow-none">
               <h2 className="text-neutral-900 dark:text-white font-bold text-lg mb-4">
                 Contact Information
@@ -2112,8 +2008,6 @@ export default function Checkout() {
                 />
               </div>
             </div>
-
-            {/* SHIPPING */}
 
             <div className="bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800 p-6 shadow-sm dark:shadow-none">
               <h2 className="text-neutral-900 dark:text-white font-bold text-lg mb-4">
@@ -2219,8 +2113,6 @@ export default function Checkout() {
               </div>
             </div>
 
-            {/* NOTES */}
-
             <div className="bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800 p-6 shadow-sm dark:shadow-none">
               <div className="flex justify-between items-center mb-4">
                 <h2 className="text-neutral-900 dark:text-white font-bold text-lg">
@@ -2249,8 +2141,6 @@ export default function Checkout() {
                 }
               />
             </div>
-
-            {/* PAYMENT */}
 
             <div className="bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800 p-6 shadow-sm dark:shadow-none">
               <div className="flex items-center gap-2 mb-4">
@@ -2291,10 +2181,7 @@ export default function Checkout() {
             </div>
           </div>
 
-          {/* =================================================
-              ORDER SUMMARY
-              ================================================= */}
-
+          {/* ORDER SUMMARY */}
           <div
             className="
               w-full
@@ -2318,8 +2205,6 @@ export default function Checkout() {
                   </span>
                 </div>
               </div>
-
-              {/* FREE SHIPPING PROGRESS BAR */}
 
               {hasPhysicalItems &&
                 !isInstructionOnly && (
@@ -2382,7 +2267,6 @@ export default function Checkout() {
                 )}
 
               {/* ITEMS + UNLOCKED RANDOM POLYBAG GIFT ROW */}
-
               <div className="space-y-3 max-h-64 overflow-y-auto">
                 {items.map(
                   (
@@ -2504,7 +2388,6 @@ export default function Checkout() {
               </div>
 
               {/* COUPON */}
-
               <div className="pt-4 border-t border-neutral-200 dark:border-neutral-800 space-y-2">
                 <label className="block text-xs text-neutral-500 dark:text-neutral-400 font-medium">
                   Coupon Code
@@ -2592,7 +2475,6 @@ export default function Checkout() {
               </div>
 
               {/* TOTALS */}
-
               <div className="space-y-2 pt-4 border-t border-neutral-200 dark:border-neutral-800">
                 <div className="flex justify-between text-sm">
                   <span className="text-neutral-600 dark:text-neutral-400">
@@ -2683,7 +2565,6 @@ export default function Checkout() {
               </div>
 
               {/* SUBMIT */}
-
               <button
                 type="submit"
                 form="checkout-form"
@@ -2720,12 +2601,6 @@ export default function Checkout() {
     </div>
   );
 }
-
-/*
-- ===========================================================
-- INPUT STYLE
-- ===========================================================
- */
 
 const inputClass =
   'w-full px-4 py-3 bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-800 rounded-xl text-neutral-900 dark:text-white placeholder:text-neutral-400 dark:placeholder:text-neutral-500 text-[16px] focus:outline-none focus:border-neutral-500 dark:focus:border-neutral-600 transition-colors';
