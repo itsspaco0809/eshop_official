@@ -17,6 +17,7 @@ import {
   Banknote,
   Download,
   Truck,
+  Gift,
 } from 'lucide-react';
 
 import { useCart } from '@/lib/cart';
@@ -193,6 +194,8 @@ export default function Checkout() {
     items = [],
     clearCart,
     paddockDiscountUnlocked,
+    paddockPolybagUnlocked,
+    paddockDoublePolybagUnlocked,
     paddockPromoCode,
   } = useCart();
 
@@ -919,6 +922,21 @@ export default function Checkout() {
 
   /*
 - =========================================================
+- PADDOCK POLYBAG GIFT ENTRY (COMES WITH PURCHASE)
+- =========================================================
+   */
+
+  const polybagGiftQty =
+    !user
+      ? 0
+      : paddockDoublePolybagUnlocked
+      ? 2
+      : paddockPolybagUnlocked
+      ? 1
+      : 0;
+
+  /*
+- =========================================================
 - COUPON
 - =========================================================
    */
@@ -1574,6 +1592,9 @@ export default function Checkout() {
 
         discount_amount:
           localDiscountMinor,
+
+        paddock_polybag_gifts:
+          polybagGiftQty,
 
         shipping:
           localShippingMinor,
@@ -2358,7 +2379,7 @@ export default function Checkout() {
                   </div>
                 )}
 
-              {/* ITEMS */}
+              {/* ITEMS + UNLOCKED RANDOM POLYBAG GIFT ROW */}
 
               <div className="space-y-3 max-h-64 overflow-y-auto">
                 {items.map(
@@ -2455,6 +2476,28 @@ export default function Checkout() {
                       </div>
                     );
                   }
+                )}
+
+                {polybagGiftQty > 0 && (
+                  <div className="flex gap-3 items-center pt-2.5 border-t border-neutral-200/80 dark:border-neutral-800/80">
+                    <div className="w-14 h-14 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center flex-shrink-0">
+                      <Gift className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
+                    </div>
+
+                    <div className="flex-1 min-w-0">
+                      <p className="text-neutral-900 dark:text-white text-sm font-semibold truncate">
+                        Random Polybag Gift
+                      </p>
+
+                      <p className="text-neutral-500 text-xs truncate">
+                        Qty: {polybagGiftQty} · Color: random
+                      </p>
+                    </div>
+
+                    <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex-shrink-0">
+                      Free
+                    </span>
+                  </div>
                 )}
               </div>
 
