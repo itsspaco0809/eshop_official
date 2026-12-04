@@ -25,6 +25,7 @@ type CartContextValue = {
   paddockWins: number;
   paddockDiscountUnlocked: boolean;
   paddockPolybagUnlocked: boolean;
+  paddockDoublePolybagUnlocked: boolean;
   paddockPromoCode: string;
   recordLevelWin: (clearedLevel: number) => number;
 };
@@ -32,6 +33,7 @@ type CartContextValue = {
 const CartContext = createContext<CartContextValue | null>(null);
 const STORAGE_KEY = 'monochrome-cart';
 const PADDOCK_PROMO_CODE = 'GAME10';
+const MAX_LEVELS = 20;
 
 function sanitizeColorString(raw: unknown): string {
   if (!raw) return 'standard';
@@ -52,7 +54,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const { formatPrice } = useCurrency();
   const { user } = useAuth();
 
-  // Sync cleared levels from Supabase user_metadata + per-user localStorage cache
   useEffect(() => {
     if (!user) {
       setPaddockWins(0);
@@ -73,7 +74,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
 
     const bestWins = Math.min(
-      10,
+      MAX_LEVELS,
       Math.max(
         Number.isFinite(metaWins) && metaWins >= 0 ? Math.floor(metaWins) : 0,
         localWins
@@ -117,16 +118,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
   }, [items]);
 
-  // Only persist wins for logged-in users (prevents farming Level 1 repeatedly)
   const recordLevelWin = useCallback(
     (clearedLevel: number) => {
       if (!user) return 0;
 
-      const clampedLevel = Math.max(1, Math.min(10, Math.floor(clearedLevel)));
+      const clampedLevel = Math.max(1, Math.min(MAX_LEVELS, Math.floor(clearedLevel)));
       let nextWins = clampedLevel;
 
       setPaddockWins((prev) => {
-        nextWins = Math.min(10, Math.max(prev, clampedLevel));
+        nextWins = Math.min(MAX_LEVELS, Math.max(prev, clampedLevel));
         const userKey = `lcp-paddock-wins-${user.id}`;
         try {
           localStorage.setItem(userKey, String(nextWins));
@@ -233,6 +233,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const formattedSubtotal = formatPrice(subtotalUSD);
   const paddockDiscountUnlocked = Boolean(user) && paddockWins >= 5;
   const paddockPolybagUnlocked = Boolean(user) && paddockWins >= 10;
+  const paddockDoublePolybagUnlocked = Boolean(user) && paddockWins >= 20;
 
   return (
     <CartContext.Provider
@@ -252,6 +253,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         paddockWins,
         paddockDiscountUnlocked,
         paddockPolybagUnlocked,
+        paddockDoublePolybagUnlocked,
         paddockPromoCode: PADDOCK_PROMO_CODE,
         recordLevelWin,
       }}
