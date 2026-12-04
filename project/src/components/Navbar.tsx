@@ -18,7 +18,6 @@ import {
   FileText,
   Wrench,
   Mail,
-  Flag,
   ShieldCheck,
   LogOut,
   ChevronDown,
@@ -730,7 +729,6 @@ export default function Navbar({ isIntroFinished = false }: NavbarProps) {
     { label: 'Kits', to: '/store', icon: Cuboid },
     { label: 'Instructions', to: '/instructions', icon: FileText },
     { label: 'Custom Parts', to: '/custom-parts', icon: Wrench },
-    { label: 'Eliminator Run', to: '/eliminator', icon: Flag },
     { label: 'Contact', to: '/contact', icon: Mail },
   ];
 
