@@ -7,6 +7,7 @@ const ALLOWED_PATHS = new Set([
   '/instructions',
   '/custom-parts',
   '/contact',
+  '/eliminator'
 ]);
 
 const MARQUEE_ITEMS = [
