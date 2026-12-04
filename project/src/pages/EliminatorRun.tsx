@@ -96,6 +96,9 @@ const CAR_ROSTER: CarSpec[] = RAW_CARS.map((item, idx) => {
 
 /* =========================================================
    20-LEVEL DIFFICULTY & MECHANICS CURVE
+   - Level 10: 1x Random Polybag Gift (w/ next purchase)
+   - Level 15: 2x Random Polybag Gifts (w/ next purchase)
+   - Level 20: 10% Off (GAME10)
    ========================================================= */
 
 interface LevelConfig {
@@ -151,7 +154,7 @@ function getLevelConfig(level: number): LevelConfig {
     'DRAFTING',
     'TIGHTER',
     'FASTER AI',
-    '10% OFF',
+    'GT QUAL',
     'NITRO CANS',
     'NITRO CANS',
     'NITRO CANS',
@@ -161,12 +164,12 @@ function getLevelConfig(level: number): LevelConfig {
     'AI NITRO',
     'GOLD 2X',
     'GOLD + BOMB',
-    '3-LANE',
+    '2× GIFTS',
     '3-LANE',
     'OD 17',
     'OD 18',
     'OD 19',
-    '2× GIFTS',
+    '10% OFF',
   ];
 
   const label = baseLabels[lv - 1] || `Level ${lv}`;
@@ -1792,7 +1795,7 @@ export default function EliminatorRun() {
       });
       ghostsRef.current = ghostsRef.current.filter((g) => g.life > 0);
 
-      // 10. Racers (Larger sticker scale up to 124px)
+      // 10. Racers
       sortedNow.forEach((r) => {
         const cx = trackLeft + (r.x + 0.5) * laneW;
         const cy = r.y * ch;
@@ -2079,7 +2082,7 @@ export default function EliminatorRun() {
               Eliminator Run
             </h1>
             <p className="hidden sm:block text-sm text-neutral-500 dark:text-neutral-400 mt-1">
-              Lv 5: 10% off ({paddockPromoCode}) · Lv 10: 1× Polybag w/ next purchase · Lv 20: 2× Polybags w/ next purchase.
+              Lv 10: 1× Polybag w/ next purchase · Lv 15: 2× Polybags w/ next purchase · Lv 20: 10% off ({paddockPromoCode}).
             </p>
           </div>
 
@@ -2276,7 +2279,7 @@ export default function EliminatorRun() {
                           const unlocked = lv <= maxUnlockedLevel;
                           const cleared = Boolean(user) && lv <= paddockWins;
                           const isSelected = currentLevel === lv;
-                          const isMilestone = lv === 5 || lv === 10 || lv === 20;
+                          const isMilestone = lv === 10 || lv === 15 || lv === 20;
 
                           return (
                             <button
@@ -2439,13 +2442,13 @@ export default function EliminatorRun() {
                   <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-400 max-w-sm mb-5 sm:mb-6">
                     {!user ? (
                       <>
-                        Great drive! Sign in or register to save your progress across all 20 levels and earn{' '}
+                        Great drive! Sign in or register to save your progress across all 20 levels and earn Polybag gifts +{' '}
                         <span className="font-mono font-bold text-neutral-900 dark:text-white">
                           {paddockPromoCode}
                         </span>{' '}
-                        + Polybag gifts with purchase.
+                        (10% off).
                       </>
-                    ) : paddockDoublePolybagUnlocked ? (
+                    ) : paddockDiscountUnlocked ? (
                       <>
                         All 20 levels conquered! Use{' '}
                         <span className="font-mono font-bold text-neutral-900 dark:text-white">
@@ -2453,29 +2456,21 @@ export default function EliminatorRun() {
                         </span>{' '}
                         for 10% off + 2× free random Polybags included with your next purchase.
                       </>
+                    ) : paddockDoublePolybagUnlocked ? (
+                      <>
+                        2× free random Polybag gifts with your next purchase are unlocked! Clear Level 20 to unlock{' '}
+                        <span className="font-mono font-bold text-neutral-900 dark:text-white">
+                          {paddockPromoCode}
+                        </span>{' '}
+                        (10% off).
+                      </>
                     ) : paddockPolybagUnlocked ? (
                       <>
-                        Code{' '}
-                        <span className="font-mono font-bold text-neutral-900 dark:text-white">
-                          {paddockPromoCode}
-                        </span>{' '}
-                        (10% off) + 1× free Polybag gift with your next purchase are unlocked! Clear Level 20 for 2× Polybags with purchase.
-                      </>
-                    ) : paddockDiscountUnlocked ? (
-                      <>
-                        Code{' '}
-                        <span className="font-mono font-bold text-neutral-900 dark:text-white">
-                          {paddockPromoCode}
-                        </span>{' '}
-                        (10% off) is unlocked! Clear Level 10 for 1× Polybag with purchase, or Level 20 for 2× Polybags with purchase.
+                        1× free random Polybag gift with your next purchase is unlocked! Clear Level 15 for 2× Polybags, and Level 20 for 10% off.
                       </>
                     ) : (
                       <>
-                        New cars unlocked! Clear Level 5 for 10% off (
-                        <span className="font-mono font-bold text-neutral-900 dark:text-white">
-                          {paddockPromoCode}
-                        </span>
-                        ), Level 10 for 1× Polybag w/ purchase, and Level 20 for 2× Polybags w/ purchase.
+                        New cars unlocked! Clear Level 10 for 1× Polybag w/ purchase, Level 15 for 2× Polybags w/ purchase, and Level 20 for 10% off.
                       </>
                     )}
                   </p>
@@ -2521,7 +2516,7 @@ export default function EliminatorRun() {
                       </button>
                     )}
 
-                    {paddockDiscountUnlocked && (
+                    {(paddockPolybagUnlocked || paddockDiscountUnlocked) && (
                       <button
                         type="button"
                         onClick={openCart}
@@ -2645,28 +2640,6 @@ export default function EliminatorRun() {
 
                 <div className="flex items-start justify-between gap-2 pt-3 border-t border-neutral-200 dark:border-neutral-800">
                   <div>
-                    <p className="text-sm font-bold text-neutral-900 dark:text-white">
-                      Level 5 · 10% Off
-                    </p>
-                    <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                      Unlocks code{' '}
-                      <span className="font-mono font-bold text-neutral-900 dark:text-white">
-                        {paddockPromoCode}
-                      </span>{' '}
-                      at checkout.
-                    </p>
-                  </div>
-                  {paddockDiscountUnlocked ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                  ) : (
-                    <span className="text-[11px] font-bold tabular-nums text-neutral-400 shrink-0">
-                      {user ? `${Math.min(paddockWins, 5)}/5` : '0/5'}
-                    </span>
-                  )}
-                </div>
-
-                <div className="flex items-start justify-between gap-2 pt-3 border-t border-neutral-200 dark:border-neutral-800">
-                  <div>
                     <p className="text-sm font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
                       <Gift className="w-3.5 h-3.5 text-emerald-500" />
                       Level 10 · 1× Random Polybag
@@ -2688,13 +2661,35 @@ export default function EliminatorRun() {
                   <div>
                     <p className="text-sm font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
                       <Gift className="w-3.5 h-3.5 text-emerald-500" />
-                      Level 20 · 2× Random Polybags
+                      Level 15 · 2× Random Polybags
                     </p>
                     <p className="text-xs text-neutral-500 dark:text-neutral-400">
                       2 random Polybag gifts come with your next purchase.
                     </p>
                   </div>
                   {paddockDoublePolybagUnlocked ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                  ) : (
+                    <span className="text-[11px] font-bold tabular-nums text-neutral-400 shrink-0">
+                      {user ? `${Math.min(paddockWins, 15)}/15` : '0/15'}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-start justify-between gap-2 pt-3 border-t border-neutral-200 dark:border-neutral-800">
+                  <div>
+                    <p className="text-sm font-bold text-neutral-900 dark:text-white">
+                      Level 20 · 10% Off
+                    </p>
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                      Unlocks code{' '}
+                      <span className="font-mono font-bold text-neutral-900 dark:text-white">
+                        {paddockPromoCode}
+                      </span>{' '}
+                      at checkout.
+                    </p>
+                  </div>
+                  {paddockDiscountUnlocked ? (
                     <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
                   ) : (
                     <span className="text-[11px] font-bold tabular-nums text-neutral-400 shrink-0">
@@ -2721,7 +2716,7 @@ export default function EliminatorRun() {
                 >
                   Browse Kits →
                 </Link>
-                {paddockDiscountUnlocked && (
+                {(paddockPolybagUnlocked || paddockDiscountUnlocked) && (
                   <button
                     type="button"
                     onClick={openCart}
@@ -2790,19 +2785,11 @@ export default function EliminatorRun() {
               Save Your Wins & Earn Gifts
             </h3>
             <p className="text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed mb-4">
-              Register or sign in to save your level progress across devices, unlock all 20 cars & 20 levels, and claim gifts with your next purchase:
+              Register or sign in to save your level progress across devices, unlock all 20 cars & 20 levels, and claim rewards with your next purchase:
             </p>
 
             <div className="rounded-xl bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-3.5 space-y-2 mb-6 text-xs">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-neutral-900 dark:text-white">
-                  Clear Level 5
-                </span>
-                <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                  10% OFF ({paddockPromoCode})
-                </span>
-              </div>
-              <div className="flex items-center justify-between pt-2 border-t border-neutral-200 dark:border-neutral-800">
                 <span className="font-bold text-neutral-900 dark:text-white">
                   Clear Level 10
                 </span>
@@ -2812,10 +2799,18 @@ export default function EliminatorRun() {
               </div>
               <div className="flex items-center justify-between pt-2 border-t border-neutral-200 dark:border-neutral-800">
                 <span className="font-bold text-neutral-900 dark:text-white">
-                  Clear Level 20
+                  Clear Level 15
                 </span>
                 <span className="font-bold text-emerald-600 dark:text-emerald-400">
                   2× Polybags w/ Next Purchase
+                </span>
+              </div>
+              <div className="flex items-center justify-between pt-2 border-t border-neutral-200 dark:border-neutral-800">
+                <span className="font-bold text-neutral-900 dark:text-white">
+                  Clear Level 20
+                </span>
+                <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                  10% OFF ({paddockPromoCode})
                 </span>
               </div>
             </div>
