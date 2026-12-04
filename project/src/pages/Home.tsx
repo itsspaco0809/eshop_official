@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowRight, ChevronLeft, ChevronRight, Star, House } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight, Star, House, Flag } from 'lucide-react';
 import { Link } from '@/lib/router';
 import { supabase, type Product } from '@/lib/supabase';
 import ProductCard from '@/components/ProductCard';
@@ -46,17 +46,8 @@ export default function Home() {
   const carouselRef = useRef<HTMLDivElement>(null);
   const ctaRef = useRef<HTMLElement>(null);
   const ctaButtonRef = useRef<HTMLAnchorElement>(null);
+  const gameRef = useRef<HTMLElement>(null);
 
-  /*
-   * Home is a true TOP route.
-   *
-   * When Home is reached through browser Back/Forward, the previous
-   * document may still have a native scroll offset for one render cycle.
-   * Reset it in a layout effect so Home is painted at scrollY = 0.
-   *
-   * ProductDetail -> Store / Instructions / Custom Parts restoration is
-   * intentionally left to App.tsx and is not affected by this.
-   */
   useLayoutEffect(() => {
     window.scrollTo({
       top: 0,
@@ -70,7 +61,6 @@ export default function Home() {
     document.body.scrollLeft = 0;
   }, []);
 
-  // 打字機效果初始化
   useEffect(() => {
     if (!typedEl.current) return;
 
@@ -87,7 +77,6 @@ export default function Home() {
     };
   }, []);
 
-  // Fetch Supabase Data
   useEffect(() => {
     (async () => {
       const { data: featuredData } = await supabase
@@ -123,9 +112,6 @@ export default function Home() {
     })();
   }, []);
 
-  // Intro 完成後重新整理 ScrollTrigger
-  // IntroOverlay 本身負責控制 Intro 動畫，
-  // Home 不再控制 Intro 顯示/隱藏，避免首次載入時互相競爭。
   useEffect(() => {
     const handleIntroComplete = () => {
       window.scrollTo(0, 0);
@@ -142,7 +128,6 @@ export default function Home() {
     };
   }, []);
 
-  // 預載圖片以防止網頁跳動 (Layout Shift)
   useEffect(() => {
     const allProducts = [...featured, ...newIn, ...scenes];
     if (allProducts.length === 0) {
@@ -175,7 +160,6 @@ export default function Home() {
     };
   }, [featured, newIn, scenes]);
 
-  // GSAP 區塊動畫
   useEffect(() => {
     const ctx = gsap.context(() => {
       gsap.to(
@@ -282,12 +266,41 @@ export default function Home() {
           ease: 'power1.inOut',
         }
       );
+
+      gsap.to('.game-section-reveal', {
+        scrollTrigger: {
+          trigger: gameRef.current,
+          start: 'top 82%',
+          toggleActions: 'play none none none',
+        },
+        y: 0,
+        opacity: 1,
+        duration: 0.6,
+        stagger: 0.08,
+        ease: 'power1.out',
+        force3D: true,
+      });
+
+      gsap.fromTo(
+        '.game-underline-path',
+        { strokeDashoffset: 200, strokeDasharray: 200 },
+        {
+          scrollTrigger: {
+            trigger: gameRef.current,
+            start: 'top 78%',
+            toggleActions: 'play none none none',
+          },
+          strokeDashoffset: 0,
+          duration: 1.0,
+          delay: 0.2,
+          ease: 'power1.inOut',
+        }
+      );
     }, pageRef);
 
     return () => ctx.revert();
   }, []);
 
-  // Product / category cards animation
   useEffect(() => {
     if (!isReady || loading) return;
 
@@ -319,9 +332,6 @@ export default function Home() {
     const container = carouselRef.current;
     if (!container) return;
 
-    // On desktop, move exactly one product at a time.
-    // The card width is measured from the first visible card, and the
-    // current gap is added so the next card lines up cleanly.
     const firstCard = container.firstElementChild as HTMLElement | null;
     if (!firstCard) return;
 
@@ -348,9 +358,6 @@ export default function Home() {
 
     const progress = Math.min(1, Math.max(0, container.scrollLeft / maxScroll));
 
-    // On mobile, 2 products are visible at once, so the dots represent
-    // the number of possible scroll positions rather than every product.
-    // For example: 6 products = 5 dots, 5 products = 4 dots.
     const itemCount = container.children.length;
     const visibleItems = 2;
     const dotCount = Math.max(1, itemCount - visibleItems + 1);
@@ -537,56 +544,56 @@ export default function Home() {
 
         {/* Active Collection Content */}
         {activeSection === 'categories' ? (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-6">
-          {[
-            {
-              title: 'Concept Car',
-              img: 'https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/Alpine/Alpenglow/0.webp?auto=compress&cs=tinysrgb&h=650&w=940',
-              cat: 'Concept Car',
-            },
-            {
-              title: 'Super Car',
-              img: 'https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/Chevrolet/Corvette_CX/MC00002500/0.webp?auto=compress&cs=tinysrgb&h=650&w=940',
-              cat: 'Super Car',
-            },
-            {
-              title: 'Sports Car',
-              img: 'https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/Hyundai/Ioniq%206%20N/0.webp?auto=compress&cs=tinysrgb&h=650&w=940',
-              cat: 'Sports Car',
-            },
-            {
-              title: 'SUV',
-              img: 'https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/Mercedes-Maybach/GLS/MC00003600/0.webp?auto=compress&cs=tinysrgb&h=650&w=940',
-              cat: 'SUV',
-            },
-          ].map((cat) => (
-            <Link
-              key={cat.title}
-              to={`/store?category=${cat.cat}`}
-              className="category-card group relative rounded-2xl overflow-hidden aspect-square block opacity-0 translate-y-[12px] transform-gpu"
-            >
-              <img
-                src={cat.img}
-                alt={cat.title}
-                className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110 group-active:scale-110"
-              />
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-6">
+            {[
+              {
+                title: 'Concept Car',
+                img: 'https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/Alpine/Alpenglow/0.webp?auto=compress&cs=tinysrgb&h=650&w=940',
+                cat: 'Concept Car',
+              },
+              {
+                title: 'Super Car',
+                img: 'https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/Chevrolet/Corvette_CX/MC00002500/0.webp?auto=compress&cs=tinysrgb&h=650&w=940',
+                cat: 'Super Car',
+              },
+              {
+                title: 'Sports Car',
+                img: 'https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/Hyundai/Ioniq%206%20N/0.webp?auto=compress&cs=tinysrgb&h=650&w=940',
+                cat: 'Sports Car',
+              },
+              {
+                title: 'SUV',
+                img: 'https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/Mercedes-Maybach/GLS/MC00003600/0.webp?auto=compress&cs=tinysrgb&h=650&w=940',
+                cat: 'SUV',
+              },
+            ].map((cat) => (
+              <Link
+                key={cat.title}
+                to={`/store?category=${cat.cat}`}
+                className="category-card group relative rounded-2xl overflow-hidden aspect-square block opacity-0 translate-y-[12px] transform-gpu"
+              >
+                <img
+                  src={cat.img}
+                  alt={cat.title}
+                  className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110 group-active:scale-110"
+                />
 
-              <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/80 via-neutral-950/20 to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/80 via-neutral-950/20 to-transparent" />
 
-              <div className="absolute bottom-0 left-0 right-0 p-3 sm:p-6">
-                <h3 className="text-white text-lg sm:text-2xl font-bold mb-0.5 sm:mb-1">
-                  {cat.title}
-                </h3>
+                <div className="absolute bottom-0 left-0 right-0 p-3 sm:p-6">
+                  <h3 className="text-white text-lg sm:text-2xl font-bold mb-0.5 sm:mb-1">
+                    {cat.title}
+                  </h3>
 
-                <div className="mt-2 sm:mt-3 inline-flex items-center gap-1.5 sm:gap-2 text-white text-xs sm:text-sm font-medium opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-300">
-                  Explore
-                  <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                  <div className="mt-2 sm:mt-3 inline-flex items-center gap-1.5 sm:gap-2 text-white text-xs sm:text-sm font-medium opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity duration-300">
+                    Explore
+                    <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                  </div>
                 </div>
-              </div>
-            </Link>
-          ))}
-        </div>
-                ) : loading || !isReady ? (
+              </Link>
+            ))}
+          </div>
+        ) : loading || !isReady ? (
           <div ref={carouselRef} onScroll={handleCarouselScroll} className="flex gap-3 sm:gap-6 overflow-x-auto pb-4 snap-x snap-mandatory scrollbar-hide scroll-smooth">
             {[1, 2, 3, 4, 5, 6].map((i) => (
               <div
@@ -691,10 +698,10 @@ export default function Home() {
         )}
       </section>
 
-      {/* CTA Banner Section */}
+      {/* CTA Banner Section: Want a Custom Model? */}
       <section
         ref={ctaRef}
-        className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20"
+        className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-12 sm:pb-16"
       >
         <div className="relative rounded-3xl bg-white dark:bg-neutral-950 p-6 sm:p-10 md:p-16 border-0 shadow-none">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
@@ -769,6 +776,126 @@ export default function Home() {
               </div>
             </div>
 
+          </div>
+        </div>
+      </section>
+
+      {/* Eliminator Run Game Section: Play a Game, Win a Prize */}
+      <section
+        ref={gameRef}
+        className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20 sm:pb-24"
+      >
+        <div className="relative rounded-3xl bg-neutral-50 dark:bg-neutral-900/70 p-6 sm:p-10 md:p-14 border border-neutral-200/80 dark:border-neutral-800/80">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+            {/* Left: Copy & Play Button */}
+            <div className="lg:col-span-7 flex flex-col items-center lg:items-start text-center lg:text-left order-2 lg:order-1">
+              <div className="game-section-reveal opacity-0 translate-y-3 transform-gpu inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 text-[11px] font-bold uppercase tracking-widest text-neutral-600 dark:text-neutral-400 mb-4">
+                <Flag className="w-3.5 h-3.5 text-neutral-900 dark:text-white" />
+                <span>LCP Paddock · Eliminator Run</span>
+              </div>
+
+              <h2 className="game-section-reveal opacity-0 translate-y-3 transform-gpu text-3xl sm:text-4xl lg:text-5xl font-bold text-neutral-900 dark:text-white tracking-tight mb-4 leading-tight">
+                Play a Game,{' '}
+                <span className="relative inline-block">
+                  Win a Prize.
+                  <svg
+                    className="absolute -bottom-2 left-0 w-full h-3 overflow-visible"
+                    viewBox="0 0 100 20"
+                    preserveAspectRatio="none"
+                    fill="none"
+                  >
+                    <path
+                      className="game-underline-path"
+                      d="M 5 15 Q 50 2 95 15"
+                      stroke="#D2FF00"
+                      strokeWidth="6"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </span>
+              </h2>
+
+              <p className="game-section-reveal opacity-0 translate-y-3 transform-gpu text-neutral-600 dark:text-neutral-400 text-sm sm:text-base leading-relaxed max-w-xl mb-8">
+                Outrun rivals across 20 escalating stages. Clear{' '}
+                <strong className="text-neutral-900 dark:text-white font-semibold">
+                  Level 5
+                </strong>{' '}
+                for{' '}
+                <strong className="text-neutral-900 dark:text-white font-semibold">
+                  10% off (GAME10)
+                </strong>
+                , and conquer{' '}
+                <strong className="text-neutral-900 dark:text-white font-semibold">
+                  Level 10 or Level 20
+                </strong>{' '}
+                to unlock{' '}
+                <strong className="text-neutral-900 dark:text-white font-semibold">
+                  free random Polybag gifts
+                </strong>{' '}
+                with your next purchase.
+              </p>
+
+              <div className="game-section-reveal opacity-0 translate-y-3 transform-gpu">
+                <Link
+                  to="/eliminator"
+                  className="group inline-flex items-center justify-center gap-2 px-8 py-4 bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 font-bold text-sm uppercase tracking-wider rounded-full hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-all hover:scale-105 active:scale-95"
+                >
+                  Play
+                  <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                </Link>
+              </div>
+            </div>
+
+            {/* Right: Paddock Arcade Preview Card */}
+            <div className="game-section-reveal opacity-0 translate-y-3 transform-gpu lg:col-span-5 flex justify-center order-1 lg:order-2">
+              <Link
+                to="/eliminator"
+                className="group w-full max-w-sm rounded-2xl bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 p-5 shadow-lg hover:border-neutral-400 dark:hover:border-neutral-600 transition-all"
+              >
+                <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-widest text-neutral-500 mb-3">
+                  <span>20 STAGES · 20 CARS</span>
+                  <span className="text-emerald-600 dark:text-emerald-400 font-bold">
+                    FREE TO PLAY
+                  </span>
+                </div>
+
+                <div className="rounded-xl bg-neutral-100/80 dark:bg-neutral-900 border border-neutral-200/70 dark:border-neutral-800 py-5 px-4 flex items-center justify-center">
+                  <img
+                    src="https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/stroke_webp/19.webp"
+                    alt="Eliminator Run Car"
+                    className="w-44 h-24 object-contain transition-transform duration-300 group-hover:scale-105"
+                    loading="lazy"
+                  />
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 text-center pt-4 mt-4 border-t border-neutral-200/70 dark:border-neutral-800">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                      Level 5
+                    </p>
+                    <p className="text-xs font-black text-neutral-900 dark:text-white mt-0.5">
+                      10% OFF
+                    </p>
+                  </div>
+                  <div className="border-x border-neutral-200/70 dark:border-neutral-800 px-1">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                      Level 10
+                    </p>
+                    <p className="text-xs font-black text-emerald-600 dark:text-emerald-400 mt-0.5">
+                      1× POLYBAG
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                      Level 20
+                    </p>
+                    <p className="text-xs font-black text-emerald-600 dark:text-emerald-400 mt-0.5">
+                      2× POLYBAGS
+                    </p>
+                  </div>
+                </div>
+              </Link>
+            </div>
           </div>
         </div>
       </section>
