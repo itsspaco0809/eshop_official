@@ -20,6 +20,7 @@ import {
   Flame,
   Wind,
   AlertTriangle,
+  Shield,
 } from 'lucide-react';
 import { useTheme } from '@/lib/theme';
 import { useCart } from '@/lib/cart';
@@ -35,7 +36,7 @@ import AuthModal from '@/components/AuthModal';
 const GITHUB_STICKER_BASE_URL =
   'https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/stroke_webp';
 
-const TOTAL_LEVELS = 20;
+const TOTAL_LEVELS = 30;
 
 interface CarSpec {
   id: string;
@@ -95,16 +96,27 @@ const CAR_ROSTER: CarSpec[] = RAW_CARS.map((item, idx) => {
 });
 
 /* =========================================================
-   20-LEVEL DIFFICULTY & MECHANICS CURVE
+   30-LEVEL DIFFICULTY & MECHANICS CURVE
    - Level 10: 1x Random Polybag Gift (w/ next purchase)
    - Level 15: 2x Random Polybag Gifts (w/ next purchase)
    - Level 20: 10% Off (GAME10 / paddockPromoCode)
+   - Level 21-23: 5 lanes, 7 racers (player + 6 AI), 1-lane squeeze (5 -> 4)
+   - Level 24-26: Dual squeeze (5 -> 3) + EMP Pulse (shield lane or draft)
+   - Level 27-30: Dual squeeze (5 -> 3) + EMP Pulse + Final 3 Frenzy
    ========================================================= */
+
+type SqueezeMode = 'none' | 'single' | 'dual';
 
 interface LevelConfig {
   level: number;
   label: string;
   shortTag: string;
+  lanes: number;
+  aiCount: number;
+  squeezeMode: SqueezeMode;
+  hasEmpPulse: boolean;
+  empInterval: number;
+  hasFinal3Frenzy: boolean;
   elimInterval: number;
   scrollSpeed: number;
   draftChargeRate: number;
@@ -120,7 +132,6 @@ interface LevelConfig {
   hasBombs: boolean;
   hasBoostPads: boolean;
   hasGoldNitro: boolean;
-  hasLaneNarrowing: boolean;
 }
 
 function getLevelConfig(level: number): LevelConfig {
@@ -147,6 +158,16 @@ function getLevelConfig(level: number): LevelConfig {
     'Overdrive 18',
     'Overdrive 19',
     'Grand Finale',
+    '5-Lane Grid',
+    '7-Car Pack',
+    'Quad Squeeze',
+    'EMP Storm',
+    'Pulse Grid',
+    'EMP Overload',
+    'Final 3 Surge',
+    'Apex Frenzy',
+    'Hyper Blitz',
+    'Legend Run',
   ];
 
   const shortTags = [
@@ -170,6 +191,16 @@ function getLevelConfig(level: number): LevelConfig {
     'OD 18',
     'OD 19',
     '10% OFF',
+    '5-LANE 5→4',
+    '7-CAR 5→4',
+    'TIGHT 5→4',
+    'EMP 5→3',
+    'EMP + PAD',
+    'FAST EMP',
+    'FINAL 3',
+    'F3 + GOLD',
+    'F3 + EMP',
+    'FINAL 30',
   ];
 
   const label = baseLabels[lv - 1] || `Level ${lv}`;
@@ -184,6 +215,12 @@ function getLevelConfig(level: number): LevelConfig {
       level: lv,
       label,
       shortTag,
+      lanes: 4,
+      aiCount: 5,
+      squeezeMode: 'none',
+      hasEmpPulse: false,
+      empInterval: 99,
+      hasFinal3Frenzy: false,
       elimInterval: isLevel10 ? 5.6 : Number((8.0 - t * 2.4).toFixed(1)),
       scrollSpeed: isLevel10 ? 600 : Math.round(430 + t * 170),
       draftChargeRate: isLevel10 ? 50 : Math.round(68 - t * 20),
@@ -199,31 +236,69 @@ function getLevelConfig(level: number): LevelConfig {
       hasBombs: isLevel10,
       hasBoostPads: false,
       hasGoldNitro: false,
-      hasLaneNarrowing: false,
     };
   }
 
-  const u = (lv - 10) / 10;
+  if (lv <= 20) {
+    const u = (lv - 10) / 10;
+    return {
+      level: lv,
+      label,
+      shortTag,
+      lanes: 4,
+      aiCount: 5,
+      squeezeMode: lv >= 15 ? 'single' : 'none',
+      hasEmpPulse: false,
+      empInterval: 99,
+      hasFinal3Frenzy: false,
+      elimInterval: Number((5.5 - u * 1.0).toFixed(1)),
+      scrollSpeed: Math.round(610 + u * 120),
+      draftChargeRate: Math.round(49 - u * 10),
+      nitroDuration: Number((1.8 - u * 0.5).toFixed(2)),
+      playerStartY: Number((0.67 + u * 0.07).toFixed(3)),
+      baseDrag: 0.029 + u * 0.013,
+      aiWeaveMin: Number((0.68 - u * 0.26).toFixed(2)),
+      aiWeaveChance: Number((0.76 + u * 0.18).toFixed(2)),
+      aiForwardShift: Number((0.15 + u * 0.05).toFixed(3)),
+      aiSurgeStrength: Number((0.58 + u * 0.22).toFixed(2)),
+      laneNitroSpawn: true,
+      aiCanNitro: lv >= 12,
+      hasBombs: true,
+      hasBoostPads: lv >= 11,
+      hasGoldNitro: lv >= 13,
+    };
+  }
+
+  // Levels 21 - 30: No bombs; 5 lanes, 6 AI (7 racers total); progressive squeeze, EMP, and Final 3 Frenzy
+  const k = (lv - 21) / 9; // 0.0 (LV 21) -> 1.0 (LV 30)
+  const hasEmp = lv >= 24;
+  const hasF3 = lv >= 27;
+
   return {
     level: lv,
     label,
     shortTag,
-    elimInterval: Number((5.5 - u * 1.0).toFixed(1)),
-    scrollSpeed: Math.round(610 + u * 120),
-    draftChargeRate: Math.round(49 - u * 10),
-    nitroDuration: Number((1.8 - u * 0.5).toFixed(2)),
-    playerStartY: Number((0.67 + u * 0.07).toFixed(3)),
-    baseDrag: 0.029 + u * 0.013,
-    aiWeaveMin: Number((0.68 - u * 0.26).toFixed(2)),
-    aiWeaveChance: Number((0.76 + u * 0.18).toFixed(2)),
-    aiForwardShift: Number((0.15 + u * 0.05).toFixed(3)),
-    aiSurgeStrength: Number((0.58 + u * 0.22).toFixed(2)),
+    lanes: 5,
+    aiCount: 6,
+    squeezeMode: lv >= 24 ? 'dual' : 'single',
+    hasEmpPulse: hasEmp,
+    empInterval: lv <= 24 ? 7.2 : lv <= 26 ? 6.2 : Number((5.8 - ((lv - 27) / 3) * 0.8).toFixed(1)),
+    hasFinal3Frenzy: hasF3,
+    elimInterval: Number((4.8 - k * 1.1).toFixed(1)),
+    scrollSpeed: Math.round(740 + k * 110),
+    draftChargeRate: Math.round(46 - k * 7),
+    nitroDuration: Number((1.45 - k * 0.25).toFixed(2)),
+    playerStartY: Number((0.71 + k * 0.04).toFixed(3)),
+    baseDrag: 0.036 + k * 0.01,
+    aiWeaveMin: Number((0.52 - k * 0.18).toFixed(2)),
+    aiWeaveChance: Number((0.82 + k * 0.14).toFixed(2)),
+    aiForwardShift: Number((0.18 + k * 0.04).toFixed(3)),
+    aiSurgeStrength: Number((0.68 + k * 0.18).toFixed(2)),
     laneNitroSpawn: true,
-    aiCanNitro: lv >= 12,
-    hasBombs: true,
-    hasBoostPads: lv >= 11,
-    hasGoldNitro: lv >= 13,
-    hasLaneNarrowing: lv >= 15,
+    aiCanNitro: true,
+    hasBombs: false, // Explicitly removed in LV 21-30
+    hasBoostPads: true,
+    hasGoldNitro: lv >= 25,
   };
 }
 
@@ -261,6 +336,7 @@ interface NitroCanister {
   lane: number;
   y: number;
   isGold: boolean;
+  isFrenzyDrop?: boolean;
   collected: boolean;
 }
 
@@ -349,7 +425,6 @@ function triggerHaptic(pattern: number | number[]) {
 
 /* =========================================================
    MINI SVG ICONS FOR "HOW TO PLAY" MECHANICS LEGEND
-   (1:1 Matched to video_1.mp4!)
    ========================================================= */
 
 function CanisterLegendSvg({ isGold }: { isGold: boolean }) {
@@ -508,7 +583,7 @@ function tightCropAlpha(img: HTMLImageElement): HTMLCanvasElement {
 }
 
 /* =========================================================
-   VIDEO-EXACT N2O CANISTER (00:05.5 - 00:06.0)
+   VIDEO-EXACT N2O CANISTER (CYAN & GOLD)
    ========================================================= */
 
 function drawNitroCanister(
@@ -543,7 +618,6 @@ function drawNitroCanister(
     ctx.scale(1.1, 1.1);
   }
 
-  // Red top nozzle cap
   ctx.fillStyle = '#dc2626';
   ctx.strokeStyle = '#09090b';
   ctx.lineWidth = 1.6;
@@ -552,14 +626,12 @@ function drawNitroCanister(
   ctx.fill();
   ctx.stroke();
 
-  // Metallic neck
   ctx.fillStyle = isGold ? '#fef08a' : '#e2e8f0';
   ctx.beginPath();
   ctx.roundRect(-4, -15.5, 8, 4, 1);
   ctx.fill();
   ctx.stroke();
 
-  // Vivid metallic body
   const bodyGrad = ctx.createLinearGradient(-11, 0, 11, 0);
   if (isGold) {
     bodyGrad.addColorStop(0, '#b45309');
@@ -579,13 +651,11 @@ function drawNitroCanister(
   ctx.fill();
   ctx.stroke();
 
-  // Gloss bar
   ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
   ctx.beginPath();
   ctx.roundRect(-7.5, -8.5, 3, 20, 1.5);
   ctx.fill();
 
-  // Crisp N2O label
   ctx.fillStyle = '#09090b';
   ctx.font = '900 8px ui-monospace, SFMono-Regular, Menlo, monospace';
   ctx.textAlign = 'center';
@@ -602,7 +672,7 @@ function drawNitroCanister(
 }
 
 /* =========================================================
-   VIDEO-EXACT GREEN & YELLOW CHEVRON BOOST PAD (00:05.5 - 00:06.0)
+   VIDEO-EXACT GREEN & YELLOW CHEVRON BOOST PAD
    ========================================================= */
 
 function drawBoostPad(
@@ -619,7 +689,6 @@ function drawBoostPad(
   ctx.save();
   ctx.translate(x, y);
 
-  // Dark slate metallic pad with crisp emerald border
   ctx.fillStyle = 'rgba(26, 36, 46, 0.92)';
   ctx.strokeStyle = `rgba(34, 197, 94, ${0.65 + pulse * 0.3})`;
   ctx.lineWidth = 1.8;
@@ -628,7 +697,6 @@ function drawBoostPad(
   ctx.fill();
   ctx.stroke();
 
-  // 3 upward chevrons: animated bright yellow pulse traveling upward through emerald chevrons!
   const stepPhase = Math.floor((time * 0.01) % 3);
   for (let i = 0; i < 3; i++) {
     const cy = 18 - i * 18;
@@ -648,7 +716,7 @@ function drawBoostPad(
 }
 
 /* =========================================================
-   VIDEO-EXACT SPIKY FIERY RED-ORANGE MINE BOMB (00:04.0 - 00:05.0)
+   VIDEO-EXACT SPIKY FIERY RED-ORANGE MINE BOMB (LV 1-20)
    ========================================================= */
 
 function drawSpikyBomb(
@@ -663,7 +731,6 @@ function drawSpikyBomb(
   ctx.save();
   ctx.translate(x, y);
 
-  // Fiery outer glow
   const glow = ctx.createRadialGradient(0, 0, 5, 0, 0, 28);
   glow.addColorStop(0, `rgba(249, 115, 22, ${0.5 * pulse})`);
   glow.addColorStop(0.55, `rgba(220, 38, 38, ${0.24 * pulse})`);
@@ -673,7 +740,6 @@ function drawSpikyBomb(
   ctx.arc(0, 0, 28, 0, Math.PI * 2);
   ctx.fill();
 
-  // Rotating 8-point fiery red-orange spike star
   ctx.save();
   ctx.rotate(rot);
   const spikes = 8;
@@ -702,7 +768,6 @@ function drawSpikyBomb(
   ctx.stroke();
   ctx.restore();
 
-  // Dark metallic core + glowing amber center LED
   ctx.fillStyle = '#18181b';
   ctx.strokeStyle = '#fb923c';
   ctx.lineWidth = 1.8;
@@ -805,14 +870,14 @@ function drawPlayerMarkerBadge(
    MAIN COMPONENT
    ========================================================= */
 
-const TOTAL_LANES = 4;
-
-export default function Run() {
+export default function EliminatorRun() {
   const { theme } = useTheme();
   const { user } = useAuth();
   const {
     openCart,
     paddockWins,
+    paddockPolybagClaimed,
+    paddockCouponClaimed,
     paddockDiscountUnlocked,
     paddockPolybagUnlocked,
     paddockDoublePolybagUnlocked,
@@ -858,6 +923,7 @@ export default function Run() {
     nitroActive: false,
     drafting: false,
     slowed: false,
+    frenzy: false,
     activeLanes: 4,
     speedKmh: 230,
     elapsed: 0,
@@ -902,10 +968,25 @@ export default function Run() {
     eliminatingDelay: 0,
     bannerText: '',
     bannerTimer: 0,
-    laneClosed: false,
+    // Squeeze state:
+    // squeezePhase: 0 = full lanes, 1 = squeezed
+    // squeezeAnim: smooth 0 -> 1 interpolation
+    // closedLeftCount / closedRightCount: target closed lanes on each side
+    squeezeActive: false,
     squeezeAnim: 0,
-    laneWarnTimer: 0,
-    lanePhaseTimer: 6.5,
+    squeezeWarnTimer: 0,
+    squeezePhaseTimer: 6.5,
+    closedLeftCount: 0,
+    closedRightCount: 0,
+    // EMP Pulse state (LV 24-30)
+    empTimer: 5.5,
+    empWaveProgress: -1, // -1 = inactive, 0..1 = sweeping down from top
+    empShieldLane: 1,
+    empShieldActive: false,
+    empShieldTimer: 0,
+    // Final 3 Frenzy state (LV 27-30)
+    frenzyActive: false,
+    frenzyDropTimer: 3.2,
   });
 
   const touchRef = useRef<{
@@ -960,8 +1041,12 @@ export default function Run() {
     const player = racersRef.current.find((r) => r.isPlayer && r.alive);
     if (!player) return;
 
-    const maxLaneIdx = simRef.current.laneClosed ? 2 : TOTAL_LANES - 1;
-    const nextLane = Math.max(0, Math.min(maxLaneIdx, player.lane + delta));
+    const cfg = levelConfigRef.current;
+    const minLane = simRef.current.squeezeActive ? simRef.current.closedLeftCount : 0;
+    const maxLane =
+      cfg.lanes - 1 - (simRef.current.squeezeActive ? simRef.current.closedRightCount : 0);
+
+    const nextLane = Math.max(minLane, Math.min(maxLane, player.lane + delta));
     if (nextLane !== player.lane) {
       player.lane = nextLane;
       player.roll = delta > 0 ? 0.085 : -0.085;
@@ -986,7 +1071,6 @@ export default function Run() {
     simRef.current.nitroTimer = totalDur;
     simRef.current.overdriveBannerAnim = 0;
 
-    // Punchy Nitro launch vibration + golden flash + mobile haptic
     triggerCameraShake(14, 0.44, '#facc15', 0.28);
     triggerHaptic([35, 20, 55]);
 
@@ -1022,17 +1106,30 @@ export default function Run() {
           : 0;
       const playerSpec = CAR_ROSTER[safeCarIdx] || CAR_ROSTER[0];
       const pool = CAR_ROSTER.filter((_, idx) => idx !== safeCarIdx);
-      const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 5);
+      const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, cfg.aiCount);
       const lineup = [playerSpec, ...shuffled];
 
       const shift = cfg.aiForwardShift;
-      const aiSlots = [
+      const startPlayerLane = cfg.lanes === 5 ? 2 : 1;
+
+      const aiSlots5 = [
+        { lane: 0, y: Math.max(0.22, 0.34 - shift) },
+        { lane: 4, y: Math.max(0.24, 0.38 - shift) },
+        { lane: 1, y: Math.max(0.27, 0.43 - shift) },
+        { lane: 3, y: Math.max(0.30, 0.49 - shift) },
+        { lane: 2, y: Math.max(0.33, 0.55 - shift) },
+        { lane: 1, y: Math.max(0.37, 0.61 - shift) },
+      ];
+
+      const aiSlots4 = [
         { lane: 2, y: Math.max(0.24, 0.36 - shift) },
         { lane: 0, y: Math.max(0.27, 0.42 - shift) },
         { lane: 3, y: Math.max(0.30, 0.48 - shift) },
         { lane: 1, y: Math.max(0.33, 0.54 - shift) },
         { lane: 2, y: Math.max(0.37, 0.60 - shift) },
       ];
+
+      const slots = cfg.lanes === 5 ? aiSlots5 : aiSlots4;
 
       racersRef.current = lineup.map((spec, idx) => {
         if (idx === 0) {
@@ -1041,8 +1138,8 @@ export default function Run() {
             name: spec.name,
             isPlayer: true,
             perfRatio: spec.perfRatio,
-            lane: 1,
-            x: 1,
+            lane: startPlayerLane,
+            x: startPlayerLane,
             y: cfg.playerStartY,
             vy: 0,
             roll: 0,
@@ -1059,7 +1156,7 @@ export default function Run() {
           };
         }
 
-        const slot = aiSlots[idx - 1];
+        const slot = slots[(idx - 1) % slots.length];
         return {
           id: spec.id,
           name: spec.name,
@@ -1091,6 +1188,16 @@ export default function Run() {
       burstsRef.current = [];
       ghostsRef.current = [];
       sparksRef.current = [];
+
+      const initialBanner =
+        cfg.squeezeMode === 'dual' && cfg.hasEmpPulse
+          ? `LV. ${String(cfg.level).padStart(2, '0')} · 5→3 SQUEEZE & EMP`
+          : cfg.squeezeMode === 'single'
+          ? `LV. ${String(cfg.level).padStart(2, '0')} · 5→4 LANE SQUEEZE`
+          : cfg.hasBombs
+          ? `LV. ${String(cfg.level).padStart(2, '0')} · ${cfg.label.toUpperCase()}`
+          : `LV. ${String(cfg.level).padStart(2, '0')} · ${cfg.label.toUpperCase()}`;
+
       simRef.current = {
         scrollDist: 0,
         elimTimer: cfg.elimInterval,
@@ -1115,20 +1222,21 @@ export default function Run() {
         flashColor: '',
         flashAlpha: 0,
         eliminatingDelay: 0,
-        bannerText: cfg.hasLaneNarrowing
-          ? `LV. ${String(cfg.level).padStart(2, '0')} · 3-LANE SQUEEZE`
-          : cfg.hasGoldNitro
-          ? `LV. ${String(cfg.level).padStart(2, '0')} · GOLD 2X N2O & MINES`
-          : cfg.hasBoostPads
-          ? `LV. ${String(cfg.level).padStart(2, '0')} · BOOST PADS & MINES`
-          : cfg.hasBombs
-          ? `LV. ${String(cfg.level).padStart(2, '0')} · BOMB BLITZ`
-          : `LV. ${String(cfg.level).padStart(2, '0')} · ${cfg.label.toUpperCase()}`,
-        bannerTimer: 1.6,
-        laneClosed: false,
+        bannerText: initialBanner,
+        bannerTimer: 1.7,
+        squeezeActive: false,
         squeezeAnim: 0,
-        laneWarnTimer: 0,
-        lanePhaseTimer: 6.0,
+        squeezeWarnTimer: 0,
+        squeezePhaseTimer: 6.2,
+        closedLeftCount: 0,
+        closedRightCount: 0,
+        empTimer: cfg.empInterval * 0.75,
+        empWaveProgress: -1,
+        empShieldLane: startPlayerLane,
+        empShieldActive: false,
+        empShieldTimer: 0,
+        frenzyActive: false,
+        frenzyDropTimer: 2.8,
       };
 
       statusRef.current = 'playing';
@@ -1175,33 +1283,59 @@ export default function Run() {
     let lastTime = performance.now();
     let hudSyncAccum = 0;
 
-    // Video-matched track geometry:
-    // - LV 1-11: Crisp 4-lane track with Red/White kerbs (matches 00:02.5 - 00:05.0)
-    // - LV 12+: Yellow/Black outer hazard walls + Red/White inner kerbs (matches 00:05.5 - 00:08.0)
-    // - LV 15+ 3-Lane Squeeze: Smoothly closes both walls symmetrically inward
+    // Computes visible road width & left/right edges after symmetric or right-side lane squeeze
     const getTrackMetrics = (
       w: number,
       h: number,
-      isHazardTier: boolean,
-      squeezeAnim: number
+      cfg: LevelConfig,
+      squeezeAnim: number,
+      leftClosed: number,
+      rightClosed: number
     ) => {
+      const isHazardTier = cfg.level >= 12 || cfg.lanes === 5;
       const innerKerbW = Math.min(11, Math.max(8, Math.floor(w * 0.022)));
       const baseHazardW = isHazardTier
-        ? Math.min(30, Math.max(16, Math.floor(w * 0.06)))
+        ? Math.min(28, Math.max(15, Math.floor(w * 0.055)))
         : 0;
-      const baseTrackW = Math.min(w - (innerKerbW + baseHazardW) * 2 - 4, 444);
-      const laneW = baseTrackW / TOTAL_LANES;
-      const visibleTrackW = baseTrackW - laneW * squeezeAnim;
+      const baseTrackW = Math.min(w - (innerKerbW + baseHazardW) * 2 - 4, 448);
+      const baseLaneW = baseTrackW / cfg.lanes;
+
+      const closedTotal = leftClosed + rightClosed;
+      const visibleTrackW = Math.max(
+        baseLaneW * 2.2,
+        baseTrackW - baseLaneW * closedTotal * squeezeAnim
+      );
+
+      // Keep track centered as both walls squeeze inward symmetrically
       const trackLeft = (w - visibleTrackW) / 2;
       const trackRight = trackLeft + visibleTrackW;
+      const openLanesVisual = Math.max(1, cfg.lanes - closedTotal * squeezeAnim);
+      const laneW = visibleTrackW / openLanesVisual;
+
       return {
         trackW: visibleTrackW,
+        baseTrackW,
+        baseLaneW,
         trackLeft,
         trackRight,
         laneW,
         innerKerbW,
         h,
       };
+    };
+
+    // Maps a logical lane index (0 .. cfg.lanes-1) into canvas X coordinate inside the visible track
+    const getLaneCenterX = (
+      logicalLane: number,
+      cfg: LevelConfig,
+      trackLeft: number,
+      laneW: number,
+      squeezeAnim: number,
+      leftClosed: number
+    ) => {
+      const effectiveLeftClosed = squeezeAnim > 0.05 ? leftClosed : 0;
+      const visualIdx = logicalLane - effectiveLeftClosed;
+      return trackLeft + (visualIdx + 0.5) * laneW;
     };
 
     const pushCallout = (
@@ -1228,7 +1362,6 @@ export default function Run() {
       }
     };
 
-    // Video-exact concentric crosshair burst (used for +GOLD N2O at 00:06.5 and Eliminations at 00:07.5!)
     const spawnCrosshairBurst = (
       x: number,
       y: number,
@@ -1352,7 +1485,6 @@ export default function Run() {
       ctx.restore();
     };
 
-    // Video-exact razor-sharp twin jet exhaust flames (00:02.5 - 00:08.0)
     const drawTwinExhaustFlames = (
       ctx: CanvasRenderingContext2D,
       length: number,
@@ -1415,7 +1547,6 @@ export default function Run() {
 
       const sim = simRef.current;
       const cfg = levelConfigRef.current;
-      const isHazardTier = cfg.level >= 12;
       const dt = sim.slowMoTimer > 0 ? rawDt * 0.4 : rawDt;
       if (sim.slowMoTimer > 0) sim.slowMoTimer = Math.max(0, sim.slowMoTimer - rawDt);
       if (sim.bannerTimer > 0) sim.bannerTimer = Math.max(0, sim.bannerTimer - rawDt);
@@ -1423,7 +1554,6 @@ export default function Run() {
         sim.flashAlpha = Math.max(0, sim.flashAlpha - rawDt * 1.45);
       }
 
-      // Brief impact delay before showing eliminated overlay
       if (statusRef.current === 'eliminating') {
         sim.eliminatingDelay -= rawDt;
         if (sim.eliminatingDelay <= 0) {
@@ -1435,7 +1565,6 @@ export default function Run() {
         }
       }
 
-      // Damped camera + physical outer stage vibration
       let camShakeX = 0;
       let camShakeY = 0;
 
@@ -1465,8 +1594,7 @@ export default function Run() {
         }
       }
 
-      // Smoothly interpolate symmetric 3-lane squeeze animation
-      const targetSqueeze = sim.laneClosed ? 1 : 0;
+      const targetSqueeze = sim.squeezeActive ? 1 : 0;
       sim.squeezeAnim += (targetSqueeze - sim.squeezeAnim) * Math.min(1, rawDt * 6.5);
       if (Math.abs(targetSqueeze - sim.squeezeAnim) < 0.002) {
         sim.squeezeAnim = targetSqueeze;
@@ -1478,13 +1606,20 @@ export default function Run() {
         trackRight,
         laneW,
         innerKerbW,
-      } = getTrackMetrics(cw, ch, isHazardTier, sim.squeezeAnim);
+      } = getTrackMetrics(
+        cw,
+        ch,
+        cfg,
+        sim.squeezeAnim,
+        sim.closedLeftCount,
+        sim.closedRightCount
+      );
 
       if (Math.abs(camShakeX) > 0.05 || Math.abs(camShakeY) > 0.05) {
         ctx.translate(camShakeX, camShakeY);
       }
 
-      // 1. Video-Matched Matte Charcoal Racing Tarmac (#23262e)
+      // 1. Matte Charcoal Racing Tarmac
       ctx.fillStyle = '#14161c';
       ctx.fillRect(-20, -20, cw + 40, ch + 40);
 
@@ -1495,8 +1630,30 @@ export default function Run() {
       ctx.fillStyle = roadGrad;
       ctx.fillRect(trackLeft, 0, trackW, ch);
 
-      const scrollSpeed =
-        sim.nitroTimer > 0 ? cfg.scrollSpeed + 280 : cfg.scrollSpeed;
+      const aliveNow = racersRef.current.filter((r) => r.alive);
+      const sortedNow = [...aliveNow].sort((a, b) => a.y - b.y);
+      const lastPlace = sortedNow[sortedNow.length - 1];
+      const player = aliveNow.find((r) => r.isPlayer);
+
+      // Final 3 Frenzy check (LV 27-30 when <= 3 racers remain)
+      const isFinal3Now =
+        cfg.hasFinal3Frenzy &&
+        statusRef.current === 'playing' &&
+        aliveNow.length > 1 &&
+        aliveNow.length <= 3;
+
+      if (isFinal3Now && !sim.frenzyActive) {
+        sim.frenzyActive = true;
+        sim.frenzyDropTimer = 1.1;
+        sim.bannerText = 'FINAL 3 FRENZY · GOLD N2O INCOMING';
+        sim.bannerTimer = 1.9;
+        triggerCameraShake(10, 0.3, '#facc15', 0.2);
+      } else if (!isFinal3Now) {
+        sim.frenzyActive = false;
+      }
+
+      const baseSpeed = sim.frenzyActive ? cfg.scrollSpeed + 115 : cfg.scrollSpeed;
+      const scrollSpeed = sim.nitroTimer > 0 ? baseSpeed + 280 : baseSpeed;
 
       if (statusRef.current === 'playing') {
         sim.elapsed += dt;
@@ -1509,51 +1666,167 @@ export default function Run() {
           sim.overdriveBannerAnim = Math.max(0, sim.overdriveBannerAnim - rawDt * 8);
         }
 
-        if (cfg.hasLaneNarrowing) {
-          if (sim.laneWarnTimer > 0) {
-            sim.laneWarnTimer -= dt;
-            if (sim.laneWarnTimer <= 0) {
-              sim.laneWarnTimer = 0;
-              sim.laneClosed = true;
-              sim.lanePhaseTimer = 7.5;
-              sim.bannerText = '3-LANE SQUEEZE ACTIVE';
+        // Lane Squeeze Logic (Single right-side squeeze for LV 15-23, Dual left+right squeeze for LV 24-30)
+        if (cfg.squeezeMode !== 'none') {
+          if (sim.squeezeWarnTimer > 0) {
+            sim.squeezeWarnTimer -= dt;
+            if (sim.squeezeWarnTimer <= 0) {
+              sim.squeezeWarnTimer = 0;
+              sim.squeezeActive = true;
+              if (cfg.squeezeMode === 'dual') {
+                sim.closedLeftCount = 1;
+                sim.closedRightCount = 1;
+                sim.bannerText = 'DUAL SQUEEZE · 3 LANES ACTIVE';
+              } else {
+                sim.closedLeftCount = 0;
+                sim.closedRightCount = 1;
+                sim.bannerText =
+                  cfg.lanes === 5
+                    ? 'LANE SQUEEZE · 4 LANES ACTIVE'
+                    : '3 LANES ACTIVE · LANE 4 CLOSED';
+              }
+              sim.squeezePhaseTimer = 7.2;
               sim.bannerTimer = 1.4;
-              triggerCameraShake(8, 0.25);
+              triggerCameraShake(9, 0.26);
 
+              const minAllowed = sim.closedLeftCount;
+              const maxAllowed = cfg.lanes - 1 - sim.closedRightCount;
               racersRef.current.forEach((r) => {
-                if (r.alive && r.lane >= 3) {
-                  r.lane = 2;
-                  r.roll = -0.11;
-                  r.vy += 0.12;
+                if (!r.alive) return;
+                if (r.lane < minAllowed) {
+                  r.lane = minAllowed;
+                  r.roll = 0.1;
+                  r.vy += 0.1;
+                } else if (r.lane > maxAllowed) {
+                  r.lane = maxAllowed;
+                  r.roll = -0.1;
+                  r.vy += 0.1;
                 }
               });
             }
           } else {
-            sim.lanePhaseTimer -= dt;
-            if (sim.lanePhaseTimer <= 0) {
-              if (!sim.laneClosed) {
-                sim.laneWarnTimer = 2.0;
-                sim.bannerText = 'WARNING · 3-LANE SQUEEZE';
+            sim.squeezePhaseTimer -= dt;
+            if (sim.squeezePhaseTimer <= 0) {
+              if (!sim.squeezeActive) {
+                sim.squeezeWarnTimer = 2.0;
+                sim.bannerText =
+                  cfg.squeezeMode === 'dual'
+                    ? 'WARNING · BOTH SIDES CLOSING'
+                    : 'WARNING · OUTER LANE CLOSING';
                 sim.bannerTimer = 1.9;
               } else {
-                sim.laneClosed = false;
-                sim.lanePhaseTimer = 7.0;
-                sim.bannerText = '4 LANES REOPENED';
+                sim.squeezeActive = false;
+                sim.closedLeftCount = 0;
+                sim.closedRightCount = 0;
+                sim.squeezePhaseTimer = 6.8;
+                sim.bannerText = `${cfg.lanes} LANES REOPENED`;
                 sim.bannerTimer = 1.2;
               }
             }
           }
         }
 
-        const openLaneCount = sim.laneClosed ? 3 : TOTAL_LANES;
+        const minOpenLane = sim.squeezeActive ? sim.closedLeftCount : 0;
+        const maxOpenLane =
+          cfg.lanes - 1 - (sim.squeezeActive ? sim.closedRightCount : 0);
+        const openSpan = Math.max(1, maxOpenLane - minOpenLane + 1);
+        const pickOpenLane = () =>
+          minOpenLane + Math.floor(Math.random() * openSpan);
+
+        // EMP Pulse & Blue Shield Lane (LV 24-30)
+        if (cfg.hasEmpPulse) {
+          if (sim.empShieldActive) {
+            sim.empShieldTimer -= dt;
+            if (sim.empShieldTimer <= 0) {
+              sim.empShieldActive = false;
+            }
+          }
+
+          if (sim.empWaveProgress < 0) {
+            sim.empTimer -= dt;
+            // Deploy protective blue shield lane 2.1s before the purple EMP wave hits
+            if (sim.empTimer <= 2.1 && !sim.empShieldActive) {
+              sim.empShieldActive = true;
+              sim.empShieldTimer = 2.4;
+              sim.empShieldLane = pickOpenLane();
+            }
+            if (sim.empTimer <= 0) {
+              sim.empTimer = cfg.empInterval;
+              sim.empWaveProgress = 0;
+              triggerCameraShake(8, 0.24, '#a855f7', 0.2);
+            }
+          } else {
+            sim.empWaveProgress += rawDt * 1.35;
+            if (player && sim.empWaveProgress >= player.y - 0.04 && sim.empWaveProgress <= player.y + 0.06) {
+              if (sim.empWaveProgress < player.y + 0.02) {
+                const playerLogicalLane = Math.max(
+                  minOpenLane,
+                  Math.min(maxOpenLane, Math.round(player.x))
+                );
+                const inShieldLane =
+                  sim.empShieldActive && playerLogicalLane === sim.empShieldLane;
+                const shielded = inShieldLane || sim.drafting;
+
+                if (shielded) {
+                  pushCallout(
+                    inShieldLane ? 'EMP SHIELDED!' : 'DRAFT BLOCKED EMP!',
+                    Math.min(trackRight - 66, Math.max(trackLeft + 66, trackLeft + (player.x - minOpenLane + 0.5) * laneW)),
+                    player.y * ch - 68,
+                    '#38bdf8',
+                    '#e0f2fe',
+                    'rgba(10, 28, 46, 0.94)',
+                    0.95
+                  );
+                } else if (sim.nitro > 0) {
+                  const lost = Math.min(sim.nitro, 30);
+                  sim.nitro = Math.max(0, sim.nitro - 30);
+                  triggerCameraShake(11, 0.28, '#a855f7', 0.28);
+                  triggerHaptic([30, 20, 40]);
+                  pushCallout(
+                    `EMP HIT · -${lost}% NITRO`,
+                    Math.min(trackRight - 70, Math.max(trackLeft + 70, trackLeft + (player.x - minOpenLane + 0.5) * laneW)),
+                    player.y * ch - 68,
+                    '#c084fc',
+                    '#fae8ff',
+                    'rgba(46, 16, 78, 0.95)',
+                    1.05
+                  );
+                }
+                // Advance past player check window
+                sim.empWaveProgress = Math.max(sim.empWaveProgress, player.y + 0.07);
+              }
+            }
+            if (sim.empWaveProgress > 1.15) {
+              sim.empWaveProgress = -1;
+              sim.empShieldActive = false;
+            }
+          }
+        }
+
+        // Final 3 Frenzy Gold N2O Supply Drops (LV 27-30 when <= 3 racers)
+        if (sim.frenzyActive) {
+          sim.frenzyDropTimer -= dt;
+          if (sim.frenzyDropTimer <= 0) {
+            sim.frenzyDropTimer = 2.6 + Math.random() * 0.7;
+            const dropLane = pickOpenLane();
+            canistersRef.current.push({
+              id: sim.canisterId++,
+              lane: dropLane,
+              y: -45,
+              isGold: true,
+              isFrenzyDrop: true,
+              collected: false,
+            });
+          }
+        }
 
         if (cfg.laneNitroSpawn) {
           sim.canisterSpawnTimer -= dt;
           if (sim.canisterSpawnTimer <= 0) {
-            sim.canisterSpawnTimer = 1.55 + Math.random() * 0.65;
+            sim.canisterSpawnTimer = 1.5 + Math.random() * 0.6;
             canistersRef.current.push({
               id: sim.canisterId++,
-              lane: Math.floor(Math.random() * openLaneCount),
+              lane: pickOpenLane(),
               y: -40,
               isGold: false,
               collected: false,
@@ -1564,8 +1837,8 @@ export default function Run() {
         if (cfg.hasGoldNitro) {
           sim.goldSpawnTimer -= dt;
           if (sim.goldSpawnTimer <= 0) {
-            sim.goldSpawnTimer = 6.2 + Math.random() * 2.5;
-            const goldLane = Math.floor(Math.random() * openLaneCount);
+            sim.goldSpawnTimer = 5.6 + Math.random() * 2.2;
+            const goldLane = pickOpenLane();
             canistersRef.current.push({
               id: sim.canisterId++,
               lane: goldLane,
@@ -1574,40 +1847,42 @@ export default function Run() {
               collected: false,
             });
 
-            const adjLanes = [goldLane - 1, goldLane + 1].filter(
-              (l) => l >= 0 && l < openLaneCount
-            );
-            adjLanes.forEach((bLane) => {
-              bombsRef.current.push({
-                id: sim.bombId++,
-                lane: bLane,
-                y: -50,
-                exploded: false,
-                dodged: false,
+            if (cfg.hasBombs) {
+              const adjLanes = [goldLane - 1, goldLane + 1].filter(
+                (l) => l >= minOpenLane && l <= maxOpenLane
+              );
+              adjLanes.forEach((bLane) => {
+                bombsRef.current.push({
+                  id: sim.bombId++,
+                  lane: bLane,
+                  y: -50,
+                  exploded: false,
+                  dodged: false,
+                });
               });
-            });
+            }
           }
         }
 
         if (cfg.hasBoostPads) {
           sim.padSpawnTimer -= dt;
           if (sim.padSpawnTimer <= 0) {
-            sim.padSpawnTimer = 2.4 + Math.random() * 1.1;
-            const padLane = Math.floor(Math.random() * openLaneCount);
+            sim.padSpawnTimer = 2.2 + Math.random() * 1.0;
             boostPadsRef.current.push({
               id: sim.padId++,
-              lane: padLane,
+              lane: pickOpenLane(),
               y: -55,
               triggeredBy: new Set<string>(),
             });
           }
         }
 
+        // Bombs only spawn in LV 1-20 (removed in LV 21-30)
         if (cfg.hasBombs) {
           sim.bombSpawnTimer -= dt;
           if (sim.bombSpawnTimer <= 0) {
             sim.bombSpawnTimer = 1.45 + Math.random() * 0.75;
-            const candLane = Math.floor(Math.random() * openLaneCount);
+            const candLane = pickOpenLane();
             const overlapsObject =
               canistersRef.current.some(
                 (c) => !c.collected && c.lane === candLane && c.y < 120
@@ -1616,7 +1891,7 @@ export default function Run() {
                 (p) => p.lane === candLane && p.y < 150
               );
             const finalLane = overlapsObject
-              ? (candLane + 1) % openLaneCount
+              ? minOpenLane + ((candLane - minOpenLane + 1) % openSpan)
               : candLane;
             bombsRef.current.push({
               id: sim.bombId++,
@@ -1649,14 +1924,11 @@ export default function Run() {
           (b) => !b.exploded && b.y < ch + 60
         );
 
-        const aliveRacers = racersRef.current.filter((r) => r.alive);
-        const player = aliveRacers.find((r) => r.isPlayer);
-
         sim.drafting = false;
         sim.draftTargetY = 0;
         if (player) {
           const perf = player.perfRatio;
-          for (const other of aliveRacers) {
+          for (const other of aliveNow) {
             if (other.isPlayer) continue;
             const sameLane = Math.abs(other.x - player.x) < 0.55;
             const dy = player.y - other.y;
@@ -1687,13 +1959,14 @@ export default function Run() {
           }
         }
 
-        aliveRacers.forEach((r) => {
+        aliveNow.forEach((r) => {
           if (!r.sprite && spritesRef.current[r.id]) {
             r.sprite = spritesRef.current[r.id];
           }
 
-          if (sim.laneClosed && r.lane >= 3) {
-            r.lane = 2;
+          if (sim.squeezeActive) {
+            if (r.lane < minOpenLane) r.lane = minOpenLane;
+            if (r.lane > maxOpenLane) r.lane = maxOpenLane;
           }
 
           if (r.slowTimer > 0) {
@@ -1716,9 +1989,9 @@ export default function Run() {
             if (cfg.aiCanNitro && r.slowTimer <= 0) {
               if (r.aiNitroTimer > 0) {
                 r.aiNitroTimer = Math.max(0, r.aiNitroTimer - dt);
-                r.vy -= 0.54 * dt;
+                r.vy -= (isFinal3Now ? 0.62 : 0.54) * dt;
               } else {
-                r.aiNitro = Math.min(100, r.aiNitro + 16 * dt);
+                r.aiNitro = Math.min(100, r.aiNitro + (isFinal3Now ? 22 : 16) * dt);
                 if (r.aiNitro >= 100 && r.y > 0.28) {
                   r.aiNitro = 0;
                   r.aiNitroTimer = 1.4;
@@ -1735,7 +2008,8 @@ export default function Run() {
                 canistersRef.current.find(
                   (c) =>
                     !c.collected &&
-                    c.lane < openLaneCount &&
+                    c.lane >= minOpenLane &&
+                    c.lane <= maxOpenLane &&
                     c.y > 0 &&
                     c.y < r.y * ch &&
                     r.y * ch - c.y < 220
@@ -1743,36 +2017,43 @@ export default function Run() {
 
               if (nearCan && Math.random() < 0.45) {
                 const step = Math.sign(nearCan.lane - r.lane);
-                r.lane = Math.max(
-                  0,
-                  Math.min(openLaneCount - 1, r.lane + step)
-                );
+                r.lane = Math.max(minOpenLane, Math.min(maxOpenLane, r.lane + step));
                 r.roll = (r.lane - r.x) * 0.055;
               } else if (Math.random() < cfg.aiWeaveChance) {
                 const delta = Math.random() < 0.5 ? -1 : 1;
-                r.lane = Math.max(
-                  0,
-                  Math.min(openLaneCount - 1, r.lane + delta)
-                );
+                r.lane = Math.max(minOpenLane, Math.min(maxOpenLane, r.lane + delta));
                 r.roll = (r.lane - r.x) * 0.055;
               }
             }
 
             const targetY =
               r.aiBaseY +
-              Math.sin(sim.elapsed * (1.0 + cfg.level * 0.06) + r.aiPhase) *
-                0.08;
+              Math.sin(sim.elapsed * (1.0 + cfg.level * 0.06) + r.aiPhase) * 0.08;
             r.vy += (targetY - r.y) * cfg.aiSurgeStrength * dt;
           }
 
-          const rx = trackLeft + (r.x + 0.5) * laneW;
+          const rx = getLaneCenterX(
+            r.x,
+            cfg,
+            trackLeft,
+            laneW,
+            sim.squeezeAnim,
+            sim.closedLeftCount
+          );
           const ry = r.y * ch;
 
-          if (cfg.laneNitroSpawn || cfg.hasGoldNitro) {
+          if (cfg.laneNitroSpawn || cfg.hasGoldNitro || sim.frenzyActive) {
             for (const c of canistersRef.current) {
               if (c.collected) continue;
-              if (sim.laneClosed && c.lane >= 3) continue;
-              const cx = trackLeft + (c.lane + 0.5) * laneW;
+              if (sim.squeezeActive && (c.lane < minOpenLane || c.lane > maxOpenLane)) continue;
+              const cx = getLaneCenterX(
+                c.lane,
+                cfg,
+                trackLeft,
+                laneW,
+                sim.squeezeAnim,
+                sim.closedLeftCount
+              );
               if (Math.abs(cx - rx) < laneW * 0.48 && Math.abs(c.y - ry) < 46) {
                 c.collected = true;
                 if (r.isPlayer) {
@@ -1780,7 +2061,6 @@ export default function Run() {
                   sim.nitro = Math.min(100, sim.nitro + gain);
                   r.slowTimer = 0;
                   r.vy -= c.isGold ? 0.36 : 0.25;
-                  // Video-exact concentric golden crosshair ring burst (00:06.5)!
                   spawnCrosshairBurst(
                     rx,
                     ry,
@@ -1788,8 +2068,12 @@ export default function Run() {
                     c.isGold ? '#eab308' : '#38bdf8'
                   );
                   pushCallout(
-                    c.isGold ? '+GOLD N2O' : '+40% N2O',
-                    Math.min(trackRight - 58, Math.max(trackLeft + 58, rx)),
+                    c.isFrenzyDrop
+                      ? 'FRENZY GOLD +85%'
+                      : c.isGold
+                      ? '+GOLD N2O'
+                      : '+40% N2O',
+                    Math.min(trackRight - 64, Math.max(trackLeft + 64, rx)),
                     ry - 66,
                     c.isGold ? '#fde047' : '#7dd3fc',
                     '#09090b',
@@ -1810,8 +2094,15 @@ export default function Run() {
           if (cfg.hasBoostPads) {
             for (const p of boostPadsRef.current) {
               if (p.triggeredBy.has(r.id)) continue;
-              if (sim.laneClosed && p.lane >= 3) continue;
-              const px = trackLeft + (p.lane + 0.5) * laneW;
+              if (sim.squeezeActive && (p.lane < minOpenLane || p.lane > maxOpenLane)) continue;
+              const px = getLaneCenterX(
+                p.lane,
+                cfg,
+                trackLeft,
+                laneW,
+                sim.squeezeAnim,
+                sim.closedLeftCount
+              );
               if (Math.abs(px - rx) < laneW * 0.48 && Math.abs(p.y - ry) < 44) {
                 p.triggeredBy.add(r.id);
                 r.slowTimer = 0;
@@ -1836,8 +2127,15 @@ export default function Run() {
           if (cfg.hasBombs) {
             for (const b of bombsRef.current) {
               if (b.exploded) continue;
-              if (sim.laneClosed && b.lane >= 3) continue;
-              const bx = trackLeft + (b.lane + 0.5) * laneW;
+              if (sim.squeezeActive && (b.lane < minOpenLane || b.lane > maxOpenLane)) continue;
+              const bx = getLaneCenterX(
+                b.lane,
+                cfg,
+                trackLeft,
+                laneW,
+                sim.squeezeAnim,
+                sim.closedLeftCount
+              );
               if (Math.abs(bx - rx) < laneW * 0.44 && Math.abs(b.y - ry) < 40) {
                 b.exploded = true;
 
@@ -1874,7 +2172,6 @@ export default function Run() {
                 Math.abs(b.lane - Math.round(r.x)) === 1
               ) {
                 b.dodged = true;
-                // Video-exact orange pill with crisp white border (00:04.5)!
                 pushCallout(
                   'BOMB DODGE!',
                   Math.min(trackRight - 64, Math.max(trackLeft + 64, rx)),
@@ -1901,10 +2198,10 @@ export default function Run() {
           }
         });
 
-        for (let i = 0; i < aliveRacers.length; i++) {
-          for (let j = i + 1; j < aliveRacers.length; j++) {
-            const a = aliveRacers[i];
-            const b = aliveRacers[j];
+        for (let i = 0; i < aliveNow.length; i++) {
+          for (let j = i + 1; j < aliveNow.length; j++) {
+            const a = aliveNow[i];
+            const b = aliveNow[j];
             if (Math.abs(a.x - b.x) < 0.52 && Math.abs(a.y - b.y) < 0.09) {
               const push = a.y < b.y ? -0.04 : 0.04;
               a.vy += push;
@@ -1913,31 +2210,36 @@ export default function Run() {
           }
         }
 
-        sim.elimTimer -= dt;
+        const elimDrainRate = sim.frenzyActive ? 1.45 : 1.0;
+        sim.elimTimer -= dt * elimDrainRate;
         const whole = Math.ceil(sim.elimTimer);
         if (whole !== sim.lastWholeSec && whole > 0 && whole <= 3) {
           sim.lastWholeSec = whole;
         }
 
         if (sim.elimTimer <= 0) {
-          const sorted = [...aliveRacers].sort((a, b) => a.y - b.y);
-          const victim = sorted[sorted.length - 1];
+          const victim = sortedNow[sortedNow.length - 1];
           if (victim) {
             victim.alive = false;
-            const vx = trackLeft + (victim.x + 0.5) * laneW;
+            const vx = getLaneCenterX(
+              victim.x,
+              cfg,
+              trackLeft,
+              laneW,
+              sim.squeezeAnim,
+              sim.closedLeftCount
+            );
             const vy = victim.y * ch;
             spawnEliminationEffect(vx, vy, laneW, victim);
             sim.slowMoTimer = 0.42;
 
             if (victim.isPlayer) {
-              // Heavy dramatic vibration + red flash + 0.55s hit-stop before showing modal
               triggerCameraShake(24, 0.65, '#ef4444', 0.48);
               triggerHaptic([80, 35, 140]);
               sim.eliminatingDelay = 0.55;
               statusRef.current = 'eliminating';
               setStatus('eliminating');
             } else {
-              // Strong elimination impact vibration when rival is knocked out
               triggerCameraShake(15, 0.42, '#ef4444', 0.22);
               triggerHaptic(50);
 
@@ -1963,7 +2265,8 @@ export default function Run() {
         sim.scrollDist += 150 * rawDt;
       }
 
-      // 2. VIDEO-EXACT OUTER YELLOW/BLACK HAZARD WALLS (LV 12+ / SQUEEZED) + RED/WHITE F1 KERBS
+      // 2. Outer Hazard Walls & Inner F1 Kerbs
+      const isHazardTier = cfg.level >= 12 || cfg.lanes === 5;
       const leftOuterW = Math.max(0, trackLeft - innerKerbW);
       const rightOuterX = trackRight + innerKerbW;
       const rightOuterW = Math.max(0, cw - rightOuterX);
@@ -1987,23 +2290,28 @@ export default function Run() {
           for (let idx = firstIdx; idx <= lastIdx; idx++) {
             const segTop = idx * hazardSegH + sim.scrollDist;
             const isYellow = Math.abs(idx) % 2 === 0;
-            ctx.fillStyle = isYellow ? '#eab308' : '#14151a';
+            ctx.fillStyle = isHazardTier
+              ? isYellow
+                ? '#eab308'
+                : '#14151a'
+              : '#14161c';
             ctx.fillRect(wallX, segTop, wallW, hazardSegH + 0.5);
           }
 
-          // Subtle outer edge shade so yellow blocks look crisp without overpowering the cars
-          const shadeGrad = ctx.createLinearGradient(
-            isLeft ? wallX : wallX + wallW,
-            0,
-            isLeft ? wallX + wallW : wallX,
-            0
-          );
-          shadeGrad.addColorStop(0, 'rgba(10, 12, 16, 0.52)');
-          shadeGrad.addColorStop(1, 'rgba(10, 12, 16, 0.12)');
-          ctx.fillStyle = shadeGrad;
-          ctx.fillRect(wallX, 0, wallW, ch);
+          if (isHazardTier) {
+            const shadeGrad = ctx.createLinearGradient(
+              isLeft ? wallX : wallX + wallW,
+              0,
+              isLeft ? wallX + wallW : wallX,
+              0
+            );
+            shadeGrad.addColorStop(0, 'rgba(10, 12, 16, 0.52)');
+            shadeGrad.addColorStop(1, 'rgba(10, 12, 16, 0.12)');
+            ctx.fillStyle = shadeGrad;
+            ctx.fillRect(wallX, 0, wallW, ch);
+          }
 
-          if (sim.laneWarnTimer > 0 && Math.floor(now / 120) % 2 === 0) {
+          if (sim.squeezeWarnTimer > 0 && Math.floor(now / 120) % 2 === 0) {
             ctx.fillStyle = 'rgba(239, 68, 68, 0.34)';
             ctx.fillRect(wallX, 0, wallW, ch);
           }
@@ -2014,7 +2322,6 @@ export default function Run() {
         drawHazardWall(rightOuterX, rightOuterW, false);
       }
 
-      // Crisp Inner Red & White F1 Kerbs
       const kerbSegH = 26;
       const drawInnerKerb = (stripX: number) => {
         ctx.save();
@@ -2036,14 +2343,65 @@ export default function Run() {
       drawInnerKerb(trackLeft - innerKerbW);
       drawInnerKerb(trackRight);
 
-      // Subtle Player Active Lane Guide Spotlight
-      const aliveNow = racersRef.current.filter((r) => r.alive);
-      const sortedNow = [...aliveNow].sort((a, b) => a.y - b.y);
-      const lastPlace = sortedNow[sortedNow.length - 1];
-      const player = aliveNow.find((r) => r.isPlayer);
+      // Final 3 Frenzy golden edge pulse
+      if (sim.frenzyActive) {
+        const fPulse = 0.65 + Math.sin(now * 0.015) * 0.35;
+        ctx.save();
+        ctx.strokeStyle = `rgba(250, 204, 21, ${0.42 * fPulse})`;
+        ctx.lineWidth = 3;
+        ctx.strokeRect(trackLeft + 1.5, 0, Math.max(0, trackW - 3), ch);
+        ctx.restore();
+      }
 
+      // EMP Shield Safe Lane Highlight (LV 24-30)
+      if (
+        cfg.hasEmpPulse &&
+        sim.empShieldActive &&
+        statusRef.current === 'playing'
+      ) {
+        const minOpenLane = sim.squeezeActive ? sim.closedLeftCount : 0;
+        const maxOpenLane =
+          cfg.lanes - 1 - (sim.squeezeActive ? sim.closedRightCount : 0);
+        const safeLane = Math.max(
+          minOpenLane,
+          Math.min(maxOpenLane, sim.empShieldLane)
+        );
+        const sLeft =
+          trackLeft + (safeLane - (sim.squeezeAnim > 0.05 ? sim.closedLeftCount : 0)) * laneW;
+        const sPulse = 0.75 + Math.sin(now * 0.016) * 0.25;
+
+        ctx.save();
+        const sGrad = ctx.createLinearGradient(0, 0, 0, ch);
+        sGrad.addColorStop(0, `rgba(56, 189, 248, ${0.06 * sPulse})`);
+        sGrad.addColorStop(0.5, `rgba(56, 189, 248, ${0.18 * sPulse})`);
+        sGrad.addColorStop(1, `rgba(56, 189, 248, ${0.08 * sPulse})`);
+        ctx.fillStyle = sGrad;
+        ctx.fillRect(sLeft + 2, 0, Math.max(0, laneW - 4), ch);
+
+        ctx.strokeStyle = `rgba(56, 189, 248, ${0.7 * sPulse})`;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([8, 6]);
+        ctx.strokeRect(sLeft + 3, 4, Math.max(0, laneW - 6), ch - 8);
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = '#7dd3fc';
+        ctx.font = '900 9px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('EMP SHIELD', sLeft + laneW / 2, ch * 0.22);
+        ctx.restore();
+      }
+
+      // Subtle Player Active Lane Guide Spotlight
       if (player && statusRef.current === 'playing') {
-        const laneSpotlightX = trackLeft + player.x * laneW;
+        const laneSpotlightX =
+          getLaneCenterX(
+            player.x,
+            cfg,
+            trackLeft,
+            laneW,
+            sim.squeezeAnim,
+            sim.closedLeftCount
+          ) - laneW / 2;
         const laneGrad = ctx.createLinearGradient(
           laneSpotlightX,
           0,
@@ -2061,11 +2419,19 @@ export default function Run() {
         ctx.fillRect(laneSpotlightX, 0, laneW, ch);
       }
 
-      // Video-matched vertical dashed lane dividers
+      // Dashed lane dividers
       const dashPeriod = 46;
       const dashOffset = sim.scrollDist % dashPeriod;
-      const dividerCount = sim.laneClosed ? 2 : TOTAL_LANES - 1;
-      for (let i = 1; i <= dividerCount; i++) {
+      const openLanesRounded = Math.max(
+        1,
+        Math.round(
+          cfg.lanes -
+            (sim.squeezeAnim > 0.5
+              ? sim.closedLeftCount + sim.closedRightCount
+              : 0)
+        )
+      );
+      for (let i = 1; i < openLanesRounded; i++) {
         const lx = trackLeft + i * laneW;
         ctx.save();
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.20)';
@@ -2079,7 +2445,7 @@ export default function Run() {
         ctx.restore();
       }
 
-      // 3. NITRO OVERDRIVE VERTICAL SPEED LINES (00:07.0 - 00:08.0)
+      // 3. NITRO OVERDRIVE VERTICAL SPEED LINES
       if (sim.nitroTimer > 0 && statusRef.current === 'playing') {
         const edgeGrad = ctx.createLinearGradient(trackLeft, 0, trackRight, 0);
         edgeGrad.addColorStop(0, 'rgba(250, 204, 21, 0.14)');
@@ -2134,28 +2500,62 @@ export default function Run() {
         speedLinesRef.current = [];
       }
 
-      // 4. Boost Pads, Nitro Canisters, Spiky Bombs
+      // 4. Boost Pads, Nitro Canisters, Spiky Bombs (LV 1-20 only)
+      const minOpenLane = sim.squeezeActive ? sim.closedLeftCount : 0;
+      const maxOpenLane =
+        cfg.lanes - 1 - (sim.squeezeActive ? sim.closedRightCount : 0);
+
       boostPadsRef.current.forEach((p) => {
-        if (sim.laneClosed && p.lane >= 3) return;
-        const px = trackLeft + (p.lane + 0.5) * laneW;
+        if (sim.squeezeActive && (p.lane < minOpenLane || p.lane > maxOpenLane)) return;
+        const px = getLaneCenterX(
+          p.lane,
+          cfg,
+          trackLeft,
+          laneW,
+          sim.squeezeAnim,
+          sim.closedLeftCount
+        );
         drawBoostPad(ctx, px, p.y, laneW, now);
       });
 
       canistersRef.current.forEach((c) => {
-        if (sim.laneClosed && c.lane >= 3) return;
-        const cx = trackLeft + (c.lane + 0.5) * laneW;
+        if (sim.squeezeActive && (c.lane < minOpenLane || c.lane > maxOpenLane)) return;
+        const cx = getLaneCenterX(
+          c.lane,
+          cfg,
+          trackLeft,
+          laneW,
+          sim.squeezeAnim,
+          sim.closedLeftCount
+        );
         drawNitroCanister(ctx, cx, c.y, now, c.isGold);
       });
 
-      bombsRef.current.forEach((b) => {
-        if (sim.laneClosed && b.lane >= 3) return;
-        const bx = trackLeft + (b.lane + 0.5) * laneW;
-        drawSpikyBomb(ctx, bx, b.y, now);
-      });
+      if (cfg.hasBombs) {
+        bombsRef.current.forEach((b) => {
+          if (sim.squeezeActive && (b.lane < minOpenLane || b.lane > maxOpenLane)) return;
+          const bx = getLaneCenterX(
+            b.lane,
+            cfg,
+            trackLeft,
+            laneW,
+            sim.squeezeAnim,
+            sim.closedLeftCount
+          );
+          drawSpikyBomb(ctx, bx, b.y, now);
+        });
+      }
 
-      // 5. Video-Exact Drafting Slipstream Lines (00:03.0 - 00:03.5)
+      // 5. Drafting Slipstream Lines
       if (player && sim.drafting && statusRef.current === 'playing') {
-        const px = trackLeft + (player.x + 0.5) * laneW;
+        const px = getLaneCenterX(
+          player.x,
+          cfg,
+          trackLeft,
+          laneW,
+          sim.squeezeAnim,
+          sim.closedLeftCount
+        );
         const py = player.y * ch;
         const topY =
           sim.draftTargetY > 0
@@ -2175,7 +2575,7 @@ export default function Run() {
         ctx.restore();
       }
 
-      // 6. Eliminated Car Burnout Ghost (visible THROUGH semi-transparent Elimination Zone!)
+      // 6. Eliminated Car Burnout Ghost
       ghostsRef.current.forEach((g) => {
         g.y += g.vy * rawDt;
         g.life -= rawDt * 1.3;
@@ -2211,9 +2611,16 @@ export default function Run() {
       });
       ghostsRef.current = ghostsRef.current.filter((g) => g.life > 0);
 
-      // 7. Racers (Player stands out clearly with Underglow + Rim Glow + YOU Pointer!)
+      // 7. Racers
       sortedNow.forEach((r) => {
-        const cx = trackLeft + (r.x + 0.5) * laneW;
+        const cx = getLaneCenterX(
+          r.x,
+          cfg,
+          trackLeft,
+          laneW,
+          sim.squeezeAnim,
+          sim.closedLeftCount
+        );
         const cy = r.y * ch;
         const isLast =
           lastPlace && r.id === lastPlace.id && aliveNow.length > 1;
@@ -2223,7 +2630,6 @@ export default function Run() {
         ctx.translate(cx, cy);
         ctx.rotate(r.roll);
 
-        // PLAYER EXCLUSIVE GROUND UNDERGLOW + LOCATOR HALO
         if (isActivePlayer) {
           const isGoldState = sim.nitroTimer > 0 || sim.nitro >= 100;
           const isSlowedState = r.slowTimer > 0;
@@ -2258,7 +2664,6 @@ export default function Run() {
           ctx.globalAlpha = 1;
         }
 
-        // Video-exact sharp twin exhaust flames
         if (isActivePlayer) {
           if (sim.nitroTimer > 0) {
             drawTwinExhaustFlames(
@@ -2303,7 +2708,6 @@ export default function Run() {
           );
         }
 
-        // Ground contact shadow
         ctx.fillStyle = 'rgba(0, 0, 0, 0.58)';
         ctx.beginPath();
         ctx.ellipse(0, 20, laneW * 0.36, 10.5, 0, 0, Math.PI * 2);
@@ -2311,7 +2715,7 @@ export default function Run() {
 
         const targetW = Math.min(
           laneW * (r.isPlayer ? 0.96 : 0.88),
-          r.isPlayer ? 120 : 108
+          cfg.lanes === 5 ? 96 : 120
         );
 
         if (r.sprite) {
@@ -2366,7 +2770,6 @@ export default function Run() {
           );
         }
 
-        // Always-clear YOU badge for player
         if (isActivePlayer) {
           const badgeY = -targetW * 0.43;
           if (r.slowTimer > 0) {
@@ -2430,7 +2833,44 @@ export default function Run() {
         ctx.restore();
       });
 
-      // 8. SEMI-TRANSPARENT FULL-WIDTH ELIMINATION ZONE (00:07.5 - 00:08.0: Road & Cars Visible Underneath!)
+      // Purple EMP Pulse Wave sweeping down from top of track (LV 24-30)
+      if (
+        cfg.hasEmpPulse &&
+        sim.empWaveProgress >= 0 &&
+        sim.empWaveProgress <= 1.15
+      ) {
+        const waveY = sim.empWaveProgress * ch;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(trackLeft, 0, trackW, ch);
+        ctx.clip();
+
+        const trailGrad = ctx.createLinearGradient(0, waveY - 56, 0, waveY);
+        trailGrad.addColorStop(0, 'rgba(168, 85, 247, 0)');
+        trailGrad.addColorStop(1, 'rgba(168, 85, 247, 0.34)');
+        ctx.fillStyle = trailGrad;
+        ctx.fillRect(trackLeft, waveY - 56, trackW, 56);
+
+        ctx.shadowColor = '#a855f7';
+        ctx.shadowBlur = 14;
+        ctx.strokeStyle = '#c084fc';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(trackLeft, waveY);
+        ctx.lineTo(trackRight, waveY);
+        ctx.stroke();
+
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = '#f5d0fe';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(trackLeft, waveY);
+        ctx.lineTo(trackRight, waveY);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 8. SEMI-TRANSPARENT FULL-WIDTH ELIMINATION ZONE
       const urgency =
         1 - Math.max(0, Math.min(1, sim.elimTimer / cfg.elimInterval));
       const zoneTop = ch * (0.875 - urgency * 0.145);
@@ -2439,7 +2879,6 @@ export default function Run() {
           ? 0.72 + Math.sin(now * 0.018) * 0.28
           : 0.48 + urgency * 0.25;
 
-      // Subtle upward glowing red light bleed ABOVE the laser line
       const bleedHeight = 68;
       const bleedGrad = ctx.createLinearGradient(0, zoneTop - bleedHeight, 0, zoneTop);
       bleedGrad.addColorStop(0, 'rgba(220, 38, 38, 0)');
@@ -2448,7 +2887,6 @@ export default function Run() {
       ctx.fillStyle = bleedGrad;
       ctx.fillRect(0, zoneTop - bleedHeight, cw, bleedHeight);
 
-      // Semi-transparent red fill + translucent moving 45-degree stripes
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, zoneTop, cw, ch - zoneTop);
@@ -2477,7 +2915,6 @@ export default function Run() {
       }
       ctx.restore();
 
-      // Razor-sharp glowing laser top edge
       ctx.save();
       ctx.shadowColor = '#ef4444';
       ctx.shadowBlur = 10;
@@ -2497,7 +2934,6 @@ export default function Run() {
       ctx.stroke();
       ctx.restore();
 
-      // Video-exact dark pill tucked right below the red laser line
       const zoneLabel = `▲  ELIMINATION ZONE  ·  0${Math.max(
         0,
         sim.elimTimer
@@ -2512,7 +2948,7 @@ export default function Run() {
         'rgba(12, 13, 18, 0.88)'
       );
 
-      // 9. Video-Exact Concentric Crosshair Bursts (+GOLD N2O & Eliminations!) + Sparks
+      // 9. Concentric Crosshair Bursts & Sparks
       burstsRef.current.forEach((b) => {
         b.radius += (b.maxRadius - b.radius) * Math.min(1, rawDt * 8.5);
         b.life -= rawDt * 1.75;
@@ -2559,14 +2995,21 @@ export default function Run() {
       });
       sparksRef.current = sparksRef.current.filter((s) => s.life > 0);
 
-      // 10. Live DRAFTING +NITRO Pill & Transient Tactical Callouts
+      // 10. Drafting & Callouts
       if (
         player &&
         sim.drafting &&
         sim.nitroTimer <= 0 &&
         statusRef.current === 'playing'
       ) {
-        const px = trackLeft + (player.x + 0.5) * laneW;
+        const px = getLaneCenterX(
+          player.x,
+          cfg,
+          trackLeft,
+          laneW,
+          sim.squeezeAnim,
+          sim.closedLeftCount
+        );
         const py = player.y * ch;
         const clampedX = Math.min(
           trackRight - 72,
@@ -2602,7 +3045,7 @@ export default function Run() {
       });
       calloutsRef.current = calloutsRef.current.filter((c) => c.life > 0);
 
-      // 11. Impact / Nitro Launch Screen Edge Flash Vignette
+      // 11. Screen Flash Vignette
       if (sim.flashAlpha > 0.01 && sim.flashColor) {
         ctx.save();
         ctx.globalAlpha = sim.flashAlpha;
@@ -2621,7 +3064,7 @@ export default function Run() {
         ctx.restore();
       }
 
-      // 12. VIDEO-EXACT FLOATING TOP TELEMETRY HUD CARD
+      // 12. Floating Top Telemetry HUD Card
       if (
         statusRef.current === 'playing' ||
         statusRef.current === 'eliminating'
@@ -2633,7 +3076,9 @@ export default function Run() {
 
         ctx.save();
         ctx.fillStyle = 'rgba(17, 19, 24, 0.92)';
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.strokeStyle = isFinal3Now
+          ? 'rgba(250, 204, 21, 0.45)'
+          : 'rgba(255, 255, 255, 0.14)';
         ctx.lineWidth = 1.2;
         ctx.beginPath();
         ctx.roundRect(hudX, hudY, hudW, hudH, 10);
@@ -2649,7 +3094,6 @@ export default function Run() {
           aliveNow.length > 1 &&
           sim.elimTimer <= 2.5;
 
-        // Left: LEVEL / LV. XX
         const leftX = hudX + 14;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
@@ -2665,7 +3109,6 @@ export default function Run() {
           hudY + 20
         );
 
-        // Right: Video-exact Status Pill Badge (Blue P2 • ALIVE / Green P1 • ALIVE)
         const badgeW = 94;
         const badgeH = 26;
         const badgeX = hudX + hudW - 12 - badgeW;
@@ -2706,7 +3149,6 @@ export default function Run() {
         ctx.textBaseline = 'middle';
         ctx.fillText(badgeText, badgeX + badgeW / 2, badgeY + badgeH / 2 + 0.5);
 
-        // Center: NITRO / NITRO MAX bar
         const barLeft = leftX + 74;
         const barRight = badgeX - 14;
         const barW = Math.max(66, barRight - barLeft);
@@ -2742,7 +3184,7 @@ export default function Run() {
           const isGoldBar = sim.nitroTimer > 0 || isReady;
           ctx.shadowColor = isGoldBar
             ? 'rgba(250, 204, 21, 0.55)'
-            : 'rgba(56, 189, 248, 0.45)';
+            : 'rgba(59, 130, 246, 0.45)';
           ctx.shadowBlur = 8;
           ctx.fillStyle = isGoldBar ? '#facc15' : '#38bdf8';
           ctx.beginPath();
@@ -2752,7 +3194,7 @@ export default function Run() {
         }
         ctx.restore();
 
-        // 13. VIDEO-EXACT VIVID YELLOW-GOLD NITRO OVERDRIVE! BANNER (00:07.0 - 00:08.0)
+        // 13. NITRO OVERDRIVE! / FINAL 3 FRENZY / STATUS BANNER
         if (sim.overdriveBannerAnim > 0.01) {
           const anim = sim.overdriveBannerAnim;
           const ovW = Math.min(trackW + innerKerbW * 2, hudW);
@@ -2792,6 +3234,28 @@ export default function Run() {
             'rgba(17, 19, 24, 0.92)'
           );
           ctx.restore();
+        } else if (isFinal3Now) {
+          drawTacticalPill(
+            ctx,
+            cw / 2,
+            hudY + hudH + 20,
+            '⚡ FINAL 3 FRENZY · GOLD N2O',
+            '#facc15',
+            '#09090b',
+            '#facc15',
+            0.95
+          );
+        } else if (cfg.hasEmpPulse && sim.empTimer <= 2.1) {
+          drawTacticalPill(
+            ctx,
+            cw / 2,
+            hudY + hudH + 20,
+            `EMP PULSE IN ${Math.max(0.1, sim.empTimer).toFixed(1)}s · SHIELD/DRAFT`,
+            '#c084fc',
+            '#fae8ff',
+            'rgba(46, 16, 78, 0.94)',
+            0.95
+          );
         }
       }
 
@@ -2803,7 +3267,7 @@ export default function Run() {
         const pIdx = sortedNow.findIndex((r) => r.isPlayer);
         const pRacer = aliveNow.find((r) => r.isPlayer);
         const perfBonusKmh = Math.round((pRacer?.perfRatio ?? 0) * 14);
-        const baseKmh = 220 + cfg.level * 6 + perfBonusKmh;
+        const baseKmh = 220 + cfg.level * 6 + perfBonusKmh + (sim.frenzyActive ? 25 : 0);
         const isSlowed = Boolean(pRacer && pRacer.slowTimer > 0);
         const onPad = Boolean(pRacer && pRacer.boostPadTimer > 0);
         setHud({
@@ -2814,7 +3278,8 @@ export default function Run() {
           nitroActive: sim.nitroTimer > 0,
           drafting: sim.drafting,
           slowed: isSlowed,
-          activeLanes: sim.laneClosed ? 3 : 4,
+          frenzy: sim.frenzyActive,
+          activeLanes: openLanesRounded,
           speedKmh: isSlowed
             ? Math.max(175, baseKmh - 42)
             : sim.nitroTimer > 0
@@ -2911,7 +3376,7 @@ export default function Run() {
             </span>
           </div>
           <p className="text-neutral-500 dark:text-neutral-400">
-            20 levels · Survive the zone
+            {TOTAL_LEVELS} levels · Survive the zone
           </p>
         </div>
       </div>
@@ -2921,7 +3386,6 @@ export default function Run() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
           {/* Game Stage */}
           <div className="lg:col-span-7 flex flex-col">
-            {/* Outer Shake Frame (physically jolts on Nitro launch & Elimination!) */}
             <div ref={stageFrameRef} className="will-change-transform">
               <div
                 ref={containerRef}
@@ -2938,7 +3402,6 @@ export default function Run() {
                 {/* CLEAN OPAQUE PADDOCK GARAGE OVERLAY */}
                 {status === 'idle' && (
                   <div className="absolute inset-0 bg-[#f4f5f7] dark:bg-[#0d0e11] flex flex-col justify-between p-4 sm:p-6">
-                    {/* Top Bar: Active Telemetry Header + Segmented Tabs */}
                     <div className="w-full max-w-xl mx-auto shrink-0 space-y-3">
                       <div className="flex items-center justify-between gap-3 rounded-2xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 px-4 py-3 shadow-sm">
                         <div className="min-w-0">
@@ -2952,7 +3415,7 @@ export default function Run() {
                             {activeCfg.label}
                           </p>
                           <p className="text-[10px] font-mono text-neutral-500 dark:text-neutral-400 tabular-nums">
-                            ELIM {activeCfg.elimInterval}s · SPD {activeCfg.scrollSpeed} · NITRO {activeCfg.nitroDuration}s
+                            {activeCfg.lanes}L · {activeCfg.aiCount + 1} CARS · ELIM {activeCfg.elimInterval}s · SPD {activeCfg.scrollSpeed}
                           </p>
                         </div>
 
@@ -3157,7 +3620,7 @@ export default function Run() {
                       )}
                     </div>
 
-                    {/* Bottom Primary CTA (Video Outro Style) */}
+                    {/* Bottom Primary CTA */}
                     <div className="w-full max-w-xl mx-auto shrink-0 pt-1">
                       <button
                         type="button"
@@ -3185,7 +3648,7 @@ export default function Run() {
                     <p className="text-xs sm:text-sm text-neutral-300 max-w-sm mb-5 sm:mb-6">
                       {!user ? (
                         <>
-                          Great drive! Sign in or register to save your progress across all 20 levels and earn Polybag gifts +{' '}
+                          Great drive! Sign in or register to save your progress across all {TOTAL_LEVELS} levels and earn Polybag gifts +{' '}
                           <span className="font-mono font-bold text-white">
                             {paddockPromoCode}
                           </span>{' '}
@@ -3193,7 +3656,7 @@ export default function Run() {
                         </>
                       ) : paddockDiscountUnlocked ? (
                         <>
-                          All 20 levels conquered! Use{' '}
+                          Level {currentLevel} cleared! Use{' '}
                           <span className="font-mono font-bold text-white">
                             {paddockPromoCode}
                           </span>{' '}
@@ -3283,7 +3746,7 @@ export default function Run() {
                       Caught By The Zone
                     </h2>
                     <p className="text-xs sm:text-sm text-neutral-400 max-w-xs mb-5 sm:mb-6">
-                      Draft behind rivals to charge Nitro, or fire Nitro / hit Boost Pads to recover from mines.
+                      Draft behind rivals to charge Nitro, or stay inside EMP shields & hit Boost Pads to stay ahead.
                     </p>
                     <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
                       <button
@@ -3352,9 +3815,8 @@ export default function Run() {
             )}
           </div>
 
-          {/* Right Info: Video-Exact ELIMINATOR RUN REWARDS Ladder + Mechanics Guide */}
+          {/* Right Info: Rewards Ladder + Mechanics Guide */}
           <div className="lg:col-span-5 space-y-4">
-            {/* VIDEO-EXACT ELIMINATOR RUN REWARDS (00:10.0) */}
             <div className="rounded-2xl bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-4 sm:p-5">
               <div className="flex items-center justify-between gap-2 mb-2">
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-neutral-900 dark:bg-neutral-950 text-white text-[9px] font-mono font-bold uppercase tracking-widest border border-neutral-800">
@@ -3370,7 +3832,7 @@ export default function Run() {
                 UNLOCK REAL PRIZES
               </h3>
               <p className="text-[11px] font-mono uppercase tracking-wider text-neutral-500 dark:text-neutral-400 mb-3">
-                20 STAGES • {unlockedCarCount}/20 UNLOCKABLE CARS
+                {TOTAL_LEVELS} STAGES • {unlockedCarCount}/20 UNLOCKABLE CARS
               </p>
 
               <div className="w-full h-2 rounded-full bg-neutral-200 dark:bg-neutral-800 overflow-hidden mb-4">
@@ -3384,9 +3846,8 @@ export default function Run() {
                 />
               </div>
 
-              {/* 1:1 Video Reward Cards */}
               <div className="space-y-3">
-                {/* TIER 01 · LV. 10 (Solid Emerald Left Block + Crisp Card) */}
+                {/* TIER 01 · LV. 10 */}
                 <div className="rounded-2xl overflow-hidden border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shadow-sm flex items-stretch">
                   <div className="w-24 shrink-0 bg-emerald-500 text-white flex flex-col items-center justify-center py-3 px-2 text-center">
                     <span className="text-[9px] font-mono font-bold uppercase tracking-wider opacity-90">
@@ -3410,6 +3871,10 @@ export default function Run() {
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             UNLOCKED
                           </span>
+                        ) : paddockPolybagClaimed && paddockWins >= 10 ? (
+                          <span className="text-[10px] font-mono font-bold text-neutral-400">
+                            REDEEMED
+                          </span>
                         ) : (
                           <span className="text-[10px] font-mono font-bold text-neutral-400">
                             {user ? `${Math.min(paddockWins, 10)}/10` : '0/10'}
@@ -3425,7 +3890,7 @@ export default function Run() {
                   </div>
                 </div>
 
-                {/* TIER 02 · LV. 15 (Solid Amber Gold Left Block + Crisp Card) */}
+                {/* TIER 02 · LV. 15 */}
                 <div className="rounded-2xl overflow-hidden border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 shadow-sm flex items-stretch">
                   <div className="w-24 shrink-0 bg-amber-500 text-white flex flex-col items-center justify-center py-3 px-2 text-center">
                     <span className="text-[9px] font-mono font-bold uppercase tracking-wider opacity-90">
@@ -3449,6 +3914,10 @@ export default function Run() {
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             UNLOCKED
                           </span>
+                        ) : paddockPolybagClaimed && paddockWins >= 15 ? (
+                          <span className="text-[10px] font-mono font-bold text-neutral-400">
+                            REDEEMED
+                          </span>
                         ) : (
                           <span className="text-[10px] font-mono font-bold text-neutral-400">
                             {user ? `${Math.min(paddockWins, 15)}/15` : '0/15'}
@@ -3464,7 +3933,7 @@ export default function Run() {
                   </div>
                 </div>
 
-                {/* FINALE · LV. 20 (Solid Red Left Block + Dark Charcoal Right Card!) */}
+                {/* FINALE · LV. 20 */}
                 <div className="rounded-2xl overflow-hidden border border-neutral-800 bg-[#171920] shadow-md flex items-stretch">
                   <div className="w-24 shrink-0 bg-red-500 text-white flex flex-col items-center justify-center py-3 px-2 text-center">
                     <span className="text-[9px] font-mono font-bold uppercase tracking-wider opacity-90">
@@ -3490,6 +3959,10 @@ export default function Run() {
                           <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-emerald-400">
                             <CheckCircle2 className="w-3.5 h-3.5" />
                             UNLOCKED
+                          </span>
+                        ) : paddockCouponClaimed && paddockWins >= 20 ? (
+                          <span className="text-[10px] font-mono font-bold text-neutral-400">
+                            REDEEMED
                           </span>
                         ) : (
                           <span className="text-[10px] font-mono font-bold text-neutral-500">
@@ -3582,7 +4055,6 @@ export default function Run() {
               </div>
 
               <div className="space-y-2 pt-1">
-                {/* 1. Slipstream Drafting */}
                 <div className="flex items-center gap-3 rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200/80 dark:border-neutral-800 p-2.5">
                   <div className="w-10 h-10 rounded-lg bg-sky-500/10 border border-sky-500/25 flex items-center justify-center shrink-0">
                     <Wind className="w-5 h-5 text-sky-500" />
@@ -3597,12 +4069,11 @@ export default function Run() {
                       </span>
                     </div>
                     <p className="text-[11px] text-neutral-500 dark:text-neutral-400 leading-snug">
-                      Tuck closely behind a rival car to charge your Nitro bar and pull forward.
+                      Tuck behind a rival to charge Nitro and block EMP drain.
                     </p>
                   </div>
                 </div>
 
-                {/* 2. Blue N2O Canister */}
                 <div className="flex items-center gap-3 rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200/80 dark:border-neutral-800 p-2.5">
                   <div className="w-10 h-10 rounded-lg bg-sky-500/10 border border-sky-500/25 flex items-center justify-center shrink-0">
                     <CanisterLegendSvg isGold={false} />
@@ -3617,12 +4088,11 @@ export default function Run() {
                       </span>
                     </div>
                     <p className="text-[11px] text-neutral-500 dark:text-neutral-400 leading-snug">
-                      Grants <strong>+40% Nitro</strong> instantly, surges forward, and clears slowdowns.
+                      Grants <strong>+40% Nitro</strong> instantly and clears slowdowns.
                     </p>
                   </div>
                 </div>
 
-                {/* 3. Gold 2X N2O Canister */}
                 <div className="flex items-center gap-3 rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200/80 dark:border-neutral-800 p-2.5">
                   <div className="w-10 h-10 rounded-lg bg-amber-500/10 border border-amber-500/30 flex items-center justify-center shrink-0">
                     <CanisterLegendSvg isGold={true} />
@@ -3637,12 +4107,11 @@ export default function Run() {
                       </span>
                     </div>
                     <p className="text-[11px] text-neutral-500 dark:text-neutral-400 leading-snug">
-                      Spawns between mines, granting <strong>+85% Nitro</strong> and a strong burst.
+                      Grants <strong>+85% Nitro</strong> and extra drops during Final 3 Frenzy.
                     </p>
                   </div>
                 </div>
 
-                {/* 4. Boost Pad Strip */}
                 <div className="flex items-center gap-3 rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200/80 dark:border-neutral-800 p-2.5">
                   <div className="w-10 h-10 rounded-lg bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center shrink-0">
                     <BoostPadLegendSvg />
@@ -3657,12 +4126,11 @@ export default function Run() {
                       </span>
                     </div>
                     <p className="text-[11px] text-neutral-500 dark:text-neutral-400 leading-snug">
-                      Drive over glowing chevrons for a <strong>0.55s speed surge</strong> without spending Nitro.
+                      Drive over chevrons for a <strong>0.55s surge</strong> without spending Nitro.
                     </p>
                   </div>
                 </div>
 
-                {/* 5. Spiky Mine Bomb */}
                 <div className="flex items-center gap-3 rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200/80 dark:border-neutral-800 p-2.5">
                   <div className="w-10 h-10 rounded-lg bg-orange-500/10 border border-orange-500/25 flex items-center justify-center shrink-0">
                     <BombLegendSvg />
@@ -3673,16 +4141,34 @@ export default function Run() {
                         Spiky Mine Hazard
                       </p>
                       <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-600 dark:text-orange-400">
-                        LV 10+
+                        LV 10–20
                       </span>
                     </div>
                     <p className="text-[11px] text-neutral-500 dark:text-neutral-400 leading-snug">
-                      Slows any car for <strong>1.05s</strong>. Dodge closely for a clean pass, or fire Nitro to recover!
+                      Slows cars for <strong>1.05s</strong> in LV 10–20 (removed in LV 21–30).
                     </p>
                   </div>
                 </div>
 
-                {/* 6. Dynamic 3-Lane Squeeze */}
+                <div className="flex items-center gap-3 rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200/80 dark:border-neutral-800 p-2.5">
+                  <div className="w-10 h-10 rounded-lg bg-purple-500/10 border border-purple-500/25 flex items-center justify-center shrink-0">
+                    <Shield className="w-5 h-5 text-purple-500" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <p className="text-xs font-bold text-neutral-900 dark:text-white">
+                        EMP Pulse & Shield Lane
+                      </p>
+                      <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-600 dark:text-purple-400">
+                        LV 24+
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400 leading-snug">
+                      Purple EMP wave drains <strong>30% Nitro</strong> unless inside the blue shield lane or drafting.
+                    </p>
+                  </div>
+                </div>
+
                 <div className="flex items-center gap-3 rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200/80 dark:border-neutral-800 p-2.5">
                   <div className="w-10 h-10 rounded-lg bg-yellow-500/10 border border-yellow-500/25 flex items-center justify-center shrink-0">
                     <AlertTriangle className="w-5 h-5 text-yellow-500" />
@@ -3690,14 +4176,14 @@ export default function Run() {
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <p className="text-xs font-bold text-neutral-900 dark:text-white">
-                        3-Lane Track Squeeze
+                        5-Lane Grid, Squeeze & Final 3
                       </p>
                       <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-yellow-500/15 text-yellow-700 dark:text-yellow-400">
-                        LV 15+
+                        LV 21+
                       </span>
                     </div>
                     <p className="text-[11px] text-neutral-500 dark:text-neutral-400 leading-snug">
-                      After a 2s warning, both yellow/black hazard walls close in smoothly, squeezing racers into 3 lanes.
+                      7 racers on 5 lanes (5→4 in LV 21–23, 5→3 dual squeeze in LV 24+); Final 3 triggers Frenzy in LV 27+.
                     </p>
                   </div>
                 </div>
@@ -3737,7 +4223,7 @@ export default function Run() {
               Save Your Wins & Earn Gifts
             </h3>
             <p className="text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed mb-4">
-              Register or sign in to save your level progress across devices, unlock all 20 cars & 20 levels, and claim rewards with your next purchase:
+              Register or sign in to save your level progress across devices, unlock all 20 cars & {TOTAL_LEVELS} levels, and claim rewards with your next purchase:
             </p>
 
             <div className="rounded-xl bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-3.5 space-y-2 mb-6 text-xs">
