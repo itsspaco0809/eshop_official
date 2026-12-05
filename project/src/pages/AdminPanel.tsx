@@ -101,6 +101,7 @@ export interface Order {
   notes?: string;
   coupon_code?: string;
   discount_amount?: number;
+  polybag_gift_qty?: number;
   created_at?: string;
   items?: OrderItem[];
 }
@@ -714,14 +715,32 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
 
   const giftQtyByOrderId = useMemo(() => {
     const map: Record<string, number> = {};
+
     orderItems.forEach((item) => {
       const isGift = !item.product_id || item.product_name === 'Random Polybag Gift';
       if (isGift) {
         map[item.order_id] = (map[item.order_id] || 0) + (Number(item.quantity) || 0);
       }
     });
+
+    orders.forEach((order) => {
+      const fromOrder = Number(order.polybag_gift_qty ?? 0) || 0;
+      if (fromOrder > (map[order.id] || 0)) {
+        map[order.id] = fromOrder;
+      }
+    });
+
+    rewards.forEach((r) => {
+      if (r.polybag_claimed && r.polybag_claimed_order_id) {
+        const fromReward = Number(r.polybag_claimed_qty ?? 0) || 1;
+        if (fromReward > (map[r.polybag_claimed_order_id] || 0)) {
+          map[r.polybag_claimed_order_id] = fromReward;
+        }
+      }
+    });
+
     return map;
-  }, [orderItems]);
+  }, [orderItems, orders, rewards]);
 
   const giftOrderCount = useMemo(() => {
     return orders.filter(
@@ -3328,8 +3347,27 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
                           </td>
                         </tr>
                       ) : sortedOrders.map((order) => {
-                        const items = orderItemsByOrderId[order.id] || [];
+                        const rawItems = orderItemsByOrderId[order.id] || [];
                         const giftQty = giftQtyByOrderId[order.id] || 0;
+                        const hasGiftRow = rawItems.some(
+                          (item) => !item.product_id || item.product_name === 'Random Polybag Gift'
+                        );
+                        const items: OrderItem[] =
+                          giftQty > 0 && !hasGiftRow
+                            ? [
+                                ...rawItems,
+                                {
+                                  id: `gift-${order.id}`,
+                                  order_id: order.id,
+                                  product_id: null,
+                                  product_name: 'Random Polybag Gift',
+                                  quantity: giftQty,
+                                  unit_price: 0,
+                                  color: 'random',
+                                  created_at: order.created_at || '',
+                                },
+                              ]
+                            : rawItems;
                         const isExpanded = !!expandedOrders[order.id];
 
                         return (
