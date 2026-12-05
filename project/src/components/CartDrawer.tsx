@@ -1,357 +1,495 @@
+import { useEffect, useLayoutEffect, useState, useRef } from 'react';
 import {
-  createContext,
-  useContext,
-  useState,
-  useEffect,
-  useCallback,
-  type ReactNode,
-} from 'react';
-import { supabase, type Product, type CartItem } from './supabase';
-import { useCurrency } from './currency';
-import { useAuth } from './auth';
+  X,
+  Plus,
+  Minus,
+  Trash2,
+  ShoppingBag,
+  Flag,
+  CheckCircle2,
+  ChevronRight,
+  Gift,
+  Tag,
+} from 'lucide-react';
 
-export type ExtendedCartItem = CartItem & {
-  cartItemId: string;
-  selectedColor?: string;
-  selectedImage?: string;
-};
+import { useCart } from '@/lib/cart';
+import { Link } from '@/lib/router';
+import { globalLenis } from '@/lib/lenis';
+import type { ColorOption } from '@/pages/ProductDetail';
+import { useTheme } from '@/lib/theme';
 
-type CartContextValue = {
-  items: ExtendedCartItem[];
-  isOpen: boolean;
-  openCart: () => void;
-  closeCart: () => void;
-  addItem: (product: Product, quantity?: number, selectedColor?: string) => void;
-  removeItem: (cartItemId: string) => void;
-  updateQuantity: (cartItemId: string, quantity: number) => void;
-  clearCart: () => void;
-  totalItems: number;
-  subtotal: number;
-  formattedSubtotal: string;
-  formatPrice: (usdAmount: number) => string;
-  paddockWins: number;
-  paddockPolybagClaimed: boolean;
-  paddockPolybagClaimedQty: number;
-  paddockCouponClaimed: boolean;
-  paddockRewardClaimed: boolean;
-  paddockDiscountUnlocked: boolean;
-  paddockPolybagUnlocked: boolean;
-  paddockDoublePolybagUnlocked: boolean;
-  paddockPromoCode: string;
-  recordLevelWin: (clearedLevel: number) => number;
-  refreshPaddockRewards: () => Promise<void>;
-  markPaddockRewardClaimed: () => Promise<void>;
-};
+export default function CartDrawer() {
+  const {
+    items,
+    isOpen,
+    closeCart,
+    updateQuantity,
+    removeItem,
+    subtotal,
+    totalItems,
+    formatPrice,
+    paddockWins,
+    paddockPolybagClaimed,
+    paddockCouponClaimed,
+    paddockDiscountUnlocked,
+    paddockPolybagUnlocked,
+    paddockDoublePolybagUnlocked,
+    paddockPromoCode,
+  } = useCart();
 
-const CartContext = createContext<CartContextValue | null>(null);
-const STORAGE_KEY = 'monochrome-cart';
-const PADDOCK_PROMO_CODE = 'GAME10';
-const MAX_LEVELS = 20;
+  const { theme } = useTheme();
 
-function sanitizeColorString(raw: unknown): string {
-  if (!raw) return 'standard';
-  if (typeof raw === 'string') return raw.trim() || 'standard';
-  if (typeof raw === 'object') {
-    const obj = raw as Record<string, unknown>;
-    if (typeof obj.color === 'string') return obj.color.trim() || 'standard';
-    if (typeof obj.name === 'string') return obj.name.trim() || 'standard';
-  }
-  return 'standard';
-}
+  const [isRendered, setIsRendered] = useState(isOpen);
+  const [isAnimating, setIsAnimating] = useState(false);
 
-export function CartProvider({ children }: { children: ReactNode }) {
-  const [items, setItems] = useState<ExtendedCartItem[]>([]);
-  const [isOpen, setIsOpen] = useState(false);
+  const drawerRef = useRef<HTMLElement>(null);
+  const cartSafeAreaRef = useRef<HTMLDivElement>(null);
 
-  const [paddockWins, setPaddockWins] = useState<number>(0);
-  const [paddockPolybagClaimed, setPaddockPolybagClaimed] = useState<boolean>(false);
-  const [paddockPolybagClaimedQty, setPaddockPolybagClaimedQty] = useState<number>(0);
-  const [paddockCouponClaimed, setPaddockCouponClaimed] = useState<boolean>(false);
+  const hasOtherScrollLock = () => {
+    const html = document.documentElement;
+    return (
+      html.classList.contains('product-loading') ||
+      html.classList.contains('intro-active') ||
+      html.classList.contains('mobile-menu-open')
+    );
+  };
 
-  const { formatPrice } = useCurrency();
-  const { user } = useAuth();
-
-  const refreshPaddockRewards = useCallback(async () => {
-    if (!user) {
-      setPaddockWins(0);
-      setPaddockPolybagClaimed(false);
-      setPaddockPolybagClaimedQty(0);
-      setPaddockCouponClaimed(false);
-      return;
+  useLayoutEffect(() => {
+    const background = theme === 'dark' ? '#0a0a0a' : '#ffffff';
+    if (drawerRef.current) {
+      drawerRef.current.style.backgroundColor = background;
     }
-
-    // Clear legacy localStorage claimed flag so Admin resets always take effect
-    try {
-      localStorage.removeItem(`lcp-paddock-claimed-${user.id}`);
-    } catch {
-      // Ignore storage restrictions.
+    if (cartSafeAreaRef.current) {
+      cartSafeAreaRef.current.style.backgroundColor = background;
     }
-
-    try {
-      const { data, error } = await supabase
-        .from('paddock_rewards')
-        .select('paddock_wins, polybag_claimed, polybag_claimed_qty, coupon_claimed')
-        .eq('user_id', user.id)
-        .maybeSingle();
-
-      if (error) {
-        console.warn('[Cart] Failed to load paddock_rewards:', error.message);
-        return;
-      }
-
-      if (data) {
-        const dbWins = Math.max(0, Math.min(MAX_LEVELS, Number(data.paddock_wins ?? 0) || 0));
-        setPaddockWins(dbWins);
-        setPaddockPolybagClaimed(Boolean(data.polybag_claimed));
-        setPaddockPolybagClaimedQty(Number(data.polybag_claimed_qty ?? 0) || 0);
-        setPaddockCouponClaimed(Boolean(data.coupon_claimed));
-        return;
-      }
-
-      // First-time user without a row in paddock_rewards yet:
-      // Migrate any legacy metadata wins into DB via RPC (default claimed = false)
-      const metaWins = Number(user.user_metadata?.paddock_wins ?? 0);
-      const safeWins =
-        Number.isFinite(metaWins) && metaWins > 0
-          ? Math.min(MAX_LEVELS, Math.floor(metaWins))
-          : 0;
-
-      if (safeWins > 0) {
-        const { data: seeded } = await supabase.rpc('record_paddock_level_win', {
-          p_cleared_level: safeWins,
-        });
-        const seededRow = Array.isArray(seeded) ? seeded[0] : seeded;
-        setPaddockWins(Number(seededRow?.paddock_wins ?? safeWins));
-        setPaddockPolybagClaimed(Boolean(seededRow?.polybag_claimed));
-        setPaddockPolybagClaimedQty(Number(seededRow?.polybag_claimed_qty ?? 0) || 0);
-        setPaddockCouponClaimed(Boolean(seededRow?.coupon_claimed));
-      } else {
-        setPaddockWins(0);
-        setPaddockPolybagClaimed(false);
-        setPaddockPolybagClaimedQty(0);
-        setPaddockCouponClaimed(false);
-      }
-    } catch (err) {
-      console.warn('[Cart] Unexpected error loading paddock_rewards:', err);
-    }
-  }, [user]);
+  }, [theme, isRendered]);
 
   useEffect(() => {
-    refreshPaddockRewards();
-  }, [refreshPaddockRewards]);
+    if (isOpen) {
+      setIsRendered(true);
+      document.documentElement.classList.add('cart-open');
+      window.dispatchEvent(new Event('lcp-surface-change'));
+      document.body.classList.add('cart-open');
 
-  // Refresh rewards whenever tab regains focus (e.g. after Admin reset or Stripe return)
-  useEffect(() => {
-    if (!user) return;
-
-    const handleFocus = () => {
-      refreshPaddockRewards();
-    };
-
-    window.addEventListener('focus', handleFocus);
-    return () => window.removeEventListener('focus', handleFocus);
-  }, [user, refreshPaddockRewards]);
-
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        const parsed = JSON.parse(stored) as ExtendedCartItem[];
-        if (Array.isArray(parsed)) {
-          const cleaned = parsed
-            .filter(
-              (item) =>
-                item &&
-                item.product &&
-                typeof item.quantity === 'number' &&
-                item.quantity > 0
-            )
-            .map((item) => {
-              const safeColor = sanitizeColorString(item.selectedColor);
-              const colorSlug = safeColor.toLowerCase().replace(/\s+/g, '-');
-              return {
-                ...item,
-                selectedColor: safeColor,
-                cartItemId: item.cartItemId || `${item.product.id}-${colorSlug}`,
-              };
-            });
-          setItems(cleaned);
-        }
+      if (globalLenis) {
+        globalLenis.stop();
       }
-    } catch {
-      localStorage.removeItem(STORAGE_KEY);
-    }
-  }, []);
 
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-  }, [items]);
-
-  const recordLevelWin = useCallback(
-    (clearedLevel: number) => {
-      if (!user) return 0;
-
-      const clampedLevel = Math.max(1, Math.min(MAX_LEVELS, Math.floor(clearedLevel)));
-      let nextWins = clampedLevel;
-
-      setPaddockWins((prev) => {
-        nextWins = Math.min(MAX_LEVELS, Math.max(prev, clampedLevel));
-        return nextWins;
+      const raf = requestAnimationFrame(() => {
+        setIsAnimating(true);
       });
 
-      supabase
-        .rpc('record_paddock_level_win', {
-          p_cleared_level: clampedLevel,
-        })
-        .then(({ data, error }) => {
-          if (error) {
-            console.warn('[Cart] record_paddock_level_win failed:', error.message);
-            return;
-          }
-          const row = Array.isArray(data) ? data[0] : data;
-          if (row) {
-            setPaddockWins(Number(row.paddock_wins ?? nextWins));
-            setPaddockPolybagClaimed(Boolean(row.polybag_claimed));
-            setPaddockPolybagClaimedQty(Number(row.polybag_claimed_qty ?? 0) || 0);
-            setPaddockCouponClaimed(Boolean(row.coupon_claimed));
-          }
-        })
-        .catch(() => {});
+      return () => {
+        cancelAnimationFrame(raf);
+      };
+    }
 
-      return nextWins;
-    },
-    [user]
-  );
+    setIsAnimating(false);
+    document.documentElement.classList.remove('cart-open');
+    document.body.classList.remove('cart-open');
+    window.dispatchEvent(new Event('lcp-surface-change'));
 
-  // Kept for backwards compatibility — claiming is now strictly handled server-side on paid orders
-  const markPaddockRewardClaimed = useCallback(async () => {
-    await refreshPaddockRewards();
-  }, [refreshPaddockRewards]);
+    if (globalLenis && !hasOtherScrollLock()) {
+      requestAnimationFrame(() => {
+        if (globalLenis && !hasOtherScrollLock()) {
+          globalLenis.resize();
+          globalLenis.start();
+        }
+      });
+    }
 
-  const addItem = useCallback((product: Product, quantity = 1, customColor?: string) => {
-    if (!product || !product.id) return;
+    const timer = window.setTimeout(() => {
+      setIsRendered(false);
+    }, 300);
 
-    const safeQty = typeof quantity === 'number' && quantity > 0 ? quantity : 1;
-    const rawColor =
-      customColor ??
-      (product as Product & { selectedColor?: unknown; color?: unknown }).selectedColor ??
-      (product as Product & { selectedColor?: unknown; color?: unknown }).color;
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [isOpen]);
 
-    const color = sanitizeColorString(rawColor);
-    const colorSlug = color.toLowerCase().replace(/\s+/g, '-');
-    const cartItemId = `${product.id}-${colorSlug}`;
+  useEffect(() => {
+    if (!isOpen) return;
 
-    setItems((prev) => {
-      const existingIndex = prev.findIndex(
-        (i) =>
-          i.cartItemId === cartItemId ||
-          (i.product?.id === product.id && i.selectedColor === color)
-      );
+    const handlePreventScroll = (e: TouchEvent | WheelEvent) => {
+      const target = e.target as Node | null;
+      if (drawerRef.current && target && drawerRef.current.contains(target)) {
+        return;
+      }
+      if (e.cancelable) {
+        e.preventDefault();
+      }
+    };
 
-      if (existingIndex > -1) {
-        return prev.map((item, idx) =>
-          idx === existingIndex
-            ? {
-                ...item,
-                quantity: item.quantity + safeQty,
-                selectedImage: product.image_url || item.selectedImage,
-              }
-            : item
-        );
+    const handlePreventKeys = (e: KeyboardEvent) => {
+      const target = e.target as Node | null;
+      if (drawerRef.current && target && drawerRef.current.contains(target)) {
+        return;
       }
 
-      return [
-        ...prev,
-        {
-          product: { ...product },
-          quantity: safeQty,
-          selectedColor: color,
-          selectedImage: product.image_url,
-          cartItemId,
-        } as ExtendedCartItem,
+      const blockedKeys = [
+        'Space',
+        'PageUp',
+        'PageDown',
+        'End',
+        'Home',
+        'ArrowUp',
+        'ArrowDown',
       ];
+
+      if (blockedKeys.includes(e.code) || blockedKeys.includes(e.key)) {
+        if (e.cancelable) {
+          e.preventDefault();
+        }
+      }
+    };
+
+    window.addEventListener('wheel', handlePreventScroll, {
+      passive: false,
+      capture: true,
+    });
+    window.addEventListener('touchmove', handlePreventScroll, {
+      passive: false,
+      capture: true,
+    });
+    window.addEventListener('keydown', handlePreventKeys, {
+      passive: false,
     });
 
-    setIsOpen(true);
+    return () => {
+      window.removeEventListener('wheel', handlePreventScroll, true);
+      window.removeEventListener('touchmove', handlePreventScroll, true);
+      window.removeEventListener('keydown', handlePreventKeys);
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    return () => {
+      document.documentElement.classList.remove('cart-open');
+      document.body.classList.remove('cart-open');
+    };
   }, []);
 
-  const removeItem = useCallback((targetId: string) => {
-    setItems((prev) =>
-      prev.filter((i) => i.cartItemId !== targetId && i.product?.id !== targetId)
-    );
-  }, []);
+  const validItems = items.filter((item) => Boolean(item?.product));
 
-  const updateQuantity = useCallback((targetId: string, quantity: number) => {
-    if (quantity <= 0) {
-      setItems((prev) =>
-        prev.filter((i) => i.cartItemId !== targetId && i.product?.id !== targetId)
-      );
-      return;
-    }
-    setItems((prev) =>
-      prev.map((i) =>
-        i.cartItemId === targetId || i.product?.id === targetId
-          ? { ...i, quantity }
-          : i
-      )
-    );
-  }, []);
+  if (!isRendered && !isOpen) {
+    return null;
+  }
 
-  const clearCart = useCallback(() => setItems([]), []);
-  const openCart = useCallback(() => setIsOpen(true), []);
-  const closeCart = useCallback(() => setIsOpen(false), []);
-
-  const totalItems = items.reduce((sum, i) => sum + (Number(i.quantity) || 0), 0);
-
-  const subtotalUSD = items.reduce((sum, i) => {
-    if (!i || !i.product) return sum;
-    return sum + Number(i.product.price) * (Number(i.quantity) || 0);
-  }, 0);
-
-  const formattedSubtotal = formatPrice(subtotalUSD);
-
-  const hasUser = Boolean(user);
-  const paddockPolybagUnlocked = hasUser && !paddockPolybagClaimed && paddockWins >= 10;
-  const paddockDoublePolybagUnlocked = hasUser && !paddockPolybagClaimed && paddockWins >= 15;
-  const paddockDiscountUnlocked = hasUser && !paddockCouponClaimed && paddockWins >= 20;
-  const paddockRewardClaimed = paddockPolybagClaimed && paddockCouponClaimed;
+  const allRewardsClaimed =
+    paddockWins >= 20 && paddockPolybagClaimed && paddockCouponClaimed;
 
   return (
-    <CartContext.Provider
-      value={{
-        items,
-        isOpen,
-        openCart,
-        closeCart,
-        addItem,
-        removeItem,
-        updateQuantity,
-        clearCart,
-        totalItems,
-        subtotal: subtotalUSD,
-        formattedSubtotal,
-        formatPrice,
-        paddockWins,
-        paddockPolybagClaimed,
-        paddockPolybagClaimedQty,
-        paddockCouponClaimed,
-        paddockRewardClaimed,
-        paddockDiscountUnlocked,
-        paddockPolybagUnlocked,
-        paddockDoublePolybagUnlocked,
-        paddockPromoCode: PADDOCK_PROMO_CODE,
-        recordLevelWin,
-        refreshPaddockRewards,
-        markPaddockRewardClaimed,
-      }}
-    >
-      {children}
-    </CartContext.Provider>
-  );
-}
+    <>
+      <div
+        className={`fixed inset-0 z-[60] bg-black/60 backdrop-blur-sm transition-opacity duration-300 ease-in-out touch-none overscroll-none ${
+          isAnimating ? 'opacity-100' : 'opacity-0'
+        }`}
+        onClick={closeCart}
+        aria-hidden="true"
+      />
 
-export function useCart() {
-  const ctx = useContext(CartContext);
-  if (!ctx) throw new Error('useCart must be used within CartProvider');
-  return ctx;
+      <aside
+        ref={drawerRef}
+        className={`fixed top-0 right-0 h-[100dvh] min-h-[100svh] z-[70] w-full max-w-md bg-white dark:bg-neutral-950 border-l-0 md:border-l border-neutral-200 dark:border-neutral-800 flex flex-col overflow-hidden transform-gpu will-change-transform transition-transform duration-300 ease-in-out ${
+          isAnimating ? 'translate-x-0' : 'translate-x-full'
+        }`}
+      >
+        {/* HEADER */}
+        <div className="flex items-center justify-between px-6 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-5 border-b border-neutral-200 dark:border-neutral-800 flex-shrink-0 bg-white dark:bg-neutral-950">
+          <div className="flex items-center gap-2">
+            <ShoppingBag className="w-5 h-5 text-neutral-900 dark:text-white" />
+            <h2 className="text-neutral-900 dark:text-white font-bold uppercase tracking-wider text-sm">
+              Cart {totalItems > 0 && `(${totalItems})`}
+            </h2>
+          </div>
+
+          <button
+            type="button"
+            onClick={closeCart}
+            className="p-2 text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white transition-colors cursor-pointer"
+            aria-label="Close cart"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* CART ITEM LIST */}
+        <div
+          className="flex-1 min-h-0 overflow-y-auto px-6 py-4 overscroll-contain touch-pan-y bg-white dark:bg-neutral-950"
+          data-lenis-prevent
+        >
+          {validItems.length === 0 ? (
+            <div className="flex flex-col items-center justify-center h-full text-center gap-4">
+              <div className="w-20 h-20 rounded-full bg-neutral-100 dark:bg-neutral-900 flex items-center justify-center">
+                <ShoppingBag className="w-8 h-8 text-neutral-400 dark:text-neutral-600" />
+              </div>
+
+              <div>
+                <p className="text-neutral-900 dark:text-white font-semibold mb-1">
+                  Your cart is empty
+                </p>
+                <p className="text-neutral-500 text-sm">
+                  Browse the store to find your next build.
+                </p>
+              </div>
+
+              <Link
+                to="/store"
+                onClick={closeCart}
+                className="mt-2 px-6 py-3 bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-sm font-bold uppercase tracking-wider rounded-full hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors"
+              >
+                Shop Now
+              </Link>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {validItems.map((item) => {
+                const prod = item.product as any;
+                const maxStock = prod.stock_quantity ?? Infinity;
+                const isMaxReached =
+                  typeof prod.stock_quantity === 'number' &&
+                  item.quantity >= maxStock;
+
+                const displayColorName =
+                  item.selectedColor || prod.selectedColor || '';
+
+                const targetId =
+                  (item as any).cartItemId || (item as any).id || prod.id;
+
+                const matchedColorObj = (
+                  prod.colors as ColorOption[] | undefined
+                )?.find(
+                  (c) =>
+                    c.name?.toLowerCase() === displayColorName?.toLowerCase()
+                );
+
+                const displayImage =
+                  item.selectedImage ||
+                  matchedColorObj?.thumbnail ||
+                  matchedColorObj?.gallery?.[0] ||
+                  prod.image_url;
+
+                return (
+                  <div
+                    key={targetId}
+                    className="flex gap-4 bg-neutral-50 dark:bg-neutral-900 rounded-xl p-3 border border-neutral-200 dark:border-neutral-800"
+                  >
+                    <div className="w-20 h-20 rounded-lg overflow-hidden flex-shrink-0 bg-neutral-200 dark:bg-neutral-800">
+                      <img
+                        src={displayImage}
+                        alt={prod.name}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+
+                    <div className="flex-1 min-w-0">
+                      <h3 className="text-neutral-900 dark:text-white text-sm font-semibold truncate">
+                        {prod.name}
+                      </h3>
+
+                      <p className="text-neutral-500 text-xs uppercase tracking-wider mt-0.5">
+                        {displayColorName ? `Color: ${displayColorName}` : ''}
+                      </p>
+
+                      <div className="flex items-center justify-between mt-2">
+                        <div className="flex items-center gap-2 bg-white dark:bg-neutral-950 rounded-lg border border-neutral-200 dark:border-neutral-800">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              updateQuantity(targetId, item.quantity - 1);
+                            }}
+                            className="p-1.5 text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white transition-colors cursor-pointer"
+                            aria-label="Decrease quantity"
+                          >
+                            <Minus className="w-3.5 h-3.5" />
+                          </button>
+
+                          <span className="text-neutral-900 dark:text-white text-sm font-medium w-6 text-center">
+                            {item.quantity}
+                          </span>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              updateQuantity(targetId, item.quantity + 1);
+                            }}
+                            disabled={isMaxReached}
+                            className="p-1.5 text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+                            aria-label="Increase quantity"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                          <span className="text-neutral-900 dark:text-white text-sm font-bold">
+                            {formatPrice(prod.price * item.quantity)}
+                          </span>
+
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              removeItem(targetId);
+                            }}
+                            className="p-1 text-neutral-400 hover:text-red-500 dark:text-neutral-600 dark:hover:text-red-400 transition-colors cursor-pointer"
+                            aria-label="Remove item"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* CART FOOTER */}
+        {validItems.length > 0 && (
+          <div className="flex-shrink-0 border-t border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950">
+            <div className="px-6 pt-3 min-[768px]:pt-2 min-[768px]:-translate-y-1 pb-8 min-[768px]:pb-8 space-y-4 bg-white dark:bg-neutral-950">
+              {/* ELIMINATOR RUN REWARD BANNER */}
+              {paddockDiscountUnlocked && paddockDoublePolybagUnlocked ? (
+                <div className="rounded-xl p-3 bg-emerald-500/10 border border-emerald-500/30 space-y-1">
+                  <div className="flex items-center gap-2">
+                    <Gift className="w-4 h-4 text-emerald-500 shrink-0" />
+                    <p className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                      Level 20 · 2× Polybags + 10% Off Ready
+                    </p>
+                  </div>
+                  <p className="text-[11px] text-neutral-600 dark:text-neutral-300">
+                    Use code <span className="font-mono font-bold">{paddockPromoCode}</span> at checkout — 2 random Polybag gifts are included with physical kit orders.
+                  </p>
+                </div>
+              ) : paddockDiscountUnlocked ? (
+                <div className="rounded-xl p-3 bg-emerald-500/10 border border-emerald-500/30 space-y-1">
+                  <div className="flex items-center gap-2">
+                    <Tag className="w-4 h-4 text-emerald-500 shrink-0" />
+                    <p className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                      Level 20 · 10% Off Code Ready
+                    </p>
+                  </div>
+                  <p className="text-[11px] text-neutral-600 dark:text-neutral-300">
+                    Apply code <span className="font-mono font-bold">{paddockPromoCode}</span> at checkout (one-time use).
+                  </p>
+                </div>
+              ) : paddockDoublePolybagUnlocked ? (
+                <Link
+                  to="/eliminator"
+                  onClick={closeCart}
+                  className="group block rounded-xl p-3 bg-emerald-500/10 border border-emerald-500/30 hover:border-emerald-500/60 transition-colors"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Gift className="w-4 h-4 text-emerald-500 shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                          2× Polybag Gifts Ready w/ Kit Order
+                        </p>
+                        <p className="text-[11px] text-neutral-600 dark:text-neutral-300 truncate">
+                          {paddockCouponClaimed
+                            ? 'GAME10 redeemed · 2× Polybags included at checkout'
+                            : `${paddockWins}/20 cleared · Clear Level 20 for 10% off`}
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-emerald-500 group-hover:translate-x-0.5 transition-transform shrink-0" />
+                  </div>
+                </Link>
+              ) : paddockPolybagUnlocked ? (
+                <Link
+                  to="/eliminator"
+                  onClick={closeCart}
+                  className="group block rounded-xl p-3 bg-emerald-500/10 border border-emerald-500/30 hover:border-emerald-500/60 transition-colors"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                          1× Polybag Gift Ready w/ Kit Order
+                        </p>
+                        <p className="text-[11px] text-neutral-600 dark:text-neutral-300 truncate">
+                          {paddockWins}/20 cleared · Lv 15: 2× Polybags · Lv 20: 10% off
+                        </p>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-emerald-500 group-hover:translate-x-0.5 transition-transform shrink-0" />
+                  </div>
+                </Link>
+              ) : allRewardsClaimed ? (
+                <div className="rounded-xl p-3 bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 flex items-center gap-2.5">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-white">
+                      Eliminator Run (20/20 Cleared)
+                    </p>
+                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
+                      All one-time Polybag & {paddockPromoCode} rewards redeemed.
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <Link
+                  to="/eliminator"
+                  onClick={closeCart}
+                  className="group flex items-center justify-between gap-3 rounded-xl p-3 bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-600 transition-colors"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 flex items-center justify-center shrink-0">
+                      <Flag className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-white">
+                        Eliminator Run ({paddockWins}/20 Levels)
+                      </p>
+                      <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
+                        Lv 10: 1× Polybag · Lv 15: 2× Polybags · Lv 20: 10% off
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronRight className="w-4 h-4 text-neutral-400 group-hover:translate-x-0.5 transition-transform shrink-0" />
+                </Link>
+              )}
+
+              <div className="flex items-center justify-between">
+                <span className="text-neutral-500 dark:text-neutral-400 text-sm uppercase tracking-wider">
+                  Subtotal
+                </span>
+
+                <span className="text-neutral-900 dark:text-white text-xl font-bold">
+                  {formatPrice(subtotal)}
+                </span>
+              </div>
+
+              <p className="text-neutral-500 text-xs">
+                Shipping and taxes calculated at checkout.
+              </p>
+
+              <Link
+                to="/checkout"
+                onClick={closeCart}
+                className="block w-full py-4 bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-center text-sm font-bold uppercase tracking-wider rounded-full hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-all hover:scale-[1.02] active:scale-[0.98]"
+              >
+                Checkout
+              </Link>
+            </div>
+
+            <div
+              ref={cartSafeAreaRef}
+              data-cart-safe-area="true"
+              aria-hidden="true"
+              className="w-full flex-shrink-0 h-[env(safe-area-inset-bottom)] bg-white dark:bg-neutral-950"
+              style={{ backgroundColor: 'var(--cart-background)' }}
+            />
+          </div>
+        )}
+      </aside>
+    </>
+  );
 }
