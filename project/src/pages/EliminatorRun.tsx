@@ -3164,7 +3164,7 @@ export default function Run() {
                         onClick={() => startRace(currentLevel)}
                         className="w-full py-3.5 px-6 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-xs sm:text-sm font-black uppercase tracking-wider hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-all hover:scale-[1.01] active:scale-[0.99] shadow-lg"
                       >
-                        PLAY FREE NOW · LV. {String(currentLevel).padStart(2, '0')} ({selectedCar.name})
+                        PLAY NOW · LV. {String(currentLevel).padStart(2, '0')} ({selectedCar.name})
                       </button>
                     </div>
                   </div>
