@@ -2901,10 +2901,6 @@ export default function EliminatorRun() {
       {/* Header Banner matching video_1.mp4 intro + site style */}
       <div className="pt-20 md:pt-24 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-8 md:pt-14 md:pb-10">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-neutral-900 dark:bg-neutral-800 text-white text-[10px] font-mono font-bold uppercase tracking-widest mb-3">
-            <span className="w-2 h-2 rounded-full bg-amber-400" />
-            <span>LCPWORKS.COM ARCADE</span>
-          </div>
           <div className="flex flex-wrap items-center gap-3 mb-2">
             <Flag className="w-7 h-7 text-neutral-900 dark:text-white" />
             <h1 className="text-4xl md:text-5xl font-black text-neutral-900 dark:text-white tracking-tight">
