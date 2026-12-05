@@ -1,11 +1,44 @@
-import React from 'react';
-import { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/lib/auth';
+import { useCart } from '@/lib/cart';
 import { useRouter } from '@/lib/router';
 import { globalLenis } from '@/lib/lenis';
-import { ChartBar as BarChart3, Users, Eye, DollarSign, ShoppingBag, UserCheck, Plus, PencilLine, Trash2, Copy, Check, Loader as Loader2, Package, FileCode, Upload, CircleAlert as AlertCircle, TriangleAlert as AlertTriangle, Calendar, ShieldAlert, ChevronDown, ChevronRight, ArrowUpDown, ShoppingCart, MessageSquare, Layers, Image as ImageIcon, Search, MoreHorizontal, Gift } from 'lucide-react';
+import {
+  ChartBar as BarChart3,
+  Users,
+  Eye,
+  DollarSign,
+  ShoppingBag,
+  UserCheck,
+  Plus,
+  PencilLine,
+  Trash2,
+  Copy,
+  Check,
+  Loader as Loader2,
+  Package,
+  FileCode,
+  Upload,
+  CircleAlert as AlertCircle,
+  TriangleAlert as AlertTriangle,
+  Calendar,
+  ShieldAlert,
+  ChevronDown,
+  ArrowUpDown,
+  ShoppingCart,
+  MessageSquare,
+  Layers,
+  Image as ImageIcon,
+  Search,
+  MoreHorizontal,
+  Gift,
+  Trophy,
+  RotateCcw,
+  Tag,
+  RefreshCw,
+} from 'lucide-react';
 
 export type ProductColor = {
   hex: string;
@@ -101,7 +134,28 @@ export interface ContactMessage {
   created_at: string;
 }
 
-export type AdminTab = 'analytics' | 'products' | 'digital_files' | 'orders' | 'messages';
+export interface PaddockRewardRow {
+  user_id: string;
+  email: string | null;
+  paddock_wins: number;
+  polybag_claimed: boolean;
+  polybag_claimed_qty: number;
+  polybag_claimed_order_id: string | null;
+  polybag_claimed_at: string | null;
+  coupon_claimed: boolean;
+  coupon_claimed_order_id: string | null;
+  coupon_claimed_at: string | null;
+  updated_at: string;
+  created_at: string;
+}
+
+export type AdminTab =
+  | 'analytics'
+  | 'products'
+  | 'digital_files'
+  | 'orders'
+  | 'rewards'
+  | 'messages';
 
 export type TimeRange = 'realtime' | 'yesterday' | '7days' | '30days' | 'year';
 
@@ -136,6 +190,7 @@ type ProductSortField = 'id' | 'name' | 'price' | 'category' | 'section' | 'stoc
 type FileSortField = 'id' | 'product_id' | 'file_name' | 'color' | 'source_type' | 'file_path' | 'external_url';
 type OrderSortField = 'id' | 'created_at' | 'user_id' | 'currency' | 'total' | 'status' | 'email';
 type MessageSortField = 'id' | 'created_at' | 'name' | 'email' | 'subject';
+type RewardFilter = 'all' | 'unclaimed' | 'claimed' | 'lv20';
 
 interface ProductFormState {
   name: string;
@@ -270,16 +325,22 @@ const TAB_ROUTES: Record<AdminTab, string> = {
   products: '/admin/products',
   digital_files: '/admin/digital-products',
   orders: '/admin/ordersanditems',
+  rewards: '/admin/rewards',
   messages: '/admin/messages',
 };
 
 export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: AdminTab }) {
   const { user, isAdmin, loading: authLoading } = useAuth();
+  const { refreshPaddockRewards } = useCart();
   const { navigate } = useRouter();
 
   const [activeTab, setActiveTab] = useState<AdminTab>(initialTab);
   const [timeRange, setTimeRange] = useState<TimeRange>('realtime');
   const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
 
   // Accordion Expand state for combined Order Items view
   const [expandedOrders, setExpandedOrders] = useState<Record<string, boolean>>({});
@@ -328,7 +389,7 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
     };
   }, []);
 
-  const [savedScrollPos, setSavedScrollPos] = useState<number>(0);
+  const [, setSavedScrollPos] = useState<number>(0);
 
   // Sorting States
   const [productSort, setProductSort] = useState<{ field: ProductSortField; direction: 'asc' | 'desc' }>({
@@ -386,9 +447,17 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
   const [orderItems, setOrderItems] = useState<OrderItem[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(true);
   const [orderSearch, setOrderSearch] = useState('');
+  const [giftOrdersOnly, setGiftOrdersOnly] = useState(false);
   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
   const [orderForm, setOrderForm] = useState<OrderFormState>(emptyOrderForm);
   const [isAddingOrder, setIsAddingOrder] = useState(false);
+
+  // Game Rewards State
+  const [rewards, setRewards] = useState<PaddockRewardRow[]>([]);
+  const [loadingRewards, setLoadingRewards] = useState(true);
+  const [rewardSearch, setRewardSearch] = useState('');
+  const [rewardFilter, setRewardFilter] = useState<RewardFilter>('all');
+  const [updatingRewardUserId, setUpdatingRewardUserId] = useState<string | null>(null);
 
   // Messages State
   const [messages, setMessages] = useState<ContactMessage[]>([]);
@@ -399,6 +468,7 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploadingFile, setUploadingFile] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
 
   // Modal State
   const [confirmModal, setConfirmModal] = useState<ConfirmState>({
@@ -491,6 +561,7 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
     { id: 'products', label: 'Products', icon: Package, count: products?.length ?? 0 },
     { id: 'digital_files', label: 'Digital Files', icon: FileCode, count: files?.length ?? 0 },
     { id: 'orders', label: 'Orders & Items', icon: ShoppingCart, count: orders?.length ?? 0 },
+    { id: 'rewards', label: 'Game Rewards', icon: Gift, count: rewards?.length ?? 0 },
     { id: 'messages', label: 'Messages', icon: MessageSquare, count: messages?.length ?? 0 },
   ];
 
@@ -517,6 +588,7 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
       fetchProducts();
       fetchFiles();
       fetchOrdersAndItems();
+      fetchRewards();
       fetchMessages();
     }
   }, [user, isAdmin]);
@@ -532,6 +604,14 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
       ...prev,
       [orderId]: !prev[orderId],
     }));
+  };
+
+  const jumpToOrderDetails = (orderId: string) => {
+    setActiveTab('orders');
+    setGiftOrdersOnly(false);
+    setOrderSearch(orderId.slice(0, 8));
+    setExpandedOrders((prev) => ({ ...prev, [orderId]: true }));
+    navigate('/admin/ordersanditems');
   };
 
   const handleProductSort = (field: ProductSortField) => {
@@ -614,18 +694,87 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
       const productSlug = product?.slug || '';
       const colorName = file.color || '';
       const fileName = file.file_name || '';
-      return productName.toLowerCase().includes(query) ||
+      return (
+        productName.toLowerCase().includes(query) ||
         productSlug.toLowerCase().includes(query) ||
         colorName.toLowerCase().includes(query) ||
-        fileName.toLowerCase().includes(query);
+        fileName.toLowerCase().includes(query)
+      );
     });
   }, [files, fileSearch, productById]);
 
+  const orderItemsByOrderId = useMemo(() => {
+    const map: Record<string, OrderItem[]> = {};
+    orderItems.forEach((item) => {
+      if (!map[item.order_id]) map[item.order_id] = [];
+      map[item.order_id].push(item);
+    });
+    return map;
+  }, [orderItems]);
+
+  const giftQtyByOrderId = useMemo(() => {
+    const map: Record<string, number> = {};
+    orderItems.forEach((item) => {
+      const isGift = !item.product_id || item.product_name === 'Random Polybag Gift';
+      if (isGift) {
+        map[item.order_id] = (map[item.order_id] || 0) + (Number(item.quantity) || 0);
+      }
+    });
+    return map;
+  }, [orderItems]);
+
+  const giftOrderCount = useMemo(() => {
+    return orders.filter(
+      (o) => (giftQtyByOrderId[o.id] || 0) > 0 || (o.coupon_code || '').toUpperCase() === 'GAME10'
+    ).length;
+  }, [orders, giftQtyByOrderId]);
+
   const filteredOrders = useMemo(() => {
     const query = orderSearch.trim().toLowerCase();
-    if (!query) return orders;
-    return orders.filter((order) => order.id.toLowerCase().includes(query));
-  }, [orders, orderSearch]);
+    return orders.filter((order) => {
+      const hasGiftOrGameCoupon =
+        (giftQtyByOrderId[order.id] || 0) > 0 ||
+        (order.coupon_code || '').toUpperCase() === 'GAME10';
+
+      if (giftOrdersOnly && !hasGiftOrGameCoupon) {
+        return false;
+      }
+
+      if (!query) return true;
+      return (
+        order.id.toLowerCase().includes(query) ||
+        (order.email || '').toLowerCase().includes(query) ||
+        (order.full_name || '').toLowerCase().includes(query) ||
+        (order.coupon_code || '').toLowerCase().includes(query)
+      );
+    });
+  }, [orders, orderSearch, giftOrdersOnly, giftQtyByOrderId]);
+
+  const filteredRewards = useMemo(() => {
+    const q = rewardSearch.trim().toLowerCase();
+    return rewards.filter((row) => {
+      const hasUnclaimedPolybag = row.paddock_wins >= 10 && !row.polybag_claimed;
+      const hasUnclaimedCoupon = row.paddock_wins >= 20 && !row.coupon_claimed;
+
+      if (rewardFilter === 'unclaimed' && !hasUnclaimedPolybag && !hasUnclaimedCoupon) {
+        return false;
+      }
+      if (rewardFilter === 'claimed' && !row.polybag_claimed && !row.coupon_claimed) {
+        return false;
+      }
+      if (rewardFilter === 'lv20' && row.paddock_wins < 20) {
+        return false;
+      }
+
+      if (!q) return true;
+      return (
+        (row.email || '').toLowerCase().includes(q) ||
+        row.user_id.toLowerCase().includes(q) ||
+        (row.polybag_claimed_order_id || '').toLowerCase().includes(q) ||
+        (row.coupon_claimed_order_id || '').toLowerCase().includes(q)
+      );
+    });
+  }, [rewards, rewardSearch, rewardFilter]);
 
   const filteredMessages = useMemo(() => {
     const query = messageSearch.trim().toLowerCase();
@@ -678,15 +827,6 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
         : String(valB).localeCompare(String(valA));
     });
   }, [filteredMessages, messageSort]);
-
-  const orderItemsByOrderId = useMemo(() => {
-    const map: Record<string, OrderItem[]> = {};
-    orderItems.forEach((item) => {
-      if (!map[item.order_id]) map[item.order_id] = [];
-      map[item.order_id].push(item);
-    });
-    return map;
-  }, [orderItems]);
 
   const getStartDateISO = (range: TimeRange): string => {
     const now = new Date();
@@ -827,9 +967,7 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
       const calculatedClickRates = Array.from(groupedClicks.values())
         .map((item) => ({
           ...item,
-          clickRate: totalPageViews > 0
-            ? (item.clicks / totalPageViews) * 100
-            : 0,
+          clickRate: totalPageViews > 0 ? (item.clicks / totalPageViews) * 100 : 0,
         }))
         .sort((a, b) => {
           if (b.clicks !== a.clicks) return b.clicks - a.clicks;
@@ -896,6 +1034,19 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
     setLoadingOrders(false);
   };
 
+  const fetchRewards = async () => {
+    setLoadingRewards(true);
+    const { data, error } = await supabase
+      .from('paddock_rewards')
+      .select('*')
+      .order('paddock_wins', { ascending: false })
+      .order('updated_at', { ascending: false });
+
+    if (error) setActionError(`Game Rewards Fetch Error: ${error.message}`);
+    if (!error && data) setRewards(data as PaddockRewardRow[]);
+    setLoadingRewards(false);
+  };
+
   const fetchMessages = async () => {
     setLoadingMessages(true);
     const { data, error } = await supabase
@@ -910,6 +1061,146 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
 
   const closeConfirmModal = () => {
     setConfirmModal((prev) => ({ ...prev, isOpen: false }));
+  };
+
+  // =========================================================
+  // GAME REWARDS HANDLERS (Admin Control & Reset)
+  // =========================================================
+
+  const updateRewardRow = async (
+    targetUserId: string,
+    patch: Partial<PaddockRewardRow>,
+    successMsg: string
+  ) => {
+    setActionError(null);
+    setActionNotice(null);
+    setUpdatingRewardUserId(targetUserId);
+
+    const { error } = await supabase
+      .from('paddock_rewards')
+      .update({
+        ...patch,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('user_id', targetUserId);
+
+    if (error) {
+      setActionError(`Reward Update Error: ${error.message}`);
+    } else {
+      await fetchRewards();
+      if (user && targetUserId === user.id) {
+        await refreshPaddockRewards();
+      }
+      setActionNotice(successMsg);
+      setTimeout(() => setActionNotice(null), 4000);
+    }
+
+    setUpdatingRewardUserId(null);
+  };
+
+  const handleTogglePolybagClaimed = (row: PaddockRewardRow) => {
+    const nextClaimed = !row.polybag_claimed;
+    const defaultQty = row.paddock_wins >= 15 ? 2 : row.paddock_wins >= 10 ? 1 : 0;
+
+    setConfirmModal({
+      isOpen: true,
+      title: nextClaimed ? 'Mark Polybag Gift as Sent' : 'Reset Polybag Gift',
+      message: nextClaimed
+        ? `Mark ${row.email || row.user_id} as having already received their Polybag gift? They will no longer get a free Polybag on future orders.`
+        : `Reset Polybag gift status for ${row.email || row.user_id} back to UNCLAIMED? They will be able to receive ${defaultQty || 1}× Polybag gift on their next physical kit order.`,
+      confirmText: nextClaimed ? 'Mark Sent' : 'Reset Polybag',
+      confirmVariant: nextClaimed ? 'danger' : 'primary',
+      onConfirm: async () => {
+        closeConfirmModal();
+        await updateRewardRow(
+          row.user_id,
+          nextClaimed
+            ? {
+                polybag_claimed: true,
+                polybag_claimed_qty: defaultQty || 1,
+                polybag_claimed_at: new Date().toISOString(),
+              }
+            : {
+                polybag_claimed: false,
+                polybag_claimed_qty: 0,
+                polybag_claimed_order_id: null,
+                polybag_claimed_at: null,
+              },
+          nextClaimed
+            ? `Marked Polybag gift as sent for ${row.email || row.user_id.slice(0, 8)}.`
+            : `Reset Polybag gift to UNCLAIMED for ${row.email || row.user_id.slice(0, 8)}.`
+        );
+      },
+    });
+  };
+
+  const handleToggleCouponClaimed = (row: PaddockRewardRow) => {
+    const nextClaimed = !row.coupon_claimed;
+
+    setConfirmModal({
+      isOpen: true,
+      title: nextClaimed ? 'Mark GAME10 as Used' : 'Reset GAME10 Coupon',
+      message: nextClaimed
+        ? `Mark GAME10 (10% off) as already used for ${row.email || row.user_id}?`
+        : `Reset GAME10 coupon for ${row.email || row.user_id} back to AVAILABLE? They will be able to use GAME10 once again at checkout.`,
+      confirmText: nextClaimed ? 'Mark Used' : 'Reset GAME10',
+      confirmVariant: nextClaimed ? 'danger' : 'primary',
+      onConfirm: async () => {
+        closeConfirmModal();
+        await updateRewardRow(
+          row.user_id,
+          nextClaimed
+            ? {
+                coupon_claimed: true,
+                coupon_claimed_at: new Date().toISOString(),
+              }
+            : {
+                coupon_claimed: false,
+                coupon_claimed_order_id: null,
+                coupon_claimed_at: null,
+              },
+          nextClaimed
+            ? `Marked GAME10 as used for ${row.email || row.user_id.slice(0, 8)}.`
+            : `Reset GAME10 coupon to AVAILABLE for ${row.email || row.user_id.slice(0, 8)}.`
+        );
+      },
+    });
+  };
+
+  const handleResetAllRewardsForUser = (row: PaddockRewardRow) => {
+    setConfirmModal({
+      isOpen: true,
+      title: 'Reset Both Polybag & GAME10',
+      message: `Reset both Polybag Gift and GAME10 coupon back to UNCLAIMED for ${row.email || row.user_id}? Their cleared levels (${row.paddock_wins}/20) will be preserved.`,
+      confirmText: 'Reset All Rewards',
+      confirmVariant: 'primary',
+      onConfirm: async () => {
+        closeConfirmModal();
+        await updateRewardRow(
+          row.user_id,
+          {
+            polybag_claimed: false,
+            polybag_claimed_qty: 0,
+            polybag_claimed_order_id: null,
+            polybag_claimed_at: null,
+            coupon_claimed: false,
+            coupon_claimed_order_id: null,
+            coupon_claimed_at: null,
+          },
+          `Reset all rewards to UNCLAIMED for ${row.email || row.user_id.slice(0, 8)}.`
+        );
+      },
+    });
+  };
+
+  const handleChangePlayerWins = async (row: PaddockRewardRow, nextWins: number) => {
+    const clamped = Math.max(0, Math.min(20, Math.floor(nextWins)));
+    if (clamped === row.paddock_wins) return;
+    await updateRewardRow(
+      row.user_id,
+      { paddock_wins: clamped },
+      `Updated ${row.email || row.user_id.slice(0, 8)} progress to LV ${clamped}/20.`
+    );
   };
 
   // Product Handlers
@@ -1037,12 +1328,14 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
           piece_count: productForm.piece_count === '' ? null : Number(productForm.piece_count),
           stock_quantity: productForm.stock_quantity === '' ? null : Number(productForm.stock_quantity),
           gallery: galleryArray,
-          colors: productForm.colors.map((color) => ({
-            hex: color.hex.trim(),
-            name: color.name.trim(),
-            gallery: color.gallery.filter((url) => url.trim().length > 0).map((url) => url.trim()),
-            thumbnail: color.thumbnail.trim(),
-          })).filter((color) => color.name || color.hex || color.thumbnail || color.gallery.length > 0),
+          colors: productForm.colors
+            .map((color) => ({
+              hex: color.hex.trim(),
+              name: color.name.trim(),
+              gallery: color.gallery.filter((url) => url.trim().length > 0).map((url) => url.trim()),
+              thumbnail: color.thumbnail.trim(),
+            }))
+            .filter((color) => color.name || color.hex || color.thumbnail || color.gallery.length > 0),
         };
 
         if (isAddingProduct) {
@@ -1512,7 +1805,7 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
                 <h1 className="text-4xl md:text-5xl font-bold text-neutral-900 dark:text-white tracking-tight">Admin Panel</h1>
               </div>
               <p className="text-neutral-500 dark:text-neutral-400">
-                Manage store analytics, database tables, orders, and digital assets
+                Manage store analytics, database tables, orders, game rewards, and digital assets
               </p>
             </div>
 
@@ -1552,6 +1845,7 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
                           onClick={() => {
                             setActiveTab(item.id as AdminTab);
                             setActionError(null);
+                            setActionNotice(null);
                             setIsDropdownOpen(false);
                             navigate(TAB_ROUTES[item.id as AdminTab]);
                           }}
@@ -1587,6 +1881,13 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
           <div className="flex items-center gap-2 p-4 mb-6 bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 rounded-xl text-red-700 dark:text-red-300 text-sm">
             <AlertCircle className="w-5 h-5 shrink-0 text-red-600 dark:text-red-400" />
             <span>{actionError}</span>
+          </div>
+        )}
+
+        {actionNotice && (
+          <div className="flex items-center gap-2 p-4 mb-6 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 rounded-xl text-emerald-700 dark:text-emerald-300 text-sm">
+            <Check className="w-5 h-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <span>{actionNotice}</span>
           </div>
         )}
 
@@ -1629,141 +1930,141 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
               </div>
             ) : (
               <>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-5 rounded-2xl space-y-3 shadow-sm">
-                  <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
-                    <span className="text-xs uppercase font-medium tracking-wider">Unique Visitors</span>
-                    <div className="p-2 bg-indigo-50 dark:bg-neutral-950 rounded-lg border border-indigo-100 dark:border-neutral-800">
-                      <Users className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-5 rounded-2xl space-y-3 shadow-sm">
+                    <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
+                      <span className="text-xs uppercase font-medium tracking-wider">Unique Visitors</span>
+                      <div className="p-2 bg-indigo-50 dark:bg-neutral-950 rounded-lg border border-indigo-100 dark:border-neutral-800">
+                        <Users className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                      </div>
                     </div>
+                    <div className="text-3xl font-bold">{analytics.visitors.toLocaleString()}</div>
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">Unique visitor sessions tracked via Supabase</p>
                   </div>
-                  <div className="text-3xl font-bold">{analytics.visitors.toLocaleString()}</div>
-                  <p className="text-xs text-neutral-500 dark:text-neutral-400">Unique visitor sessions tracked via Supabase</p>
-                </div>
 
-                <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-5 rounded-2xl space-y-3 shadow-sm">
-                  <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
-                    <span className="text-xs uppercase font-medium tracking-wider">Page Views</span>
-                    <div className="p-2 bg-cyan-50 dark:bg-neutral-950 rounded-lg border border-cyan-100 dark:border-neutral-800">
-                      <Eye className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
+                  <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-5 rounded-2xl space-y-3 shadow-sm">
+                    <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
+                      <span className="text-xs uppercase font-medium tracking-wider">Page Views</span>
+                      <div className="p-2 bg-cyan-50 dark:bg-neutral-950 rounded-lg border border-cyan-100 dark:border-neutral-800">
+                        <Eye className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
+                      </div>
                     </div>
+                    <div className="text-3xl font-bold">{analytics.pageViews.toLocaleString()}</div>
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">Live view logs recorded in page_views</p>
                   </div>
-                  <div className="text-3xl font-bold">{analytics.pageViews.toLocaleString()}</div>
-                  <p className="text-xs text-neutral-500 dark:text-neutral-400">Live view logs recorded in page_views</p>
-                </div>
 
-                <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-5 rounded-2xl space-y-3 shadow-sm">
-                  <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
-                    <span className="text-xs uppercase font-medium tracking-wider">Total Revenue</span>
-                    <div className="p-2 bg-emerald-50 dark:bg-neutral-950 rounded-lg border border-emerald-100 dark:border-neutral-800">
-                      <DollarSign className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                  <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-5 rounded-2xl space-y-3 shadow-sm">
+                    <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
+                      <span className="text-xs uppercase font-medium tracking-wider">Total Revenue</span>
+                      <div className="p-2 bg-emerald-50 dark:bg-neutral-950 rounded-lg border border-emerald-100 dark:border-neutral-800">
+                        <DollarSign className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                      </div>
                     </div>
+                    <div className="text-3xl font-bold">${analytics.revenue.toLocaleString()}</div>
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">Sum of paid orders in selected period</p>
                   </div>
-                  <div className="text-3xl font-bold">${analytics.revenue.toLocaleString()}</div>
-                  <p className="text-xs text-neutral-500 dark:text-neutral-400">Sum of paid orders in selected period</p>
-                </div>
 
-                <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-5 rounded-2xl space-y-3 shadow-sm">
-                  <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
-                    <span className="text-xs uppercase font-medium tracking-wider">Paid Orders</span>
-                    <div className="p-2 bg-amber-50 dark:bg-neutral-950 rounded-lg border border-amber-100 dark:border-neutral-800">
-                      <ShoppingBag className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                  <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-5 rounded-2xl space-y-3 shadow-sm">
+                    <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
+                      <span className="text-xs uppercase font-medium tracking-wider">Paid Orders</span>
+                      <div className="p-2 bg-amber-50 dark:bg-neutral-950 rounded-lg border border-amber-100 dark:border-neutral-800">
+                        <ShoppingBag className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                      </div>
                     </div>
+                    <div className="text-3xl font-bold">{analytics.paidOrders.toLocaleString()}</div>
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">Successful database transaction rows</p>
                   </div>
-                  <div className="text-3xl font-bold">{analytics.paidOrders.toLocaleString()}</div>
-                  <p className="text-xs text-neutral-500 dark:text-neutral-400">Successful database transaction rows</p>
-                </div>
 
-                <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-5 rounded-2xl space-y-3 sm:col-span-2 lg:col-span-1 shadow-sm">
-                  <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
-                    <span className="text-xs uppercase font-medium tracking-wider">Paying Buyers</span>
-                    <div className="p-2 bg-purple-50 dark:bg-neutral-950 rounded-lg border border-purple-100 dark:border-neutral-800">
-                      <UserCheck className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                  <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-5 rounded-2xl space-y-3 sm:col-span-2 lg:col-span-1 shadow-sm">
+                    <div className="flex items-center justify-between text-neutral-500 dark:text-neutral-400">
+                      <span className="text-xs uppercase font-medium tracking-wider">Paying Buyers</span>
+                      <div className="p-2 bg-purple-50 dark:bg-neutral-950 rounded-lg border border-purple-100 dark:border-neutral-800">
+                        <UserCheck className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                      </div>
                     </div>
-                  </div>
-                  <div className="text-3xl font-bold">{analytics.payingBuyers.toLocaleString()}</div>
-                  <p className="text-xs text-neutral-500 dark:text-neutral-400">Distinct customer accounts/visitors</p>
-                </div>
-              </div>
-
-              {/* ITEM CLICK RATE */}
-              <div className="mt-6 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-sm overflow-hidden">
-                <div className="px-5 py-5 border-b border-neutral-200 dark:border-neutral-800">
-                  <div className="flex items-center justify-between gap-4">
-                    <div>
-                      <h2 className="text-xl font-bold text-neutral-900 dark:text-white">Item Click Rate</h2>
-                      <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
-                        Store, Instructions and Custom Parts clicks in the selected period
-                      </p>
-                    </div>
-                    <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400 whitespace-nowrap">
-                      {itemClickRates.length.toLocaleString()} items
-                    </span>
+                    <div className="text-3xl font-bold">{analytics.payingBuyers.toLocaleString()}</div>
+                    <p className="text-xs text-neutral-500 dark:text-neutral-400">Distinct customer accounts/visitors</p>
                   </div>
                 </div>
 
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[760px] text-left">
-                    <thead className="bg-neutral-50 dark:bg-neutral-950/60 border-b border-neutral-200 dark:border-neutral-800">
-                      <tr>
-                        <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">Item</th>
-                        <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">Section</th>
-                        <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400 text-right">Clicks</th>
-                        <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400 text-right">Click Rate</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
-                      {itemClickRates.length === 0 ? (
+                {/* ITEM CLICK RATE */}
+                <div className="mt-6 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-sm overflow-hidden">
+                  <div className="px-5 py-5 border-b border-neutral-200 dark:border-neutral-800">
+                    <div className="flex items-center justify-between gap-4">
+                      <div>
+                        <h2 className="text-xl font-bold text-neutral-900 dark:text-white">Item Click Rate</h2>
+                        <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
+                          Store, Instructions and Custom Parts clicks in the selected period
+                        </p>
+                      </div>
+                      <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400 whitespace-nowrap">
+                        {itemClickRates.length.toLocaleString()} items
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[760px] text-left">
+                      <thead className="bg-neutral-50 dark:bg-neutral-950/60 border-b border-neutral-200 dark:border-neutral-800">
                         <tr>
-                          <td colSpan={4} className="px-5 py-12 text-center text-sm text-neutral-500 dark:text-neutral-400">
-                            No item clicks recorded in this period.
-                          </td>
+                          <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">Item</th>
+                          <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">Section</th>
+                          <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400 text-right">Clicks</th>
+                          <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400 text-right">Click Rate</th>
                         </tr>
-                      ) : (
-                        itemClickRates.map((item) => (
-                          <tr key={`${item.type}:${item.id}`} className="hover:bg-neutral-50 dark:hover:bg-neutral-950/50 transition-colors">
-                            <td className="px-5 py-4">
-                              <div className="flex items-center gap-3 min-w-0">
-                                <div className="w-12 h-12 rounded-lg overflow-hidden bg-neutral-100 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 shrink-0">
-                                  {item.imageUrl ? (
-                                    <img
-                                      src={item.imageUrl}
-                                      alt={item.name}
-                                      className="w-full h-full object-cover"
-                                      draggable={false}
-                                    />
-                                  ) : (
-                                    <div className="w-full h-full flex items-center justify-center text-neutral-400 dark:text-neutral-500">
-                                      <ImageIcon className="w-5 h-5" />
-                                    </div>
-                                  )}
-                                </div>
-                                <div className="min-w-0">
-                                  <div className="font-semibold text-neutral-900 dark:text-white truncate">{item.name}</div>
-                                  {item.slug && (
-                                    <div className="text-xs text-neutral-500 dark:text-neutral-400 truncate">/{item.slug}</div>
-                                  )}
-                                </div>
-                              </div>
-                            </td>
-                            <td className="px-5 py-4">
-                              <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-neutral-100 dark:bg-neutral-800 text-xs font-semibold text-neutral-700 dark:text-neutral-300">
-                                {item.type === 'store' ? 'Store' : item.type === 'instructions' ? 'Instructions' : 'Custom Parts'}
-                              </span>
-                            </td>
-                            <td className="px-5 py-4 text-right font-semibold text-neutral-900 dark:text-white">
-                              {item.clicks.toLocaleString()}
-                            </td>
-                            <td className="px-5 py-4 text-right font-semibold text-neutral-900 dark:text-white">
-                              {item.clickRate.toFixed(2)}%
+                      </thead>
+                      <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                        {itemClickRates.length === 0 ? (
+                          <tr>
+                            <td colSpan={4} className="px-5 py-12 text-center text-sm text-neutral-500 dark:text-neutral-400">
+                              No item clicks recorded in this period.
                             </td>
                           </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
+                        ) : (
+                          itemClickRates.map((item) => (
+                            <tr key={`${item.type}:${item.id}`} className="hover:bg-neutral-50 dark:hover:bg-neutral-950/50 transition-colors">
+                              <td className="px-5 py-4">
+                                <div className="flex items-center gap-3 min-w-0">
+                                  <div className="w-12 h-12 rounded-lg overflow-hidden bg-neutral-100 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 shrink-0">
+                                    {item.imageUrl ? (
+                                      <img
+                                        src={item.imageUrl}
+                                        alt={item.name}
+                                        className="w-full h-full object-cover"
+                                        draggable={false}
+                                      />
+                                    ) : (
+                                      <div className="w-full h-full flex items-center justify-center text-neutral-400 dark:text-neutral-500">
+                                        <ImageIcon className="w-5 h-5" />
+                                      </div>
+                                    )}
+                                  </div>
+                                  <div className="min-w-0">
+                                    <div className="font-semibold text-neutral-900 dark:text-white truncate">{item.name}</div>
+                                    {item.slug && (
+                                      <div className="text-xs text-neutral-500 dark:text-neutral-400 truncate">/{item.slug}</div>
+                                    )}
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="px-5 py-4">
+                                <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-neutral-100 dark:bg-neutral-800 text-xs font-semibold text-neutral-700 dark:text-neutral-300">
+                                  {item.type === 'store' ? 'Store' : item.type === 'instructions' ? 'Instructions' : 'Custom Parts'}
+                                </span>
+                              </td>
+                              <td className="px-5 py-4 text-right font-semibold text-neutral-900 dark:text-white">
+                                {item.clicks.toLocaleString()}
+                              </td>
+                              <td className="px-5 py-4 text-right font-semibold text-neutral-900 dark:text-white">
+                                {item.clickRate.toFixed(2)}%
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
-              </div>
               </>
             )}
           </div>
@@ -2538,7 +2839,7 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
                           />
                           <div className="text-xs">
                             <div className="font-bold text-neutral-900 dark:text-white">
-                              Also create identical record for "{counterpartProduct.name}" ({counterpartProduct.section})
+                              Also create identical record for &quot;{counterpartProduct.name}&quot; ({counterpartProduct.section})
                             </div>
                             <div className="text-neutral-500 dark:text-neutral-400 mt-0.5">
                               Save once to update both Kit and Instruction digital downloads automatically.
@@ -2856,16 +3157,35 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
         {activeTab === 'orders' && (
           <>
             <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 mb-6">
-              <h2 className="text-xl font-bold">public.orders & order_items</h2>
-              <div className="relative w-full sm:w-72">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400 pointer-events-none" />
-                <input
-                  type="search"
-                  value={orderSearch}
-                  onChange={(e) => setOrderSearch(e.target.value)}
-                  placeholder="Search by order ID..."
-                  className="w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg pl-9 pr-3 py-2 text-base sm:text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-neutral-400 dark:focus:border-neutral-700"
-                />
+              <div>
+                <h2 className="text-xl font-bold">public.orders &amp; order_items</h2>
+                <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+                  Orders with Eliminator Polybag gifts or promo codes are highlighted automatically.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                <button
+                  type="button"
+                  onClick={() => setGiftOrdersOnly((prev) => !prev)}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold border transition-colors ${
+                    giftOrdersOnly
+                      ? 'bg-emerald-600 text-white border-emerald-600'
+                      : 'bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 border-neutral-200 dark:border-neutral-800 hover:border-emerald-500/60'
+                  }`}
+                >
+                  <Gift className="w-3.5 h-3.5" />
+                  <span>Gifts Only ({giftOrderCount})</span>
+                </button>
+                <div className="relative flex-1 sm:w-72">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400 pointer-events-none" />
+                  <input
+                    type="search"
+                    value={orderSearch}
+                    onChange={(e) => setOrderSearch(e.target.value)}
+                    placeholder="Search ID, email, name, coupon..."
+                    className="w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg pl-9 pr-3 py-2 text-base sm:text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-neutral-400 dark:focus:border-neutral-700"
+                  />
+                </div>
               </div>
             </div>
 
@@ -2921,7 +3241,7 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
                   </div>
 
                   <div>
-                    <label className="block text-xs uppercase text-neutral-500 dark:text-neutral-400 mb-1">Total Amount ($)</label>
+                    <label className="block text-xs uppercase text-neutral-500 dark:text-neutral-400 mb-1">Total Amount (minor units)</label>
                     <input
                       type="number"
                       value={orderForm.amount}
@@ -2972,28 +3292,29 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
               </div>
             ) : loadingOrders ? (
               <div className="p-12 flex justify-center text-neutral-500 dark:text-neutral-400">
-                <Loader2 className="w-6 h-6 animate-spin mr-2" /> Loading Orders & Items...
+                <Loader2 className="w-6 h-6 animate-spin mr-2" /> Loading Orders &amp; Items...
               </div>
             ) : (
               <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden shadow-sm">
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[1040px] text-left text-sm">
+                  <table className="w-full min-w-[1080px] text-left text-sm">
                     <thead className="bg-neutral-50 dark:bg-neutral-950 border-b border-neutral-200 dark:border-neutral-800 text-neutral-500 dark:text-neutral-400">
                       <tr>
                         <th className="p-4 w-14 whitespace-nowrap"></th>
-                        <th className="p-4 font-medium cursor-pointer whitespace-nowrap min-w-[150px]" onClick={() => handleOrderSort('id')}>
+                        <th className="p-4 font-medium cursor-pointer whitespace-nowrap min-w-[160px]" onClick={() => handleOrderSort('id')}>
                           <div className="flex items-center gap-2 whitespace-nowrap">Order ID <ArrowUpDown className="w-4 h-4 shrink-0" /></div>
                         </th>
                         <th className="p-4 font-medium cursor-pointer whitespace-nowrap min-w-[230px]" onClick={() => handleOrderSort('email')}>
                           <div className="flex items-center gap-2 whitespace-nowrap">Customer <ArrowUpDown className="w-4 h-4 shrink-0" /></div>
                         </th>
-                        <th className="p-4 font-medium cursor-pointer whitespace-nowrap min-w-[140px]" onClick={() => handleOrderSort('status')}>
+                        <th className="p-4 font-medium whitespace-nowrap min-w-[170px]">Gifts / Promo</th>
+                        <th className="p-4 font-medium cursor-pointer whitespace-nowrap min-w-[120px]" onClick={() => handleOrderSort('status')}>
                           <div className="flex items-center gap-2 whitespace-nowrap">Status <ArrowUpDown className="w-4 h-4 shrink-0" /></div>
                         </th>
-                        <th className="p-4 font-medium cursor-pointer whitespace-nowrap min-w-[130px]" onClick={() => handleOrderSort('total')}>
+                        <th className="p-4 font-medium cursor-pointer whitespace-nowrap min-w-[120px]" onClick={() => handleOrderSort('total')}>
                           <div className="flex items-center gap-2 whitespace-nowrap">Total <ArrowUpDown className="w-4 h-4 shrink-0" /></div>
                         </th>
-                        <th className="p-4 font-medium cursor-pointer whitespace-nowrap min-w-[140px]" onClick={() => handleOrderSort('created_at')}>
+                        <th className="p-4 font-medium cursor-pointer whitespace-nowrap min-w-[120px]" onClick={() => handleOrderSort('created_at')}>
                           <div className="flex items-center gap-2 whitespace-nowrap">Date <ArrowUpDown className="w-4 h-4 shrink-0" /></div>
                         </th>
                         <th className="p-4 font-medium text-right whitespace-nowrap min-w-[140px]">Actions</th>
@@ -3002,12 +3323,13 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
                     <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                       {sortedOrders.length === 0 ? (
                         <tr>
-                          <td colSpan={7} className="p-10 text-center text-sm text-neutral-500 dark:text-neutral-400">
-                            {orderSearch.trim() ? 'No orders match your search.' : 'No orders found.'}
+                          <td colSpan={8} className="p-10 text-center text-sm text-neutral-500 dark:text-neutral-400">
+                            {orderSearch.trim() || giftOrdersOnly ? 'No orders match your filter.' : 'No orders found.'}
                           </td>
                         </tr>
                       ) : sortedOrders.map((order) => {
                         const items = orderItemsByOrderId[order.id] || [];
+                        const giftQty = giftQtyByOrderId[order.id] || 0;
                         const isExpanded = !!expandedOrders[order.id];
 
                         return (
@@ -3016,6 +3338,8 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
                               className={`transition-colors ${
                                 isExpanded
                                   ? 'bg-neutral-50 dark:bg-neutral-950/60'
+                                  : giftQty > 0
+                                  ? 'bg-emerald-500/[0.03] hover:bg-emerald-500/[0.07]'
                                   : 'hover:bg-neutral-50/50 dark:hover:bg-neutral-800/50'
                               }`}
                             >
@@ -3042,6 +3366,26 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
                               </td>
 
                               <td className="p-4 whitespace-nowrap">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {giftQty > 0 && (
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                                      <Gift className="w-3.5 h-3.5" />
+                                      {giftQty}× POLYBAG
+                                    </span>
+                                  )}
+                                  {order.coupon_code && (
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30">
+                                      <Tag className="w-3 h-3" />
+                                      {order.coupon_code}
+                                    </span>
+                                  )}
+                                  {giftQty === 0 && !order.coupon_code && (
+                                    <span className="text-xs text-neutral-400 dark:text-neutral-600">—</span>
+                                  )}
+                                </div>
+                              </td>
+
+                              <td className="p-4 whitespace-nowrap">
                                 <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-semibold uppercase tracking-wider ${
                                   order.status === 'paid'
                                     ? 'bg-indigo-100 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-400'
@@ -3058,7 +3402,7 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
                               </td>
 
                               <td className="p-4 font-mono font-semibold text-neutral-900 dark:text-white whitespace-nowrap">
-                                ${((order.total ?? order.amount ?? 0) / 100).toFixed(2)}
+                                {order.currency || 'USD'} {((order.total ?? order.amount ?? 0) / 100).toFixed(2)}
                               </td>
 
                               <td className="p-4 text-xs text-neutral-500 dark:text-neutral-400 whitespace-nowrap">
@@ -3083,13 +3427,35 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
                             {/* Expanded Order Details */}
                             {isExpanded && (
                               <tr className="bg-neutral-50 dark:bg-neutral-950/60">
-                                <td colSpan={7} className="p-4 sm:p-5 border-b border-neutral-200 dark:border-neutral-800">
+                                <td colSpan={8} className="p-4 sm:p-5 border-b border-neutral-200 dark:border-neutral-800">
                                   <div className="pl-0 sm:pl-14 space-y-5">
+                                    {giftQty > 0 && (
+                                      <div className="rounded-xl p-3.5 bg-emerald-500/15 border border-emerald-500/40 flex flex-wrap items-center justify-between gap-2">
+                                        <div className="flex items-center gap-2.5 text-emerald-700 dark:text-emerald-300">
+                                          <Gift className="w-5 h-5 shrink-0" />
+                                          <div>
+                                            <div className="text-xs font-black uppercase tracking-wider">
+                                              PACK {giftQty}× RANDOM POLYBAG GIFT{giftQty > 1 ? 'S' : ''} WITH THIS ORDER
+                                            </div>
+                                            <div className="text-[11px] opacity-85">
+                                              Eliminator Run physical reward included automatically with this shipment.
+                                            </div>
+                                          </div>
+                                        </div>
+                                        {order.coupon_code && (
+                                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-emerald-600 text-white">
+                                            <Tag className="w-3 h-3" />
+                                            {order.coupon_code}
+                                          </span>
+                                        )}
+                                      </div>
+                                    )}
+
                                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                                       <div>
                                         <h4 className="text-sm font-bold text-neutral-900 dark:text-white">Order Details</h4>
                                         <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-                                          {items.length} product{items.length === 1 ? '' : 's'} · Order #{order.id.slice(0, 8)}
+                                          {items.length} item{items.length === 1 ? '' : 's'} · Order #{order.id.slice(0, 8)}
                                         </p>
                                       </div>
                                       <div className="text-xs text-neutral-500 dark:text-neutral-400">
@@ -3155,21 +3521,25 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
                                             const quantity = Number(item.quantity) || 0;
                                             const subtotal = price * quantity;
                                             const itemColor = item.color || item.selected_color;
-                                            const itemCategories = Array.isArray(item.products?.category) ? item.products.category.filter((value) => typeof value === 'string' && value.trim()) : typeof item.products?.category === 'string' && item.products.category.trim() ? [item.products.category] : [];
+                                            const itemCategories = Array.isArray(item.products?.category)
+                                              ? item.products.category.filter((value) => typeof value === 'string' && value.trim())
+                                              : typeof item.products?.category === 'string' && item.products.category.trim()
+                                              ? [item.products.category]
+                                              : [];
 
                                             return (
                                               <div
                                                 key={item.id}
                                                 className={`rounded-xl border p-3 sm:p-4 ${
                                                   isGiftItem
-                                                    ? 'bg-emerald-500/5 border-emerald-500/30'
+                                                    ? 'bg-emerald-500/5 border-emerald-500/35'
                                                     : 'bg-white dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800'
                                                 }`}
                                               >
                                                 <div className="flex flex-col sm:flex-row gap-4">
                                                   <div className="shrink-0">
                                                     {isGiftItem && !img ? (
-                                                      <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center">
+                                                      <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-xl bg-emerald-500/15 border border-emerald-500/35 flex items-center justify-center">
                                                         <Gift className="w-9 h-9 text-emerald-600 dark:text-emerald-400" />
                                                       </div>
                                                     ) : img ? (
@@ -3188,7 +3558,7 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
                                                         {isGiftItem ? (
                                                           <div className="flex flex-wrap gap-1.5 mt-1.5">
                                                             <span className="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                                                              Free Gift
+                                                              Eliminator Free Gift
                                                             </span>
                                                           </div>
                                                         ) : itemCategories.length > 0 && (
@@ -3238,7 +3608,7 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
                                         {order.coupon_code && (
                                           <div className="flex justify-between gap-4 text-xs text-neutral-500 dark:text-neutral-400">
                                             <span>Coupon</span>
-                                            <span className="font-medium text-neutral-900 dark:text-white">{order.coupon_code}</span>
+                                            <span className="font-mono font-bold text-sky-600 dark:text-sky-400">{order.coupon_code}</span>
                                           </div>
                                         )}
                                         <div className="flex justify-between items-center gap-4 pt-3 border-t border-neutral-200 dark:border-neutral-800">
@@ -3262,6 +3632,268 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
               </div>
             )}
           </>
+        )}
+
+        {/* GAME REWARDS TAB */}
+        {activeTab === 'rewards' && (
+          <div className="space-y-5">
+            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
+              <div>
+                <h2 className="text-xl font-bold flex items-center gap-2">
+                  <Trophy className="w-5 h-5 text-amber-500" />
+                  <span>public.paddock_rewards</span>
+                </h2>
+                <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+                  One-time Polybag gift &amp; GAME10 coupon controls. Reset any player or mark rewards manually at any time.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <button
+                  type="button"
+                  onClick={fetchRewards}
+                  disabled={loadingRewards}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-xs font-semibold text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${loadingRewards ? 'animate-spin' : ''}`} />
+                  Refresh
+                </button>
+                <div className="relative flex-1 sm:w-72">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-400 pointer-events-none" />
+                  <input
+                    type="search"
+                    value={rewardSearch}
+                    onChange={(e) => setRewardSearch(e.target.value)}
+                    placeholder="Search email, user ID, order ID..."
+                    className="w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg pl-9 pr-3 py-2 text-base sm:text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-neutral-400 dark:focus:border-neutral-700"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Filter Pills */}
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  { id: 'all', label: `All Players (${rewards.length})` },
+                  {
+                    id: 'unclaimed',
+                    label: `Unclaimed Rewards (${rewards.filter((r) => (r.paddock_wins >= 10 && !r.polybag_claimed) || (r.paddock_wins >= 20 && !r.coupon_claimed)).length})`,
+                  },
+                  {
+                    id: 'claimed',
+                    label: `Claimed (${rewards.filter((r) => r.polybag_claimed || r.coupon_claimed).length})`,
+                  },
+                  {
+                    id: 'lv20',
+                    label: `LV 20 Cleared (${rewards.filter((r) => r.paddock_wins >= 20).length})`,
+                  },
+                ] as const
+              ).map((pill) => (
+                <button
+                  key={pill.id}
+                  type="button"
+                  onClick={() => setRewardFilter(pill.id)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+                    rewardFilter === pill.id
+                      ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-950'
+                      : 'bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 border border-neutral-200 dark:border-neutral-800 hover:text-neutral-900 dark:hover:text-white'
+                  }`}
+                >
+                  {pill.label}
+                </button>
+              ))}
+            </div>
+
+            {loadingRewards ? (
+              <div className="p-12 flex justify-center text-neutral-500 dark:text-neutral-400">
+                <Loader2 className="w-6 h-6 animate-spin mr-2" /> Loading Game Rewards...
+              </div>
+            ) : (
+              <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden shadow-sm">
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[1060px] text-left text-sm">
+                    <thead className="bg-neutral-50 dark:bg-neutral-950 border-b border-neutral-200 dark:border-neutral-800 text-neutral-500 dark:text-neutral-400">
+                      <tr>
+                        <th className="p-4 font-medium min-w-[230px]">Player</th>
+                        <th className="p-4 font-medium min-w-[150px]">Level Progress</th>
+                        <th className="p-4 font-medium min-w-[220px]">Polybag Gift (LV 10 / 15)</th>
+                        <th className="p-4 font-medium min-w-[210px]">GAME10 Coupon (LV 20)</th>
+                        <th className="p-4 font-medium text-right min-w-[220px]">Controls</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                      {filteredRewards.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="p-10 text-center text-sm text-neutral-500 dark:text-neutral-400">
+                            No player reward records match your filter.
+                          </td>
+                        </tr>
+                      ) : filteredRewards.map((row) => {
+                        const isBusy = updatingRewardUserId === row.user_id;
+                        const eligiblePolybagQty =
+                          row.paddock_wins >= 15 ? 2 : row.paddock_wins >= 10 ? 1 : 0;
+                        const eligibleCoupon = row.paddock_wins >= 20;
+
+                        return (
+                          <tr key={row.user_id} className="hover:bg-neutral-50/50 dark:hover:bg-neutral-800/50 transition-colors">
+                            <td className="p-4">
+                              <div className="font-semibold text-neutral-900 dark:text-white break-all">
+                                {row.email || 'No email'}
+                              </div>
+                              <div className="text-[11px] font-mono text-neutral-400 dark:text-neutral-500 mt-0.5">
+                                {row.user_id.slice(0, 12)}...
+                              </div>
+                            </td>
+
+                            <td className="p-4">
+                              <div className="flex items-center gap-2">
+                                <select
+                                  disabled={isBusy}
+                                  value={row.paddock_wins}
+                                  onChange={(e) => handleChangePlayerWins(row, Number(e.target.value))}
+                                  className="bg-neutral-100 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold text-neutral-900 dark:text-white focus:outline-none cursor-pointer"
+                                >
+                                  {Array.from({ length: 21 }, (_, lv) => (
+                                    <option key={lv} value={lv}>
+                                      LV {lv}/20
+                                    </option>
+                                  ))}
+                                </select>
+                                {row.paddock_wins >= 20 && (
+                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                                    MAX
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+
+                            <td className="p-4">
+                              {row.polybag_claimed ? (
+                                <div className="space-y-1">
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-neutral-200 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300">
+                                    <Check className="w-3.5 h-3.5 text-emerald-500" />
+                                    SENT ({row.polybag_claimed_qty || 1}×)
+                                  </span>
+                                  <div className="flex items-center gap-2 text-[11px] text-neutral-500">
+                                    {row.polybag_claimed_order_id ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => jumpToOrderDetails(row.polybag_claimed_order_id!)}
+                                        className="font-mono text-sky-600 dark:text-sky-400 hover:underline"
+                                      >
+                                        Order #{row.polybag_claimed_order_id.slice(0, 8)}
+                                      </button>
+                                    ) : (
+                                      <span>Manual</span>
+                                    )}
+                                    {row.polybag_claimed_at && (
+                                      <span>· {new Date(row.polybag_claimed_at).toLocaleDateString()}</span>
+                                    )}
+                                  </div>
+                                </div>
+                              ) : eligiblePolybagQty > 0 ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                                  <Gift className="w-3.5 h-3.5" />
+                                  READY ({eligiblePolybagQty}× UNCLAIMED)
+                                </span>
+                              ) : (
+                                <span className="text-xs text-neutral-400 dark:text-neutral-500">
+                                  Locked (Need LV 10)
+                                </span>
+                              )}
+                            </td>
+
+                            <td className="p-4">
+                              {row.coupon_claimed ? (
+                                <div className="space-y-1">
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-neutral-200 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300">
+                                    <Check className="w-3.5 h-3.5 text-emerald-500" />
+                                    USED (GAME10)
+                                  </span>
+                                  <div className="flex items-center gap-2 text-[11px] text-neutral-500">
+                                    {row.coupon_claimed_order_id ? (
+                                      <button
+                                        type="button"
+                                        onClick={() => jumpToOrderDetails(row.coupon_claimed_order_id!)}
+                                        className="font-mono text-sky-600 dark:text-sky-400 hover:underline"
+                                      >
+                                        Order #{row.coupon_claimed_order_id.slice(0, 8)}
+                                      </button>
+                                    ) : (
+                                      <span>Manual</span>
+                                    )}
+                                    {row.coupon_claimed_at && (
+                                      <span>· {new Date(row.coupon_claimed_at).toLocaleDateString()}</span>
+                                    )}
+                                  </div>
+                                </div>
+                              ) : eligibleCoupon ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-sky-500/15 text-sky-600 dark:text-sky-400 border border-sky-500/30">
+                                  <Tag className="w-3.5 h-3.5" />
+                                  AVAILABLE (GAME10)
+                                </span>
+                              ) : (
+                                <span className="text-xs text-neutral-400 dark:text-neutral-500">
+                                  Locked (Need LV 20)
+                                </span>
+                              )}
+                            </td>
+
+                            <td className="p-4 text-right whitespace-nowrap">
+                              <div className="flex flex-wrap items-center justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => handleTogglePolybagClaimed(row)}
+                                  className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors disabled:opacity-50 ${
+                                    row.polybag_claimed
+                                      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20'
+                                      : 'bg-neutral-100 dark:bg-neutral-800 border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-neutral-700'
+                                  }`}
+                                >
+                                  {row.polybag_claimed ? 'Reset Gift' : 'Mark Sent'}
+                                </button>
+
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => handleToggleCouponClaimed(row)}
+                                  className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors disabled:opacity-50 ${
+                                    row.coupon_claimed
+                                      ? 'bg-sky-500/10 border-sky-500/30 text-sky-600 dark:text-sky-400 hover:bg-sky-500/20'
+                                      : 'bg-neutral-100 dark:bg-neutral-800 border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-200 dark:hover:bg-neutral-700'
+                                  }`}
+                                >
+                                  {row.coupon_claimed ? 'Reset GAME10' : 'Mark Used'}
+                                </button>
+
+                                {(row.polybag_claimed || row.coupon_claimed) && (
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => handleResetAllRewardsForUser(row)}
+                                    title="Reset both Polybag Gift & GAME10"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors disabled:opacity-50"
+                                  >
+                                    {isBusy ? (
+                                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                    ) : (
+                                      <RotateCcw className="w-3.5 h-3.5" />
+                                    )}
+                                    <span>All</span>
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
         )}
 
         {/* MESSAGES TAB */}
