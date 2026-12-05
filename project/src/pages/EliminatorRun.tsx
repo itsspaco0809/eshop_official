@@ -19,7 +19,6 @@ import {
   CarFront,
   Flame,
   Wind,
-  ChevronsUp,
   AlertTriangle,
 } from 'lucide-react';
 import { useTheme } from '@/lib/theme';
@@ -29,7 +28,7 @@ import { Link } from '@/lib/router';
 import AuthModal from '@/components/AuthModal';
 
 /* =========================================================
-   GITHUB WEBP ASSET CONFIG (0.webp – 19.webp -> Car 1 – Car 20)
+   GITHUB WEBP ASSET CONFIG (0.webp - 19.webp -> Car 1 - Car 20)
    Higher Car # = slightly stronger performance (balanced curve)
    ========================================================= */
 
@@ -99,7 +98,7 @@ const CAR_ROSTER: CarSpec[] = RAW_CARS.map((item, idx) => {
    20-LEVEL DIFFICULTY & MECHANICS CURVE
    - Level 10: 1x Random Polybag Gift (w/ next purchase)
    - Level 15: 2x Random Polybag Gifts (w/ next purchase)
-   - Level 20: 10% Off (GAME10)
+   - Level 20: 10% Off (GAME10 / paddockPromoCode)
    ========================================================= */
 
 interface LevelConfig {
@@ -277,6 +276,18 @@ interface ClassicBomb {
   lane: number;
   y: number;
   exploded: boolean;
+  dodged: boolean;
+}
+
+interface FloatingCallout {
+  text: string;
+  x: number;
+  y: number;
+  borderColor: string;
+  textColor: string;
+  bgColor: string;
+  life: number;
+  maxLife: number;
 }
 
 interface EliminationWave {
@@ -311,6 +322,7 @@ interface SparkParticle {
 
 /* =========================================================
    MINI SVG ICONS FOR "HOW TO PLAY" MECHANICS LEGEND
+   (Updated to match Promo Arcade matte style)
    ========================================================= */
 
 function CanisterLegendSvg({ isGold }: { isGold: boolean }) {
@@ -318,86 +330,90 @@ function CanisterLegendSvg({ isGold }: { isGold: boolean }) {
     <svg viewBox="0 0 36 44" className="w-7 h-8 shrink-0" fill="none">
       <rect
         x="12"
-        y="2"
+        y="3"
         width="12"
-        height="5"
-        rx="2"
-        fill={isGold ? '#dc2626' : '#ef4444'}
-        stroke="#0f172a"
-        strokeWidth="2"
+        height="4.5"
+        rx="1.5"
+        fill="#27272a"
+        stroke="#09090b"
+        strokeWidth="1.6"
       />
       <rect
         x="14"
-        y="7"
+        y="7.5"
         width="8"
-        height="4"
-        rx="1.5"
-        fill={isGold ? '#fef08a' : '#e2e8f0'}
-        stroke="#0f172a"
-        strokeWidth="1.8"
+        height="3.5"
+        rx="1"
+        fill="#a1a1aa"
+        stroke="#09090b"
+        strokeWidth="1.5"
       />
       <rect
         x="8"
         y="11"
         width="20"
         height="29"
-        rx="6"
-        fill={isGold ? '#f59e0b' : '#0ea5e9'}
-        stroke="#0f172a"
-        strokeWidth="2"
+        rx="5"
+        fill={isGold ? '#c9b458' : '#38bdf8'}
+        stroke="#09090b"
+        strokeWidth="1.8"
       />
-      <rect
-        x="11"
-        y="14"
-        width="3"
-        height="21"
-        rx="1.5"
-        fill="rgba(255,255,255,0.45)"
-      />
-      <path
-        d="M20 15L14 23H18.5L16.5 32L23 22H18.5L20 15Z"
-        fill={isGold ? '#ffffff' : '#facc15'}
-        stroke="#0f172a"
-        strokeWidth="1.2"
-        strokeLinejoin="round"
-      />
+      <text
+        x="18"
+        y="28"
+        textAnchor="middle"
+        fill="#09090b"
+        fontSize="8"
+        fontWeight="900"
+        fontFamily="ui-monospace, SFMono-Regular, monospace"
+      >
+        N2O
+      </text>
     </svg>
   );
 }
 
 function BombLegendSvg() {
   return (
-    <svg viewBox="0 0 40 44" className="w-7 h-8 shrink-0" fill="none">
+    <svg viewBox="0 0 42 44" className="w-7 h-8 shrink-0" fill="none">
+      <circle
+        cx="19"
+        cy="26"
+        r="16"
+        stroke="rgba(239, 68, 68, 0.55)"
+        strokeWidth="1.5"
+        strokeDasharray="3 2.5"
+      />
       <rect
-        x="14"
+        x="15"
         y="9"
         width="8"
         height="5"
         rx="1.5"
         fill="#52525b"
         stroke="#09090b"
+        strokeWidth="1.6"
+      />
+      <path
+        d="M19 9C22 4 27 3 30 6"
+        stroke="#d6d3d1"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      <circle cx="31" cy="6" r="3.5" fill="#facc15" />
+      <circle cx="31" cy="6" r="1.8" fill="#ef4444" />
+      <circle
+        cx="19"
+        cy="26"
+        r="11.5"
+        fill="#18181b"
+        stroke="#09090b"
         strokeWidth="1.8"
       />
       <path
-        d="M18 9C21 4 26 3 29 6"
-        stroke="#d6d3d1"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-      />
-      <circle cx="30" cy="6" r="4" fill="#facc15" />
-      <circle cx="30" cy="6" r="2" fill="#ef4444" />
-      <circle
-        cx="18"
-        cy="27"
-        r="13"
-        fill="#18181b"
-        stroke="#09090b"
-        strokeWidth="2"
-      />
-      <path
-        d="M11 21C12.5 18.5 15 17.5 17.5 17.5"
-        stroke="rgba(255,255,255,0.55)"
-        strokeWidth="2"
+        d="M13 21C14.2 19 16.5 18 18.5 18"
+        stroke="rgba(255,255,255,0.45)"
+        strokeWidth="1.8"
         strokeLinecap="round"
       />
     </svg>
@@ -412,30 +428,31 @@ function BoostPadLegendSvg() {
         y="4"
         width="26"
         height="36"
-        rx="7"
-        fill="rgba(6, 182, 212, 0.16)"
-        stroke="#22d3ee"
-        strokeWidth="2"
+        rx="5"
+        fill="#1c2029"
+        stroke="rgba(52, 211, 153, 0.55)"
+        strokeWidth="1.8"
       />
       <path
         d="M12 17L18 11L24 17"
-        stroke="#facc15"
-        strokeWidth="2.6"
+        stroke="#34d399"
+        strokeWidth="2.5"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       <path
         d="M12 25L18 19L24 25"
-        stroke="#22d3ee"
-        strokeWidth="2.4"
+        stroke="#2dd4bf"
+        strokeOpacity="0.8"
+        strokeWidth="2.3"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       <path
         d="M12 33L18 27L24 33"
-        stroke="#22d3ee"
-        strokeOpacity="0.65"
-        strokeWidth="2.2"
+        stroke="#2dd4bf"
+        strokeOpacity="0.45"
+        strokeWidth="2.1"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -497,7 +514,7 @@ function tightCropAlpha(img: HTMLImageElement): HTMLCanvasElement {
 }
 
 /* =========================================================
-   CARTOON NITRO CANISTER CANVAS ICON (CYAN & GOLD)
+   PROMO-STYLE MATTE N2O CANISTER CANVAS ICON (CYAN & GOLD)
    ========================================================= */
 
 function drawNitroCanister(
@@ -507,95 +524,79 @@ function drawNitroCanister(
   time: number,
   isGold: boolean
 ) {
-  const bob = Math.sin(time * 0.006) * 3;
-  const pulse = 0.85 + Math.sin(time * 0.009) * 0.15;
+  const bob = Math.sin(time * 0.006) * 2.5;
+  const pulse = 0.85 + Math.sin(time * 0.008) * 0.15;
 
   ctx.save();
   ctx.translate(x, y + bob);
 
-  const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, isGold ? 32 : 26);
+  // Subtle matte circular halo
+  const haloR = isGold ? 28 : 23;
+  const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, haloR);
   if (isGold) {
-    glow.addColorStop(0, `rgba(250, 204, 21, ${0.58 * pulse})`);
-    glow.addColorStop(1, 'rgba(250, 204, 21, 0)');
+    glow.addColorStop(0, `rgba(212, 185, 76, ${0.42 * pulse})`);
+    glow.addColorStop(1, 'rgba(212, 185, 76, 0)');
   } else {
-    glow.addColorStop(0, `rgba(14, 165, 233, ${0.42 * pulse})`);
-    glow.addColorStop(1, 'rgba(14, 165, 233, 0)');
+    glow.addColorStop(0, `rgba(56, 189, 248, ${0.36 * pulse})`);
+    glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
   }
   ctx.fillStyle = glow;
   ctx.beginPath();
-  ctx.arc(0, 0, isGold ? 32 : 26, 0, Math.PI * 2);
+  ctx.arc(0, 0, haloR, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.rotate(-0.18);
+  ctx.rotate(-0.16);
   if (isGold) {
-    ctx.scale(1.12, 1.12);
+    ctx.scale(1.08, 1.08);
   }
 
-  ctx.fillStyle = isGold ? '#dc2626' : '#ef4444';
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 2;
+  // Cap
+  ctx.fillStyle = '#27272a';
+  ctx.strokeStyle = '#09090b';
+  ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.roundRect(-6, -22, 12, 5, 2);
+  ctx.roundRect(-5.5, -20, 11, 4.5, 1.5);
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = isGold ? '#fef08a' : '#e2e8f0';
+  // Neck
+  ctx.fillStyle = '#a1a1aa';
   ctx.beginPath();
-  ctx.roundRect(-4.5, -17, 9, 5, 1.5);
+  ctx.roundRect(-4, -15.5, 8, 4, 1);
   ctx.fill();
   ctx.stroke();
 
-  const bodyGrad = ctx.createLinearGradient(-11, 0, 11, 0);
-  if (isGold) {
-    bodyGrad.addColorStop(0, '#b45309');
-    bodyGrad.addColorStop(0.35, '#fde047');
-    bodyGrad.addColorStop(0.75, '#f59e0b');
-    bodyGrad.addColorStop(1, '#92400e');
-  } else {
-    bodyGrad.addColorStop(0, '#0284c7');
-    bodyGrad.addColorStop(0.35, '#38bdf8');
-    bodyGrad.addColorStop(0.75, '#0ea5e9');
-    bodyGrad.addColorStop(1, '#0369a1');
-  }
-
-  ctx.fillStyle = bodyGrad;
+  // Matte bottle body
+  ctx.fillStyle = isGold ? '#c9b458' : '#38bdf8';
   ctx.beginPath();
-  ctx.roundRect(-11, -12, 22, 30, 7);
+  ctx.roundRect(-10.5, -11.5, 21, 27, 5.5);
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+  // Subtle vertical sheen
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
   ctx.beginPath();
-  ctx.roundRect(-7.5, -9, 3.5, 22, 2);
+  ctx.roundRect(-7.5, -8.5, 3, 20, 1.5);
   ctx.fill();
 
-  ctx.fillStyle = isGold ? '#ffffff' : '#facc15';
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.moveTo(2, -8);
-  ctx.lineTo(-5, 1);
-  ctx.lineTo(0, 1);
-  ctx.lineTo(-2, 10);
-  ctx.lineTo(6, -1);
-  ctx.lineTo(1, -1);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
+  // Crisp monospace N2O stamp
+  ctx.fillStyle = '#111318';
+  ctx.font = '900 8px ui-monospace, SFMono-Regular, Menlo, monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('N2O', 0, 2);
 
   if (isGold) {
-    ctx.fillStyle = '#0f172a';
-    ctx.font = '900 6.5px Inter, system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('2X', 0, 13.5);
+    ctx.fillStyle = '#111318';
+    ctx.font = '900 6px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.fillText('2X', 0, 10.5);
   }
 
   ctx.restore();
 }
 
 /* =========================================================
-   GLOWING FLOOR BOOST PAD STRIP CANVAS ICON
+   PROMO-STYLE MATTE FLOOR BOOST PAD (TEAL CHEVRONS)
    ========================================================= */
 
 function drawBoostPad(
@@ -605,33 +606,38 @@ function drawBoostPad(
   laneW: number,
   time: number
 ) {
-  const padW = Math.min(laneW * 0.72, 68);
-  const padH = 54;
-  const pulse = 0.7 + Math.sin(time * 0.012) * 0.3;
+  const padW = Math.min(laneW * 0.62, 54);
+  const padH = 66;
 
   ctx.save();
   ctx.translate(x, y);
 
-  ctx.fillStyle = `rgba(6, 182, 212, ${0.18 + pulse * 0.08})`;
-  ctx.strokeStyle = `rgba(34, 211, 238, ${0.65 + pulse * 0.3})`;
-  ctx.lineWidth = 1.8;
+  // Dark matte plate
+  ctx.fillStyle = 'rgba(28, 32, 41, 0.92)';
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.roundRect(-padW / 2, -padH / 2, padW, padH, 10);
+  ctx.roundRect(-padW / 2, -padH / 2, padW, padH, 4);
   ctx.fill();
   ctx.stroke();
 
-  const stepPhase = Math.floor((time * 0.01) % 3);
+  // Animated 3 upward teal chevrons
+  const stepPhase = Math.floor((time * 0.009) % 3);
   for (let i = 0; i < 3; i++) {
-    const cy = 14 - i * 14;
+    const cy = 17 - i * 17;
     const isLit = 2 - i === stepPhase;
-    ctx.strokeStyle = isLit ? '#facc15' : 'rgba(34, 211, 238, 0.75)';
-    ctx.lineWidth = isLit ? 3.2 : 2.2;
+    ctx.strokeStyle = isLit
+      ? '#4ade80'
+      : i === 1
+      ? 'rgba(52, 211, 153, 0.72)'
+      : 'rgba(52, 211, 153, 0.42)';
+    ctx.lineWidth = isLit ? 3.2 : 2.4;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.beginPath();
-    ctx.moveTo(-padW * 0.26, cy + 5);
-    ctx.lineTo(0, cy - 4);
-    ctx.lineTo(padW * 0.26, cy + 5);
+    ctx.moveTo(-padW * 0.27, cy + 5.5);
+    ctx.lineTo(0, cy - 4.5);
+    ctx.lineTo(padW * 0.27, cy + 5.5);
     ctx.stroke();
   }
 
@@ -639,7 +645,7 @@ function drawBoostPad(
 }
 
 /* =========================================================
-   CARTOONISH CLASSIC BLACK BOMB CANVAS ICON
+   PROMO-STYLE MATTE BLACK BOMB WITH DANGER PERIMETER RING
    ========================================================= */
 
 function drawClassicBlackBomb(
@@ -648,70 +654,124 @@ function drawClassicBlackBomb(
   y: number,
   time: number
 ) {
-  const wobble = Math.sin(time * 0.014) * 0.08;
-  const bob = Math.cos(time * 0.008) * 2.5;
+  const wobble = Math.sin(time * 0.012) * 0.06;
+  const bob = Math.cos(time * 0.008) * 2;
+  const ringPulse = 0.85 + Math.sin(time * 0.014) * 0.15;
 
   ctx.save();
   ctx.translate(x, y + bob);
-  ctx.rotate(wobble);
 
-  const aura = ctx.createRadialGradient(0, 2, 4, 0, 2, 26);
-  aura.addColorStop(0, 'rgba(249, 115, 22, 0.28)');
-  aura.addColorStop(1, 'rgba(249, 115, 22, 0)');
+  // Pulsing crimson danger aura + dashed ring
+  const aura = ctx.createRadialGradient(0, 2, 6, 0, 2, 26);
+  aura.addColorStop(0, `rgba(239, 68, 68, ${0.26 * ringPulse})`);
+  aura.addColorStop(1, 'rgba(239, 68, 68, 0)');
   ctx.fillStyle = aura;
   ctx.beginPath();
   ctx.arc(0, 2, 26, 0, Math.PI * 2);
   ctx.fill();
 
+  ctx.save();
+  ctx.strokeStyle = `rgba(239, 68, 68, ${0.52 * ringPulse})`;
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([4, 3]);
+  ctx.beginPath();
+  ctx.arc(0, 2, 21, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.rotate(wobble);
+
+  // Fuse cap
   ctx.fillStyle = '#52525b';
   ctx.strokeStyle = '#09090b';
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 1.8;
   ctx.beginPath();
-  ctx.roundRect(-5, -18, 10, 6, 2);
+  ctx.roundRect(-4.5, -16, 9, 5, 1.5);
   ctx.fill();
   ctx.stroke();
 
+  // Fuse cord
   ctx.strokeStyle = '#d6d3d1';
-  ctx.lineWidth = 2.4;
+  ctx.lineWidth = 2.1;
   ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.moveTo(0, -18);
-  ctx.quadraticCurveTo(8, -26, 13, -22);
+  ctx.moveTo(0, -16);
+  ctx.quadraticCurveTo(7, -23, 12, -20);
   ctx.stroke();
 
+  // Spark
   const sparkScale = 0.8 + Math.sin(time * 0.025) * 0.35;
   ctx.save();
-  ctx.translate(14, -22);
+  ctx.translate(13, -20);
   ctx.scale(sparkScale, sparkScale);
   ctx.fillStyle = '#facc15';
   ctx.beginPath();
-  ctx.arc(0, 0, 4.5, 0, Math.PI * 2);
+  ctx.arc(0, 0, 4, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#ef4444';
   ctx.beginPath();
-  ctx.arc(0, 0, 2.2, 0, Math.PI * 2);
+  ctx.arc(0, 0, 2, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
-  const sphereGrad = ctx.createRadialGradient(-5, -4, 2, 0, 2, 16);
-  sphereGrad.addColorStop(0, '#52525b');
-  sphereGrad.addColorStop(0.45, '#18181b');
+  // Matte black sphere
+  const sphereGrad = ctx.createRadialGradient(-4, -3, 2, 0, 2, 14.5);
+  sphereGrad.addColorStop(0, '#3f3f46');
+  sphereGrad.addColorStop(0.5, '#18181b');
   sphereGrad.addColorStop(1, '#09090b');
 
   ctx.fillStyle = sphereGrad;
   ctx.strokeStyle = '#09090b';
-  ctx.lineWidth = 2.2;
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.arc(0, 2, 15, 0, Math.PI * 2);
+  ctx.arc(0, 2, 13.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-  ctx.lineWidth = 2.2;
+  // Matte highlight arc
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.arc(0, 2, 10.5, -Math.PI * 0.85, -Math.PI * 0.45);
+  ctx.arc(0, 2, 9.5, -Math.PI * 0.85, -Math.PI * 0.45);
   ctx.stroke();
 
+  ctx.restore();
+}
+
+/* =========================================================
+   PROMO-STYLE TACTICAL FLOATING PILL CALLOUT
+   ========================================================= */
+
+function drawTacticalPill(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  text: string,
+  borderColor: string,
+  textColor: string,
+  bgColor = 'rgba(20, 22, 28, 0.92)',
+  alpha = 1
+) {
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+  ctx.font = '800 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+  const metrics = ctx.measureText(text);
+  const padX = 11;
+  const bw = Math.max(88, metrics.width + padX * 2);
+  const bh = 24;
+
+  ctx.fillStyle = bgColor;
+  ctx.strokeStyle = borderColor;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.roundRect(x - bw / 2, y - bh / 2, bw, bh, 5);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = textColor;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x, y + 0.5);
   ctx.restore();
 }
 
@@ -784,6 +844,7 @@ export default function EliminatorRun() {
   const canistersRef = useRef<NitroCanister[]>([]);
   const boostPadsRef = useRef<BoostPad[]>([]);
   const bombsRef = useRef<ClassicBomb[]>([]);
+  const calloutsRef = useRef<FloatingCallout[]>([]);
   const wavesRef = useRef<EliminationWave[]>([]);
   const ghostsRef = useRef<EliminationGhost[]>([]);
   const sparksRef = useRef<SparkParticle[]>([]);
@@ -879,8 +940,6 @@ export default function EliminatorRun() {
     simRef.current.nitro = 0;
     simRef.current.nitroTimer = totalDur;
     simRef.current.shakeTimer = 0.16;
-    simRef.current.bannerText = `NITRO (${totalDur}s)`;
-    simRef.current.bannerTimer = 0.9;
   }, []);
 
   const startRace = useCallback(
@@ -902,11 +961,11 @@ export default function EliminatorRun() {
 
       const shift = cfg.aiForwardShift;
       const aiSlots = [
-        { lane: 2, y: Math.max(0.20, 0.36 - shift) },
-        { lane: 0, y: Math.max(0.22, 0.42 - shift) },
-        { lane: 3, y: Math.max(0.25, 0.48 - shift) },
-        { lane: 1, y: Math.max(0.28, 0.54 - shift) },
-        { lane: 2, y: Math.max(0.32, 0.60 - shift) },
+        { lane: 2, y: Math.max(0.22, 0.36 - shift) },
+        { lane: 0, y: Math.max(0.25, 0.42 - shift) },
+        { lane: 3, y: Math.max(0.28, 0.48 - shift) },
+        { lane: 1, y: Math.max(0.31, 0.54 - shift) },
+        { lane: 2, y: Math.max(0.35, 0.60 - shift) },
       ];
 
       racersRef.current = lineup.map((spec, idx) => {
@@ -961,6 +1020,7 @@ export default function EliminatorRun() {
       canistersRef.current = [];
       boostPadsRef.current = [];
       bombsRef.current = [];
+      calloutsRef.current = [];
       wavesRef.current = [];
       ghostsRef.current = [];
       sparksRef.current = [];
@@ -982,14 +1042,14 @@ export default function EliminatorRun() {
         slowMoTimer: 0,
         shakeTimer: 0,
         bannerText: cfg.hasLaneNarrowing
-          ? `LEVEL ${cfg.level} · WATCH FOR 3-LANE SQUEEZE`
+          ? `LV. ${String(cfg.level).padStart(2, '0')} · 3-LANE SQUEEZE ACTIVE`
           : cfg.hasGoldNitro
-          ? `LEVEL ${cfg.level} · GOLD 2X NITRO & BOMBS`
+          ? `LV. ${String(cfg.level).padStart(2, '0')} · GOLD 2X N2O & BOMBS`
           : cfg.hasBoostPads
-          ? `LEVEL ${cfg.level} · BOOST PADS & BOMBS`
+          ? `LV. ${String(cfg.level).padStart(2, '0')} · BOOST PADS & BOMBS`
           : cfg.hasBombs
-          ? `LEVEL ${cfg.level} · ${cfg.label.toUpperCase()} & BOMBS`
-          : `LEVEL ${cfg.level} · ${cfg.label.toUpperCase()}`,
+          ? `LV. ${String(cfg.level).padStart(2, '0')} · BOMB BLITZ`
+          : `LV. ${String(cfg.level).padStart(2, '0')} · ${cfg.label.toUpperCase()}`,
         bannerTimer: 1.7,
         laneClosed: false,
         laneWarnTimer: 0,
@@ -1037,12 +1097,39 @@ export default function EliminatorRun() {
     let lastTime = performance.now();
     let hudSyncAccum = 0;
 
-    const getTrackMetrics = (w: number, h: number) => {
-      const kerbW = Math.min(14, Math.max(8, Math.floor(w * 0.025)));
-      const trackW = Math.min(w - kerbW * 2 - 12, 480);
+    const getTrackMetrics = (w: number, h: number, isHazardTier: boolean) => {
+      const kerbW = isHazardTier
+        ? Math.min(34, Math.max(20, Math.floor(w * 0.068)))
+        : Math.min(13, Math.max(9, Math.floor(w * 0.024)));
+      const sidePad = isHazardTier ? 8 : 12;
+      const trackW = Math.min(w - kerbW * 2 - sidePad * 2, 460);
       const trackLeft = (w - trackW) / 2;
       const laneW = trackW / TOTAL_LANES;
       return { trackW, trackLeft, laneW, kerbW, h };
+    };
+
+    const pushCallout = (
+      text: string,
+      x: number,
+      y: number,
+      borderColor: string,
+      textColor: string,
+      bgColor = 'rgba(20, 22, 28, 0.94)',
+      duration = 0.95
+    ) => {
+      calloutsRef.current.push({
+        text,
+        x,
+        y,
+        borderColor,
+        textColor,
+        bgColor,
+        life: duration,
+        maxLife: duration,
+      });
+      if (calloutsRef.current.length > 5) {
+        calloutsRef.current.shift();
+      }
     };
 
     const spawnEliminationEffect = (
@@ -1076,7 +1163,7 @@ export default function EliminatorRun() {
         vy: 310,
         roll: racer.roll * 1.6,
         life: 1,
-        targetW: Math.min(laneW * 0.94, 124),
+        targetW: Math.min(laneW * 0.94, 120),
         accent: racer.accent,
         sprite: racer.sprite,
       });
@@ -1128,21 +1215,20 @@ export default function EliminatorRun() {
       w: number,
       h: number,
       accent: string,
-      isDark: boolean,
       isPlayer: boolean
     ) => {
       ctx.save();
       ctx.translate(cx, cy);
 
-      ctx.fillStyle = isDark ? '#171717' : '#f5f5f5';
-      ctx.strokeStyle = isPlayer ? '#0ea5e9' : accent;
+      ctx.fillStyle = '#20232b';
+      ctx.strokeStyle = isPlayer ? '#60a5fa' : accent;
       ctx.lineWidth = isPlayer ? 2.2 : 1.5;
       ctx.beginPath();
       ctx.roundRect(-w / 2, -h / 2, w, h, 8);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = isDark ? '#262626' : '#e5e5e5';
+      ctx.fillStyle = '#2d313c';
       ctx.beginPath();
       ctx.roundRect(-w * 0.34, -h * 0.22, w * 0.68, h * 0.28, 4);
       ctx.fill();
@@ -1155,6 +1241,30 @@ export default function EliminatorRun() {
       ctx.fillRect(w * 0.16, -h * 0.46, w * 0.2, 3);
 
       ctx.restore();
+    };
+
+    const drawTwinExhaustFlames = (
+      ctx: CanvasRenderingContext2D,
+      length: number,
+      primaryColor: string,
+      coreColor: string,
+      jitter: number
+    ) => {
+      const offsets = [-11, 11];
+      offsets.forEach((ox) => {
+        const len = length + (Math.random() - 0.5) * jitter;
+        const grad = ctx.createLinearGradient(ox, 16, ox, 16 + len);
+        grad.addColorStop(0, coreColor);
+        grad.addColorStop(0.45, primaryColor);
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(ox - 4.2, 16);
+        ctx.lineTo(ox + 4.2, 16);
+        ctx.lineTo(ox, 16 + len);
+        ctx.closePath();
+        ctx.fill();
+      });
     };
 
     const tick = (now: number) => {
@@ -1171,7 +1281,7 @@ export default function EliminatorRun() {
       const rect = container.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const cw = Math.max(300, Math.floor(rect.width));
-      const ch = Math.max(380, Math.floor(rect.height));
+      const ch = Math.max(420, Math.floor(rect.height));
 
       if (canvas.width !== cw * dpr || canvas.height !== ch * dpr) {
         canvas.width = cw * dpr;
@@ -1187,42 +1297,47 @@ export default function EliminatorRun() {
       ctx.save();
       ctx.scale(dpr, dpr);
 
-      const isDark = themeRef.current === 'dark';
       const sim = simRef.current;
       const cfg = levelConfigRef.current;
+      const isHazardTier = cfg.level >= 10;
       const dt = sim.slowMoTimer > 0 ? rawDt * 0.4 : rawDt;
       if (sim.slowMoTimer > 0) sim.slowMoTimer = Math.max(0, sim.slowMoTimer - rawDt);
       if (sim.shakeTimer > 0) sim.shakeTimer = Math.max(0, sim.shakeTimer - rawDt);
       if (sim.bannerTimer > 0) sim.bannerTimer = Math.max(0, sim.bannerTimer - rawDt);
 
-      const { trackW, trackLeft, laneW, kerbW } = getTrackMetrics(cw, ch);
+      const { trackW, trackLeft, laneW, kerbW } = getTrackMetrics(
+        cw,
+        ch,
+        isHazardTier
+      );
 
       if (sim.shakeTimer > 0) {
-        const mag = sim.shakeTimer * 12;
+        const mag = sim.shakeTimer * 11;
         ctx.translate(
           (Math.random() - 0.5) * mag,
           (Math.random() - 0.5) * mag
         );
       }
 
-      // 1. Background & Track Surface
-      ctx.fillStyle = isDark ? '#0d0e11' : '#f4f4f6';
+      // 1. Matte Racing Tarmac Surface (Promo Arcade Look)
+      ctx.fillStyle = '#111318';
       ctx.fillRect(0, 0, cw, ch);
 
-      const roadGrad = ctx.createLinearGradient(trackLeft, 0, trackLeft + trackW, 0);
-      if (isDark) {
-        roadGrad.addColorStop(0, '#141518');
-        roadGrad.addColorStop(0.5, '#191b20');
-        roadGrad.addColorStop(1, '#141518');
-      } else {
-        roadGrad.addColorStop(0, '#f4f4f6');
-        roadGrad.addColorStop(0.5, '#ffffff');
-        roadGrad.addColorStop(1, '#f4f4f6');
-      }
+      const roadGrad = ctx.createLinearGradient(
+        trackLeft,
+        0,
+        trackLeft + trackW,
+        0
+      );
+      roadGrad.addColorStop(0, '#181a20');
+      roadGrad.addColorStop(0.5, '#1e2128');
+      roadGrad.addColorStop(1, '#181a20');
       ctx.fillStyle = roadGrad;
       ctx.fillRect(trackLeft, 0, trackW, ch);
 
-      const scrollSpeed = sim.nitroTimer > 0 ? cfg.scrollSpeed + 220 : cfg.scrollSpeed;
+      const scrollSpeed =
+        sim.nitroTimer > 0 ? cfg.scrollSpeed + 220 : cfg.scrollSpeed;
+
       if (statusRef.current === 'playing') {
         sim.elapsed += dt;
         sim.scrollDist += scrollSpeed * dt;
@@ -1305,6 +1420,7 @@ export default function EliminatorRun() {
                 lane: bLane,
                 y: -50,
                 exploded: false,
+                dodged: false,
               });
             });
           }
@@ -1344,6 +1460,7 @@ export default function EliminatorRun() {
               lane: finalLane,
               y: -40,
               exploded: false,
+              dodged: false,
             });
           }
         }
@@ -1358,7 +1475,9 @@ export default function EliminatorRun() {
         boostPadsRef.current.forEach((p) => {
           p.y += scrollSpeed * dt;
         });
-        boostPadsRef.current = boostPadsRef.current.filter((p) => p.y < ch + 80);
+        boostPadsRef.current = boostPadsRef.current.filter(
+          (p) => p.y < ch + 80
+        );
 
         bombsRef.current.forEach((b) => {
           b.y += scrollSpeed * dt;
@@ -1385,7 +1504,10 @@ export default function EliminatorRun() {
 
           if (sim.drafting && sim.nitroTimer <= 0) {
             const chargeMult = 1 + perf * 0.15;
-            sim.nitro = Math.min(100, sim.nitro + cfg.draftChargeRate * chargeMult * dt);
+            sim.nitro = Math.min(
+              100,
+              sim.nitro + cfg.draftChargeRate * chargeMult * dt
+            );
             if (player.slowTimer <= 0) {
               player.vy -= (0.34 + perf * 0.05) * dt;
             }
@@ -1456,18 +1578,25 @@ export default function EliminatorRun() {
 
               if (nearCan && Math.random() < 0.45) {
                 const step = Math.sign(nearCan.lane - r.lane);
-                r.lane = Math.max(0, Math.min(openLaneCount - 1, r.lane + step));
+                r.lane = Math.max(
+                  0,
+                  Math.min(openLaneCount - 1, r.lane + step)
+                );
                 r.roll = (r.lane - r.x) * 0.055;
               } else if (Math.random() < cfg.aiWeaveChance) {
                 const delta = Math.random() < 0.5 ? -1 : 1;
-                r.lane = Math.max(0, Math.min(openLaneCount - 1, r.lane + delta));
+                r.lane = Math.max(
+                  0,
+                  Math.min(openLaneCount - 1, r.lane + delta)
+                );
                 r.roll = (r.lane - r.x) * 0.055;
               }
             }
 
             const targetY =
               r.aiBaseY +
-              Math.sin(sim.elapsed * (1.0 + cfg.level * 0.06) + r.aiPhase) * 0.08;
+              Math.sin(sim.elapsed * (1.0 + cfg.level * 0.06) + r.aiPhase) *
+                0.08;
             r.vy += (targetY - r.y) * cfg.aiSurgeStrength * dt;
           }
 
@@ -1485,10 +1614,13 @@ export default function EliminatorRun() {
                   sim.nitro = Math.min(100, sim.nitro + gain);
                   r.slowTimer = 0;
                   r.vy -= c.isGold ? 0.36 : 0.25;
-                  if (c.isGold) {
-                    sim.bannerText = 'GOLD N2O · +85% NITRO';
-                    sim.bannerTimer = 1.0;
-                  }
+                  pushCallout(
+                    c.isGold ? 'GOLD N2O +85%' : '+40% NITRO',
+                    Math.min(trackLeft + trackW - 62, Math.max(trackLeft + 62, rx)),
+                    ry - 46,
+                    c.isGold ? '#eab308' : '#38bdf8',
+                    c.isGold ? '#fde047' : '#7dd3fc'
+                  );
                 } else {
                   r.slowTimer = 0;
                   r.vy -= c.isGold ? 0.22 : 0.14;
@@ -1509,6 +1641,15 @@ export default function EliminatorRun() {
                 r.slowTimer = 0;
                 r.boostPadTimer = 0.55;
                 r.vy = Math.min(r.vy, -0.28);
+                if (r.isPlayer) {
+                  pushCallout(
+                    'BOOST PAD >>>',
+                    Math.min(trackLeft + trackW - 66, Math.max(trackLeft + 66, rx)),
+                    ry - 48,
+                    '#34d399',
+                    '#6ee7b7'
+                  );
+                }
               }
             }
           }
@@ -1535,12 +1676,31 @@ export default function EliminatorRun() {
 
                 if (r.isPlayer) {
                   sim.shakeTimer = 0.18;
-                  sim.bannerText = isBoosting
-                    ? 'NITRO DEFLECTED BOMB!'
-                    : 'BOMB HIT · BOOST TO RECOVER';
-                  sim.bannerTimer = 1.0;
+                  pushCallout(
+                    isBoosting ? 'NITRO DEFLECTED!' : 'BOMB HIT · SLOWED',
+                    Math.min(trackLeft + trackW - 72, Math.max(trackLeft + 72, rx)),
+                    ry - 48,
+                    '#f97316',
+                    '#fdba74'
+                  );
                 }
                 spawnBombBlast(bx, b.y, laneW);
+              } else if (
+                r.isPlayer &&
+                !b.dodged &&
+                b.y > ry + 36 &&
+                Math.abs(b.lane - Math.round(r.x)) === 1
+              ) {
+                b.dodged = true;
+                pushCallout(
+                  'BOMB DODGED!',
+                  Math.min(trackLeft + trackW - 64, Math.max(trackLeft + 64, rx)),
+                  ry - 48,
+                  '#ef4444',
+                  '#fca5a5',
+                  'rgba(32, 18, 20, 0.94)',
+                  0.85
+                );
               }
             }
           }
@@ -1548,12 +1708,12 @@ export default function EliminatorRun() {
           r.y += r.vy * dt;
           r.vy *= Math.pow(0.18, dt);
 
-          if (r.y < 0.14) {
-            r.y = 0.14;
+          if (r.y < 0.19) {
+            r.y = 0.19;
             r.vy = Math.max(0, r.vy);
           }
-          if (r.y > 0.84) {
-            r.y = 0.84;
+          if (r.y > 0.82) {
+            r.y = 0.82;
             r.vy = Math.min(0, r.vy);
           }
         });
@@ -1616,8 +1776,8 @@ export default function EliminatorRun() {
         sim.scrollDist += 150 * rawDt;
       }
 
-      // 2. Smooth, flicker-free red/white kerbs
-      const kerbSegH = 36;
+      // 2. Dynamic Kerbs: Red/White (LV 1-9) -> Bold Yellow/Black Hazard Shoulders (LV 10+)
+      const kerbSegH = isHazardTier ? 34 : 30;
       const drawKerbStrip = (stripX: number) => {
         ctx.save();
         ctx.beginPath();
@@ -1629,12 +1789,11 @@ export default function EliminatorRun() {
 
         for (let idx = firstIdx; idx <= lastIdx; idx++) {
           const segTop = idx * kerbSegH + sim.scrollDist;
-          ctx.fillStyle =
-            Math.abs(idx) % 2 === 0
-              ? '#ef4444'
-              : isDark
-              ? '#e4e4e7'
-              : '#ffffff';
+          if (isHazardTier) {
+            ctx.fillStyle = Math.abs(idx) % 2 === 0 ? '#b89a34' : '#181a1f';
+          } else {
+            ctx.fillStyle = Math.abs(idx) % 2 === 0 ? '#a83c3c' : '#d4d4d8';
+          }
           ctx.fillRect(stripX, segTop, kerbW, kerbSegH + 0.5);
         }
         ctx.restore();
@@ -1649,12 +1808,12 @@ export default function EliminatorRun() {
         const blink = Math.floor(now / 120) % 2 === 0;
         ctx.save();
         ctx.fillStyle = blink
-          ? 'rgba(245, 158, 11, 0.22)'
+          ? 'rgba(234, 179, 8, 0.22)'
           : 'rgba(239, 68, 68, 0.12)';
         ctx.fillRect(lane4Left, 0, laneW, ch);
 
-        ctx.fillStyle = '#f59e0b';
-        ctx.font = '800 10px Inter, system-ui, sans-serif';
+        ctx.fillStyle = '#eab308';
+        ctx.font = '800 10px ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.textAlign = 'center';
         ctx.fillText('CLOSING', lane4Left + laneW / 2, ch * 0.45);
         ctx.restore();
@@ -1664,21 +1823,25 @@ export default function EliminatorRun() {
         ctx.rect(lane4Left, 0, laneW, ch);
         ctx.clip();
 
-        ctx.fillStyle = isDark ? 'rgba(24, 24, 27, 0.92)' : 'rgba(228, 228, 231, 0.92)';
+        ctx.fillStyle = 'rgba(20, 22, 27, 0.94)';
         ctx.fillRect(lane4Left, 0, laneW, ch);
 
-        ctx.strokeStyle = 'rgba(239, 68, 68, 0.35)';
-        ctx.lineWidth = 8;
+        ctx.strokeStyle = 'rgba(184, 154, 52, 0.35)';
+        ctx.lineWidth = 10;
         const stripeStep = 28;
         const offset = sim.scrollDist % stripeStep;
-        for (let y = -laneW - stripeStep + offset; y < ch + laneW; y += stripeStep) {
+        for (
+          let y = -laneW - stripeStep + offset;
+          y < ch + laneW;
+          y += stripeStep
+        ) {
           ctx.beginPath();
           ctx.moveTo(lane4Left - 10, y);
           ctx.lineTo(lane4Left + laneW + 10, y + laneW);
           ctx.stroke();
         }
 
-        ctx.strokeStyle = '#ef4444';
+        ctx.strokeStyle = '#c9a635';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(lane4Left, 0);
@@ -1688,21 +1851,26 @@ export default function EliminatorRun() {
         ctx.restore();
       }
 
-      ctx.strokeStyle = isDark ? '#2e323b' : '#d4d4d8';
+      // Crisp track side edge lines
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
       ctx.lineWidth = 1.5;
-      ctx.strokeRect(trackLeft, 0, trackW, ch);
+      ctx.beginPath();
+      ctx.moveTo(trackLeft, 0);
+      ctx.lineTo(trackLeft, ch);
+      ctx.moveTo(trackLeft + trackW, 0);
+      ctx.lineTo(trackLeft + trackW, ch);
+      ctx.stroke();
 
-      const dashPeriod = 40;
+      // Subtle dashed lane dividers
+      const dashPeriod = 44;
       const dashOffset = sim.scrollDist % dashPeriod;
       const dividerCount = sim.laneClosed ? 2 : TOTAL_LANES - 1;
       for (let i = 1; i <= dividerCount; i++) {
         const lx = trackLeft + i * laneW;
         ctx.save();
-        ctx.strokeStyle = isDark
-          ? 'rgba(255,255,255,0.14)'
-          : 'rgba(24,24,27,0.14)';
-        ctx.lineWidth = 2;
-        ctx.setLineDash([20, 20]);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([18, 26]);
         ctx.lineDashOffset = -dashOffset;
         ctx.beginPath();
         ctx.moveTo(lx, 0);
@@ -1711,35 +1879,93 @@ export default function EliminatorRun() {
         ctx.restore();
       }
 
-      // 4. Elimination Zone
+      // Nitro Overdrive vertical golden speed streaks along track edges
+      if (sim.nitroTimer > 0 && statusRef.current === 'playing') {
+        ctx.save();
+        const edgeGrad = ctx.createLinearGradient(
+          trackLeft,
+          0,
+          trackLeft + trackW,
+          0
+        );
+        edgeGrad.addColorStop(0, 'rgba(202, 166, 53, 0.14)');
+        edgeGrad.addColorStop(0.18, 'rgba(202, 166, 53, 0)');
+        edgeGrad.addColorStop(0.82, 'rgba(202, 166, 53, 0)');
+        edgeGrad.addColorStop(1, 'rgba(202, 166, 53, 0.14)');
+        ctx.fillStyle = edgeGrad;
+        ctx.fillRect(trackLeft, 0, trackW, ch);
+
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.25)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([34, 48]);
+        ctx.lineDashOffset = -(sim.scrollDist * 1.45) % 82;
+        ctx.beginPath();
+        ctx.moveTo(trackLeft + 10, 0);
+        ctx.lineTo(trackLeft + 10, ch);
+        ctx.moveTo(trackLeft + trackW - 10, 0);
+        ctx.lineTo(trackLeft + trackW - 10, ch);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 4. Promo-Style Elimination Zone (Diagonal Hazard Stripes + Centered Tactical Pill)
       const aliveNow = racersRef.current.filter((r) => r.alive);
       const sortedNow = [...aliveNow].sort((a, b) => a.y - b.y);
       const lastPlace = sortedNow[sortedNow.length - 1];
-      const urgency = 1 - Math.max(0, Math.min(1, sim.elimTimer / cfg.elimInterval));
-      const zoneTop = ch * (0.91 - urgency * 0.13);
+      const urgency =
+        1 - Math.max(0, Math.min(1, sim.elimTimer / cfg.elimInterval));
+      const zoneTop = ch * (0.89 - urgency * 0.14);
 
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(trackLeft, zoneTop, trackW, ch - zoneTop);
+      ctx.clip();
+
+      // Matte warm crimson fill
       const zoneGrad = ctx.createLinearGradient(0, zoneTop, 0, ch);
-      zoneGrad.addColorStop(0, 'rgba(239, 68, 68, 0.30)');
-      zoneGrad.addColorStop(1, 'rgba(239, 68, 68, 0.07)');
+      zoneGrad.addColorStop(0, 'rgba(154, 66, 58, 0.88)');
+      zoneGrad.addColorStop(1, 'rgba(116, 48, 43, 0.92)');
       ctx.fillStyle = zoneGrad;
       ctx.fillRect(trackLeft, zoneTop, trackW, ch - zoneTop);
 
-      ctx.strokeStyle = '#ef4444';
+      // 45-degree diagonal hazard stripes
+      ctx.strokeStyle = 'rgba(209, 108, 96, 0.28)';
+      ctx.lineWidth = 13;
+      const diagStep = 28;
+      const diagShift = (now * 0.03) % diagStep;
+      for (
+        let x = trackLeft - (ch - zoneTop) - diagStep + diagShift;
+        x < trackLeft + trackW + diagStep;
+        x += diagStep
+      ) {
+        ctx.beginPath();
+        ctx.moveTo(x, ch + 10);
+        ctx.lineTo(x + (ch - zoneTop) + 20, zoneTop - 10);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Crisp crimson top border line
+      ctx.strokeStyle = sim.elimTimer <= 2.2 ? '#f87171' : '#dc544a';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(trackLeft, zoneTop);
       ctx.lineTo(trackLeft + trackW, zoneTop);
       ctx.stroke();
 
-      ctx.fillStyle = '#ef4444';
-      ctx.font = '800 10px Inter, system-ui, sans-serif';
-      ctx.textAlign = 'left';
-      ctx.fillText('ELIMINATION ZONE', trackLeft + 10, zoneTop + 15);
-      ctx.textAlign = 'right';
-      ctx.fillText(
-        `0${Math.max(0, sim.elimTimer).toFixed(1)}s`,
-        trackLeft + trackW - 10,
-        zoneTop + 15
+      // Centered dark pill straddling the Elimination Zone border
+      const zoneLabel = `▲ ELIMINATION ZONE · 0${Math.max(
+        0,
+        sim.elimTimer
+      ).toFixed(1)}s ▲`;
+      drawTacticalPill(
+        ctx,
+        trackLeft + trackW / 2,
+        zoneTop,
+        zoneLabel,
+        sim.elimTimer <= 2.2 ? '#f87171' : '#525763',
+        sim.elimTimer <= 2.2 ? '#fecaca' : '#e4e4e7',
+        '#1a1c22'
       );
 
       // 5. Glowing Floor Boost Pads
@@ -1749,14 +1975,14 @@ export default function EliminatorRun() {
         drawBoostPad(ctx, px, p.y, laneW, now);
       });
 
-      // 6. Cartoon Nitro Canisters (Cyan & Gold)
+      // 6. Matte N2O Canisters (Cyan & Gold)
       canistersRef.current.forEach((c) => {
         if (sim.laneClosed && c.lane >= 3) return;
         const cx = trackLeft + (c.lane + 0.5) * laneW;
         drawNitroCanister(ctx, cx, c.y, now, c.isGold);
       });
 
-      // 7. Cartoonish Classic Black Bombs
+      // 7. Matte Classic Black Bombs
       bombsRef.current.forEach((b) => {
         if (sim.laneClosed && b.lane >= 3) return;
         const bx = trackLeft + (b.lane + 0.5) * laneW;
@@ -1769,15 +1995,15 @@ export default function EliminatorRun() {
         const px = trackLeft + (player.x + 0.5) * laneW;
         const py = player.y * ch;
         ctx.save();
-        ctx.strokeStyle = 'rgba(14, 165, 233, 0.75)';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(96, 165, 250, 0.72)';
+        ctx.lineWidth = 1.8;
         ctx.setLineDash([10, 10]);
         ctx.lineDashOffset = -(dashOffset * 1.6);
         ctx.beginPath();
-        ctx.moveTo(px - 16, py - 82);
-        ctx.lineTo(px - 16, py - 10);
-        ctx.moveTo(px + 16, py - 82);
-        ctx.lineTo(px + 16, py - 10);
+        ctx.moveTo(px - 17, py - 86);
+        ctx.lineTo(px - 17, py - 14);
+        ctx.moveTo(px + 17, py - 86);
+        ctx.lineTo(px + 17, py - 14);
         ctx.stroke();
         ctx.restore();
       }
@@ -1810,7 +2036,6 @@ export default function EliminatorRun() {
               g.targetW * 0.56,
               g.targetW * 0.92,
               g.accent,
-              isDark,
               false
             );
           }
@@ -1822,66 +2047,71 @@ export default function EliminatorRun() {
       });
       ghostsRef.current = ghostsRef.current.filter((g) => g.life > 0);
 
-      // 10. Racers
+      // 10. Racers (with Promo Twin Exhaust Afterburners!)
       sortedNow.forEach((r) => {
         const cx = trackLeft + (r.x + 0.5) * laneW;
         const cy = r.y * ch;
-        const isLast = lastPlace && r.id === lastPlace.id && aliveNow.length > 1;
+        const isLast =
+          lastPlace && r.id === lastPlace.id && aliveNow.length > 1;
 
         ctx.save();
         ctx.translate(cx, cy);
         ctx.rotate(r.roll);
 
-        if (r.isPlayer && sim.nitroTimer > 0) {
-          const flameGrad = ctx.createLinearGradient(0, 22, 0, 82);
-          flameGrad.addColorStop(0, 'rgba(56, 189, 248, 0.92)');
-          flameGrad.addColorStop(1, 'rgba(56, 189, 248, 0)');
-          ctx.fillStyle = flameGrad;
-          ctx.beginPath();
-          ctx.moveTo(-15, 22);
-          ctx.lineTo(15, 22);
-          ctx.lineTo(0, 80 + Math.random() * 16);
-          ctx.closePath();
-          ctx.fill();
-        } else if (r.boostPadTimer > 0) {
-          const padFlame = ctx.createLinearGradient(0, 22, 0, 64);
-          padFlame.addColorStop(0, 'rgba(250, 204, 21, 0.88)');
-          padFlame.addColorStop(1, 'rgba(34, 211, 238, 0)');
-          ctx.fillStyle = padFlame;
-          ctx.beginPath();
-          ctx.moveTo(-12, 22);
-          ctx.lineTo(12, 22);
-          ctx.lineTo(0, 62 + Math.random() * 12);
-          ctx.closePath();
-          ctx.fill();
+        // Twin exhaust flames for Player (just like the promo video!)
+        if (r.isPlayer && statusRef.current === 'playing') {
+          if (sim.nitroTimer > 0) {
+            drawTwinExhaustFlames(
+              ctx,
+              58,
+              'rgba(234, 179, 8, 0.92)',
+              'rgba(254, 249, 195, 0.95)',
+              14
+            );
+          } else if (r.boostPadTimer > 0) {
+            drawTwinExhaustFlames(
+              ctx,
+              46,
+              'rgba(52, 211, 153, 0.88)',
+              'rgba(209, 250, 229, 0.92)',
+              10
+            );
+          } else if (r.slowTimer <= 0) {
+            drawTwinExhaustFlames(
+              ctx,
+              30,
+              'rgba(202, 160, 62, 0.72)',
+              'rgba(253, 230, 138, 0.85)',
+              7
+            );
+          }
+        } else if (!r.isPlayer && r.aiNitroTimer > 0) {
+          drawTwinExhaustFlames(
+            ctx,
+            46,
+            'rgba(249, 115, 22, 0.88)',
+            'rgba(254, 215, 170, 0.9)',
+            10
+          );
         }
 
-        if (!r.isPlayer && r.aiNitroTimer > 0) {
-          const bossFlame = ctx.createLinearGradient(0, 22, 0, 76);
-          bossFlame.addColorStop(0, 'rgba(249, 115, 22, 0.92)');
-          bossFlame.addColorStop(0.5, 'rgba(239, 68, 68, 0.58)');
-          bossFlame.addColorStop(1, 'rgba(239, 68, 68, 0)');
-          ctx.fillStyle = bossFlame;
-          ctx.beginPath();
-          ctx.moveTo(-14, 22);
-          ctx.lineTo(14, 22);
-          ctx.lineTo(0, 74 + Math.random() * 14);
-          ctx.closePath();
-          ctx.fill();
-        }
-
-        ctx.fillStyle = isDark ? 'rgba(0,0,0,0.58)' : 'rgba(0,0,0,0.18)';
+        // Ground contact shadow
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.56)';
         ctx.beginPath();
-        ctx.ellipse(0, 22, laneW * 0.39, 12, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 20, laneW * 0.37, 11, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        const targetW = Math.min(laneW * 0.94, 124);
+        const targetW = Math.min(laneW * 0.92, 118);
 
         if (r.sprite) {
           const ratio = r.sprite.height / r.sprite.width;
           const targetH = targetW * ratio;
 
-          if (isLast && sim.elimTimer < 2.5 && Math.floor(now / 70) % 2 === 0) {
+          if (
+            isLast &&
+            sim.elimTimer < 2.5 &&
+            Math.floor(now / 70) % 2 === 0
+          ) {
             ctx.globalAlpha = 0.82;
             ctx.drawImage(
               r.sprite,
@@ -1908,39 +2138,79 @@ export default function EliminatorRun() {
             targetW * 0.58,
             targetW * 0.94,
             r.accent,
-            isDark,
             r.isPlayer
           );
         }
 
+        // Clean minimal micro-tags (non-cluttered)
         if (r.slowTimer > 0) {
-          ctx.fillStyle = '#f97316';
-          ctx.font = '800 9px Inter, system-ui, sans-serif';
+          ctx.fillStyle = '#fb923c';
+          ctx.font = '800 9px ui-monospace, SFMono-Regular, Menlo, monospace';
           ctx.textAlign = 'center';
-          ctx.fillText('SLOWED', 0, -targetW * 0.52);
-        } else if (r.isPlayer) {
-          ctx.fillStyle = sim.nitro >= 100 ? '#38bdf8' : '#0ea5e9';
-          ctx.font = '800 9px Inter, system-ui, sans-serif';
+          ctx.fillText('SLOWED', 0, -targetW * 0.48);
+        } else if (r.isPlayer && sim.nitro >= 100 && sim.nitroTimer <= 0) {
+          ctx.fillStyle = '#facc15';
+          ctx.font = '800 9px ui-monospace, SFMono-Regular, Menlo, monospace';
           ctx.textAlign = 'center';
-          ctx.fillText(
-            sim.nitro >= 100 ? 'NITRO READY' : 'YOU',
-            0,
-            -targetW * 0.52
-          );
-        } else if (r.aiNitroTimer > 0) {
-          ctx.fillStyle = '#f97316';
-          ctx.font = '800 9px Inter, system-ui, sans-serif';
+          ctx.fillText('NITRO READY', 0, -targetW * 0.48);
+        } else if (!r.isPlayer && r.aiNitroTimer > 0) {
+          ctx.fillStyle = '#fb923c';
+          ctx.font = '800 9px ui-monospace, SFMono-Regular, Menlo, monospace';
           ctx.textAlign = 'center';
-          ctx.fillText('NITRO', 0, -targetW * 0.52);
-        } else if (isLast && sim.elimTimer < 3) {
-          ctx.fillStyle = '#ef4444';
-          ctx.font = '800 9px Inter, system-ui, sans-serif';
+          ctx.fillText('NITRO', 0, -targetW * 0.48);
+        } else if (isLast && sim.elimTimer < 2.6 && !r.isPlayer) {
+          ctx.fillStyle = '#f87171';
+          ctx.font = '800 9px ui-monospace, SFMono-Regular, Menlo, monospace';
           ctx.textAlign = 'center';
-          ctx.fillText('AT RISK', 0, -targetW * 0.52);
+          ctx.fillText('AT RISK', 0, -targetW * 0.48);
         }
 
         ctx.restore();
       });
+
+      // Live DRAFTING +NITRO pill above player (exact promo video style!)
+      if (
+        player &&
+        sim.drafting &&
+        sim.nitroTimer <= 0 &&
+        statusRef.current === 'playing'
+      ) {
+        const px = trackLeft + (player.x + 0.5) * laneW;
+        const py = player.y * ch;
+        const clampedX = Math.min(
+          trackLeft + trackW - 72,
+          Math.max(trackLeft + 72, px)
+        );
+        drawTacticalPill(
+          ctx,
+          clampedX,
+          py - 52,
+          'DRAFTING +NITRO',
+          '#60a5fa',
+          '#dbeafe',
+          'rgba(18, 22, 30, 0.92)'
+        );
+      }
+
+      // Transient Floating Callouts (BOMB DODGED!, BOOST PAD >>>, etc.)
+      calloutsRef.current.forEach((c) => {
+        c.life -= rawDt;
+        c.y -= 18 * rawDt;
+        if (c.life > 0) {
+          const alpha = Math.min(1, c.life / 0.25);
+          drawTacticalPill(
+            ctx,
+            c.x,
+            c.y,
+            c.text,
+            c.borderColor,
+            c.textColor,
+            c.bgColor,
+            alpha
+          );
+        }
+      });
+      calloutsRef.current = calloutsRef.current.filter((c) => c.life > 0);
 
       // 11. Shockwave Rings & Sparks
       wavesRef.current.forEach((w) => {
@@ -1975,26 +2245,146 @@ export default function EliminatorRun() {
       });
       sparksRef.current = sparksRef.current.filter((s) => s.life > 0);
 
-      // 12. Status banner
-      if (sim.bannerTimer > 0 && sim.bannerText) {
-        ctx.save();
-        ctx.globalAlpha = Math.min(1, sim.bannerTimer);
-        ctx.fillStyle = isDark ? 'rgba(10,10,10,0.88)' : 'rgba(255,255,255,0.94)';
-        ctx.strokeStyle = isDark ? '#2e323b' : '#d4d4d8';
-        ctx.lineWidth = 1.2;
-        const bw = 285;
-        const bh = 32;
-        ctx.beginPath();
-        ctx.roundRect(cw / 2 - bw / 2, 18, bw, bh, 999);
-        ctx.fill();
-        ctx.stroke();
+      // 12. Promo-Style In-Canvas Top Telemetry HUD Bar
+      if (statusRef.current === 'playing') {
+        const hudTop = 10;
+        const hudH = 44;
+        const hudPadX = 12;
 
-        ctx.fillStyle = isDark ? '#ffffff' : '#171717';
-        ctx.font = '700 11px Inter, system-ui, sans-serif';
+        // Subtle dark top scrim so HUD stays razor-sharp
+        const topScrim = ctx.createLinearGradient(0, 0, 0, 76);
+        topScrim.addColorStop(0, 'rgba(13, 15, 20, 0.92)');
+        topScrim.addColorStop(0.7, 'rgba(13, 15, 20, 0.65)');
+        topScrim.addColorStop(1, 'rgba(13, 15, 20, 0)');
+        ctx.fillStyle = topScrim;
+        ctx.fillRect(trackLeft, 0, trackW, 76);
+
+        const pIdx = sortedNow.findIndex((r) => r.isPlayer);
+        const rank = pIdx >= 0 ? pIdx + 1 : aliveNow.length;
+        const isAtRisk =
+          rank === aliveNow.length &&
+          aliveNow.length > 1 &&
+          sim.elimTimer <= 2.5;
+
+        // Left: LEVEL / LV. XX
+        const leftX = trackLeft + hudPadX;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillStyle = '#7b8190';
+        ctx.font = '700 8px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillText('LEVEL', leftX, hudTop + 4);
+
+        ctx.fillStyle = '#f4f4f5';
+        ctx.font = '900 15px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillText(
+          `LV. ${String(cfg.level).padStart(2, '0')}`,
+          leftX,
+          hudTop + 15
+        );
+
+        // Right: P1 • ALIVE pill badge
+        const badgeW = 92;
+        const badgeH = 24;
+        const badgeX = trackLeft + trackW - hudPadX - badgeW;
+        const badgeY = hudTop + (hudH - badgeH) / 2;
+
+        let badgeBg = '#4d73a6'; // Steel blue (P2+)
+        let badgeFg = '#0d1117';
+        let badgeText = `P${rank} • ALIVE`;
+
+        if (isAtRisk) {
+          badgeBg = Math.floor(now / 140) % 2 === 0 ? '#dc2626' : '#991b1b';
+          badgeFg = '#ffffff';
+          badgeText = `P${rank} • RISK`;
+        } else if (rank === 1) {
+          badgeBg = '#8cb343'; // Lime green (P1)
+          badgeFg = '#0f140a';
+        }
+
+        ctx.fillStyle = badgeBg;
+        ctx.beginPath();
+        ctx.roundRect(badgeX, badgeY, badgeW, badgeH, 4);
+        ctx.fill();
+
+        ctx.fillStyle = badgeFg;
+        ctx.font = '900 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(sim.bannerText, cw / 2, 34);
-        ctx.restore();
+        ctx.fillText(badgeText, badgeX + badgeW / 2, badgeY + badgeH / 2 + 0.5);
+
+        // Center: NITRO bar
+        const barLeft = leftX + 74;
+        const barRight = badgeX - 14;
+        const barW = Math.max(70, barRight - barLeft);
+        const barH = 8;
+        const barY = hudTop + 20;
+
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        const isReady = sim.nitro >= 100 && sim.nitroTimer <= 0;
+        ctx.fillStyle =
+          sim.nitroTimer > 0 || isReady ? '#eab308' : '#7b8190';
+        ctx.font = '700 8px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillText(
+          sim.nitroTimer > 0
+            ? 'OVERDRIVE'
+            : isReady
+            ? 'NITRO READY'
+            : 'NITRO',
+          barLeft,
+          hudTop + 4
+        );
+
+        // Bar trough
+        ctx.fillStyle = '#2a2e38';
+        ctx.beginPath();
+        ctx.roundRect(barLeft, barY, barW, barH, 3);
+        ctx.fill();
+
+        // Bar fill
+        const fillPct =
+          sim.nitroTimer > 0
+            ? Math.min(1, sim.nitroTimer / Math.max(0.5, cfg.nitroDuration))
+            : sim.nitro / 100;
+        if (fillPct > 0.01) {
+          ctx.fillStyle =
+            sim.nitroTimer > 0 || isReady ? '#d4af37' : '#5b84c4';
+          ctx.beginPath();
+          ctx.roundRect(barLeft, barY, Math.max(6, barW * fillPct), barH, 3);
+          ctx.fill();
+        }
+
+        // 13. Full-Width Gold NITRO OVERDRIVE! Banner (exact promo style!)
+        if (sim.nitroTimer > 0) {
+          const ovTop = hudTop + hudH + 6;
+          const ovH = 30;
+          ctx.fillStyle = '#c8a63c';
+          ctx.fillRect(trackLeft, ovTop, trackW, ovH);
+
+          ctx.fillStyle = '#111318';
+          ctx.font =
+            '900 13px ui-monospace, SFMono-Regular, Menlo, monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(
+            'NITRO OVERDRIVE!',
+            trackLeft + trackW / 2,
+            ovTop + ovH / 2 + 0.5
+          );
+        } else if (sim.bannerTimer > 0 && sim.bannerText) {
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, sim.bannerTimer);
+          drawTacticalPill(
+            ctx,
+            trackLeft + trackW / 2,
+            hudTop + hudH + 16,
+            sim.bannerText,
+            '#3f4452',
+            '#f4f4f5',
+            'rgba(18, 20, 26, 0.92)'
+          );
+          ctx.restore();
+        }
       }
 
       ctx.restore();
@@ -2098,6 +2488,10 @@ export default function EliminatorRun() {
       {/* Header Banner matching Kits / Store / Admin page style */}
       <div className="pt-20 md:pt-24 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-8 md:pt-14 md:pb-10">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-neutral-900 dark:bg-neutral-800 text-white text-[10px] font-mono font-bold uppercase tracking-widest mb-3">
+            <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
+            <span>LCPWORKS.COM ARCADE</span>
+          </div>
           <div className="flex items-center gap-3 mb-2">
             <Flag className="w-7 h-7 text-neutral-900 dark:text-white" />
             <h1 className="text-4xl md:text-5xl font-bold text-neutral-900 dark:text-white tracking-tight">
@@ -2105,7 +2499,7 @@ export default function EliminatorRun() {
             </h1>
           </div>
           <p className="text-neutral-500 dark:text-neutral-400">
-            20 stages · Outrun the zone to win prizes
+            20 levels · Survive the zone to unlock real brick prizes
           </p>
         </div>
       </div>
@@ -2115,95 +2509,20 @@ export default function EliminatorRun() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
           {/* Game Stage */}
           <div className="lg:col-span-7 flex flex-col">
-            {/* Compact Live HUD Strip */}
-            <div className="grid grid-cols-4 gap-1.5 sm:gap-2 mb-2.5 sm:mb-3">
-              <div className="rounded-xl bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 px-2.5 sm:px-3 py-2 sm:py-2.5">
-                <p className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
-                  Level
-                </p>
-                <p className="text-base sm:text-lg font-black tabular-nums text-neutral-900 dark:text-white">
-                  LV {currentLevel}
-                  <span className="text-[11px] font-semibold text-neutral-400">
-                    /{TOTAL_LEVELS}
-                  </span>
-                </p>
-              </div>
-
-              <div className="rounded-xl bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 px-2.5 sm:px-3 py-2 sm:py-2.5">
-                <p className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
-                  Position
-                </p>
-                <p className="text-base sm:text-lg font-black tabular-nums text-neutral-900 dark:text-white">
-                  {isPlaying ? (
-                    <>
-                      P{hud.rank}
-                      <span className="text-[11px] font-semibold text-neutral-400">
-                        /{hud.aliveCount}
-                      </span>
-                    </>
-                  ) : (
-                    <span className="text-sm sm:text-base tracking-wider text-emerald-600 dark:text-emerald-400">
-                      READY
-                    </span>
-                  )}
-                </p>
-              </div>
-
-              <div className="rounded-xl bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 px-2.5 sm:px-3 py-2 sm:py-2.5">
-                <p className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
-                  Elimination
-                </p>
-                <p
-                  className={`text-base sm:text-lg font-black tabular-nums ${
-                    isPlaying && hud.countdown <= 2.2
-                      ? 'text-red-500'
-                      : 'text-neutral-900 dark:text-white'
-                  }`}
-                >
-                  {(isPlaying ? hud.countdown : activeCfg.elimInterval).toFixed(1)}s
-                </p>
-              </div>
-
-              <div className="rounded-xl bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 px-2.5 sm:px-3 py-2 sm:py-2.5">
-                <p className="text-[9px] sm:text-[10px] font-semibold uppercase tracking-wider text-neutral-500">
-                  {hud.slowed ? 'Slowed' : hud.activeLanes === 3 ? '3-Lane' : 'Nitro'}
-                </p>
-                <div className="flex items-center gap-1 mt-1">
-                  <div className="flex-1 h-2 rounded-full bg-neutral-200 dark:bg-neutral-800 overflow-hidden">
-                    <div
-                      className={`h-full transition-all duration-100 ${
-                        hud.slowed
-                          ? 'bg-orange-500'
-                          : hud.nitroActive
-                          ? 'bg-sky-400'
-                          : nitroReady
-                          ? 'bg-sky-500'
-                          : 'bg-neutral-900 dark:bg-white'
-                      }`}
-                      style={{ width: `${isPlaying ? (hud.nitroActive ? 100 : hud.nitro) : 0}%` }}
-                    />
-                  </div>
-                  <span className="text-[10px] sm:text-[11px] font-bold tabular-nums text-neutral-700 dark:text-neutral-300">
-                    {isPlaying ? (hud.nitroActive ? 'ON' : `${hud.nitro}%`) : '0%'}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Canvas Wrapper */}
+            {/* Canvas Wrapper (Promo Arcade Full-Frame Stage with Built-in Top Telemetry HUD) */}
             <div
               ref={containerRef}
               onTouchStart={handleTouchStart}
               onTouchMove={handleTouchMove}
               onTouchEnd={handleTouchEnd}
               onTouchCancel={handleTouchEnd}
-              className={`relative w-full h-[500px] sm:h-[620px] rounded-2xl overflow-hidden border border-neutral-200 dark:border-neutral-800 bg-neutral-50 dark:bg-[#0d0e11] select-none ${
+              className={`relative w-full h-[540px] sm:h-[660px] rounded-2xl overflow-hidden border border-neutral-200 dark:border-neutral-800 bg-[#111318] shadow-xl select-none ${
                 status === 'playing' ? 'touch-none' : ''
               }`}
             >
               <canvas ref={canvasRef} className="w-full h-full block" />
 
-              {/* CLEAN OPAQUE PADDOCK GARAGE OVERLAY (NO BLEED-THROUGH) */}
+              {/* CLEAN OPAQUE PADDOCK GARAGE OVERLAY */}
               {status === 'idle' && (
                 <div className="absolute inset-0 bg-white dark:bg-[#0d0e11] flex flex-col justify-between p-4 sm:p-6">
                   {/* Top Bar: Active Telemetry Header + Segmented Tabs */}
@@ -2212,8 +2531,8 @@ export default function EliminatorRun() {
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
                           <Flame className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                          <span className="text-[10px] font-extrabold uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
-                            LV {activeCfg.level} · {activeCfg.shortTag}
+                          <span className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
+                            LV. {String(activeCfg.level).padStart(2, '0')} · {activeCfg.shortTag}
                           </span>
                         </div>
                         <p className="text-base sm:text-lg font-black uppercase tracking-tight text-neutral-900 dark:text-white truncate">
@@ -2321,7 +2640,7 @@ export default function EliminatorRun() {
                                 ) : isMilestone ? (
                                   <Gift className="w-3.5 h-3.5 text-amber-500" />
                                 ) : null}
-                                <span className="text-xs sm:text-sm font-black tracking-tight tabular-nums">
+                                <span className="text-xs sm:text-sm font-mono font-black tracking-tight tabular-nums">
                                   LV {lv}
                                 </span>
                               </div>
@@ -2375,7 +2694,6 @@ export default function EliminatorRun() {
                                 </span>
                               </div>
 
-                              {/* Full-width Sticker Showcase without dark gray inner box */}
                               <div className="relative w-full h-24 sm:h-28 flex items-center justify-center">
                                 <img
                                   src={`${GITHUB_STICKER_BASE_URL}/${car.file}`}
@@ -2441,21 +2759,21 @@ export default function EliminatorRun() {
 
               {/* Win Overlay */}
               {status === 'won' && (
-                <div className="absolute inset-0 bg-white/95 dark:bg-neutral-950/95 backdrop-blur-md flex flex-col items-center justify-center p-5 sm:p-6 text-center">
-                  <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-emerald-500/15 text-emerald-500 flex items-center justify-center mb-3 sm:mb-4">
+                <div className="absolute inset-0 bg-[#111318]/95 backdrop-blur-md flex flex-col items-center justify-center p-5 sm:p-6 text-center text-white">
+                  <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-[#8cb343]/20 text-[#a3e635] flex items-center justify-center mb-3 sm:mb-4 border border-[#8cb343]/40">
                     <Trophy className="w-6 h-6 sm:w-7 sm:h-7" />
                   </div>
-                  <p className="text-xs font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400 mb-1">
-                    Level {currentLevel} Cleared · {user ? `${paddockWins}/${TOTAL_LEVELS} Levels` : 'Guest Run'}
+                  <p className="text-xs font-mono font-bold uppercase tracking-widest text-[#a3e635] mb-1">
+                    LV. {String(currentLevel).padStart(2, '0')} CLEARED · {user ? `${paddockWins}/${TOTAL_LEVELS} LEVELS` : 'GUEST RUN'}
                   </p>
-                  <h2 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-neutral-900 dark:text-white mb-2">
+                  <h2 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-white mb-2">
                     Victory
                   </h2>
-                  <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-400 max-w-sm mb-5 sm:mb-6">
+                  <p className="text-xs sm:text-sm text-neutral-300 max-w-sm mb-5 sm:mb-6">
                     {!user ? (
                       <>
                         Great drive! Sign in or register to save your progress across all 20 levels and earn Polybag gifts +{' '}
-                        <span className="font-mono font-bold text-neutral-900 dark:text-white">
+                        <span className="font-mono font-bold text-white">
                           {paddockPromoCode}
                         </span>{' '}
                         (10% off).
@@ -2463,7 +2781,7 @@ export default function EliminatorRun() {
                     ) : paddockDiscountUnlocked ? (
                       <>
                         All 20 levels conquered! Use{' '}
-                        <span className="font-mono font-bold text-neutral-900 dark:text-white">
+                        <span className="font-mono font-bold text-white">
                           {paddockPromoCode}
                         </span>{' '}
                         for 10% off + 2× free random Polybags included with your next purchase.
@@ -2471,7 +2789,7 @@ export default function EliminatorRun() {
                     ) : paddockDoublePolybagUnlocked ? (
                       <>
                         2× free random Polybag gifts with your next purchase are unlocked! Clear Level 20 to unlock{' '}
-                        <span className="font-mono font-bold text-neutral-900 dark:text-white">
+                        <span className="font-mono font-bold text-white">
                           {paddockPromoCode}
                         </span>{' '}
                         (10% off).
@@ -2492,7 +2810,7 @@ export default function EliminatorRun() {
                       <button
                         type="button"
                         onClick={() => startRace(currentLevel + 1)}
-                        className="inline-flex items-center gap-2 px-5 sm:px-6 py-3 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-xs font-bold uppercase tracking-wider hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors"
+                        className="inline-flex items-center gap-2 px-5 sm:px-6 py-3 rounded-full bg-white text-neutral-950 text-xs font-bold uppercase tracking-wider hover:bg-neutral-200 transition-colors"
                       >
                         <span>Next: Level {currentLevel + 1}</span>
                         <ArrowRight className="w-4 h-4" />
@@ -2501,7 +2819,7 @@ export default function EliminatorRun() {
                       <button
                         type="button"
                         onClick={() => startRace(currentLevel)}
-                        className="inline-flex items-center gap-2 px-5 sm:px-6 py-3 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-xs font-bold uppercase tracking-wider hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors"
+                        className="inline-flex items-center gap-2 px-5 sm:px-6 py-3 rounded-full bg-white text-neutral-950 text-xs font-bold uppercase tracking-wider hover:bg-neutral-200 transition-colors"
                       >
                         <RotateCcw className="w-4 h-4" />
                         Play Again
@@ -2511,7 +2829,7 @@ export default function EliminatorRun() {
                     <button
                       type="button"
                       onClick={returnToGarage}
-                      className="inline-flex items-center gap-2 px-4 sm:px-5 py-3 rounded-full bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-neutral-900 dark:text-white text-xs font-bold uppercase tracking-wider hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-colors"
+                      className="inline-flex items-center gap-2 px-4 sm:px-5 py-3 rounded-full bg-neutral-900 border border-neutral-700 text-white text-xs font-bold uppercase tracking-wider hover:bg-neutral-800 transition-colors"
                     >
                       <SlidersHorizontal className="w-3.5 h-3.5" />
                       Garage
@@ -2521,7 +2839,7 @@ export default function EliminatorRun() {
                       <button
                         type="button"
                         onClick={() => setAuthModalOpen(true)}
-                        className="inline-flex items-center gap-2 px-4 sm:px-5 py-3 rounded-full bg-emerald-600 text-white text-xs font-bold uppercase tracking-wider hover:bg-emerald-500 transition-colors"
+                        className="inline-flex items-center gap-2 px-4 sm:px-5 py-3 rounded-full bg-[#8cb343] text-neutral-950 text-xs font-bold uppercase tracking-wider hover:bg-[#9ec94f] transition-colors"
                       >
                         <UserPlus className="w-3.5 h-3.5" />
                         Register / Sign In
@@ -2532,7 +2850,7 @@ export default function EliminatorRun() {
                       <button
                         type="button"
                         onClick={openCart}
-                        className="inline-flex items-center gap-2 px-4 sm:px-5 py-3 rounded-full bg-emerald-600 text-white text-xs font-bold uppercase tracking-wider hover:bg-emerald-500 transition-colors"
+                        className="inline-flex items-center gap-2 px-4 sm:px-5 py-3 rounded-full bg-[#8cb343] text-neutral-950 text-xs font-bold uppercase tracking-wider hover:bg-[#9ec94f] transition-colors"
                       >
                         <ShoppingBag className="w-3.5 h-3.5" />
                         Open Cart
@@ -2544,21 +2862,21 @@ export default function EliminatorRun() {
 
               {/* Eliminated Overlay */}
               {status === 'eliminated' && (
-                <div className="absolute inset-0 bg-white/95 dark:bg-neutral-950/95 backdrop-blur-md flex flex-col items-center justify-center p-5 sm:p-6 text-center">
-                  <p className="text-xs font-bold uppercase tracking-widest text-red-500 mb-1">
-                    Level {currentLevel} · Eliminated
+                <div className="absolute inset-0 bg-[#111318]/95 backdrop-blur-md flex flex-col items-center justify-center p-5 sm:p-6 text-center text-white">
+                  <p className="text-xs font-mono font-bold uppercase tracking-widest text-red-400 mb-1">
+                    LV. {String(currentLevel).padStart(2, '0')} · ELIMINATED
                   </p>
-                  <h2 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-neutral-900 dark:text-white mb-2">
+                  <h2 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-white mb-2">
                     Caught By The Zone
                   </h2>
-                  <p className="text-xs sm:text-sm text-neutral-500 dark:text-neutral-400 max-w-xs mb-5 sm:mb-6">
+                  <p className="text-xs sm:text-sm text-neutral-400 max-w-xs mb-5 sm:mb-6">
                     Draft behind rivals to charge Nitro, or fire Nitro / hit Boost Pads to recover from black bombs.
                   </p>
                   <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
                     <button
                       type="button"
                       onClick={() => startRace(currentLevel)}
-                      className="inline-flex items-center gap-2 px-6 sm:px-7 py-3 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-xs font-bold uppercase tracking-wider hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors"
+                      className="inline-flex items-center gap-2 px-6 sm:px-7 py-3 rounded-full bg-white text-neutral-950 text-xs font-bold uppercase tracking-wider hover:bg-neutral-200 transition-colors"
                     >
                       <RotateCcw className="w-4 h-4" />
                       Try Again
@@ -2566,7 +2884,7 @@ export default function EliminatorRun() {
                     <button
                       type="button"
                       onClick={returnToGarage}
-                      className="inline-flex items-center gap-2 px-4 sm:px-5 py-3 rounded-full bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-neutral-900 dark:text-white text-xs font-bold uppercase tracking-wider hover:bg-neutral-200 dark:hover:bg-neutral-800 transition-colors"
+                      className="inline-flex items-center gap-2 px-4 sm:px-5 py-3 rounded-full bg-neutral-900 border border-neutral-700 text-white text-xs font-bold uppercase tracking-wider hover:bg-neutral-800 transition-colors"
                     >
                       <SlidersHorizontal className="w-3.5 h-3.5" />
                       Garage
@@ -2576,13 +2894,13 @@ export default function EliminatorRun() {
               )}
             </div>
 
-            {/* Active Gameplay Touch / Controls Bar (shown only while racing) */}
+            {/* Active Gameplay Touch / Controls Bar (Promo Matte Tactile Style) */}
             {isPlaying && (
               <div className="mt-2.5 sm:mt-3 grid grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={() => shiftPlayerLane(-1)}
-                  className="py-3 sm:py-3.5 rounded-xl bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 flex items-center justify-center gap-1 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-white active:scale-95 transition-all"
+                  className="py-3 sm:py-3.5 rounded-xl bg-neutral-100 dark:bg-[#16181f] border border-neutral-200 dark:border-neutral-800 flex items-center justify-center gap-1 text-xs font-mono font-bold uppercase tracking-wider text-neutral-900 dark:text-white active:scale-95 transition-all"
                 >
                   <ChevronLeft className="w-4 h-4" />
                   Left
@@ -2592,20 +2910,26 @@ export default function EliminatorRun() {
                   type="button"
                   onClick={triggerNitro}
                   disabled={!nitroReady}
-                  className={`py-3 sm:py-3.5 rounded-xl flex items-center justify-center gap-1.5 text-xs font-bold uppercase tracking-wider active:scale-95 transition-all ${
-                    nitroReady
-                      ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/25'
-                      : 'bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-neutral-400'
+                  className={`py-3 sm:py-3.5 rounded-xl flex items-center justify-center gap-1.5 text-xs font-mono font-black uppercase tracking-wider active:scale-95 transition-all ${
+                    hud.nitroActive
+                      ? 'bg-[#c8a63c] text-neutral-950 shadow-lg shadow-amber-500/20'
+                      : nitroReady
+                      ? 'bg-[#c8a63c] text-neutral-950 shadow-lg shadow-amber-500/25 animate-pulse'
+                      : 'bg-neutral-100 dark:bg-[#16181f] border border-neutral-200 dark:border-neutral-800 text-neutral-400'
                   }`}
                 >
                   <Zap className="w-4 h-4" />
-                  {hud.nitroActive ? 'Nitro On' : nitroReady ? 'Fire Nitro' : `Nitro ${hud.nitro}%`}
+                  {hud.nitroActive
+                    ? 'Overdrive'
+                    : nitroReady
+                    ? 'Fire Nitro'
+                    : `Nitro ${hud.nitro}%`}
                 </button>
 
                 <button
                   type="button"
                   onClick={() => shiftPlayerLane(1)}
-                  className="py-3 sm:py-3.5 rounded-xl bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 flex items-center justify-center gap-1 text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-white active:scale-95 transition-all"
+                  className="py-3 sm:py-3.5 rounded-xl bg-neutral-100 dark:bg-[#16181f] border border-neutral-200 dark:border-neutral-800 flex items-center justify-center gap-1 text-xs font-mono font-bold uppercase tracking-wider text-neutral-900 dark:text-white active:scale-95 transition-all"
                 >
                   Right
                   <ChevronRight className="w-4 h-4" />
@@ -2614,102 +2938,141 @@ export default function EliminatorRun() {
             )}
           </div>
 
-          {/* Right Info, Rewards & Visual Mechanics Guide Column */}
+          {/* Right Info, Promo Prize Ladder & Visual Mechanics Guide Column */}
           <div className="lg:col-span-5 space-y-4">
-            {/* Paddock Rewards Card */}
+            {/* ELIMINATION PRIZE LADDER (Styled after Promo Video Frames) */}
             <div className="rounded-2xl bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-4 sm:p-5">
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-xs font-bold uppercase tracking-wider text-neutral-500">
-                  Paddock Rewards
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-neutral-500">
+                  Elimination Prize Ladder
                 </span>
-                <span className="text-xs font-bold tabular-nums text-neutral-900 dark:text-white">
+                <span className="text-xs font-mono font-bold tabular-nums text-neutral-900 dark:text-white">
                   {user ? `${paddockWins}/${TOTAL_LEVELS} Cleared` : 'Guest Mode'}
                 </span>
               </div>
+              <h3 className="text-lg font-black uppercase tracking-tight text-neutral-900 dark:text-white mb-3">
+                Unlock Real Rewards
+              </h3>
 
               <div className="w-full h-2 rounded-full bg-neutral-200 dark:bg-neutral-800 overflow-hidden mb-4">
                 <div
-                  className="h-full bg-emerald-500 transition-all duration-300"
+                  className="h-full bg-[#8cb343] transition-all duration-300"
                   style={{
-                    width: `${user ? Math.min(100, (paddockWins / TOTAL_LEVELS) * 100) : 0}%`,
+                    width: `${
+                      user ? Math.min(100, (paddockWins / TOTAL_LEVELS) * 100) : 0
+                    }%`,
                   }}
                 />
               </div>
 
-              <div className="space-y-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-sm font-bold text-neutral-900 dark:text-white">
-                      Garage Unlocks · {unlockedCarCount}/20 Cars
-                    </p>
-                    <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                      Higher car numbers offer slightly stronger pace & Nitro efficiency.
-                    </p>
+              {/* Prize Ladder Tier Cards */}
+              <div className="space-y-2.5">
+                {/* Tier 1: Level 10 */}
+                <div className="rounded-xl overflow-hidden border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 flex items-stretch">
+                  <div className="w-20 shrink-0 bg-[#5b6ea8]/15 dark:bg-[#5b6ea8]/25 border-r border-neutral-200 dark:border-neutral-800 flex flex-col items-center justify-center py-2.5 px-2 text-center">
+                    <span className="text-[8px] font-mono font-bold uppercase tracking-wider text-[#4b5e98] dark:text-[#9cb0ea]">
+                      Clear
+                    </span>
+                    <span className="text-sm font-mono font-black text-neutral-900 dark:text-white leading-tight">
+                      LV. 10
+                    </span>
                   </div>
-                  <span className="text-[11px] font-bold tabular-nums text-neutral-400 shrink-0">
-                    {unlockedCarCount}/20
-                  </span>
+                  <div className="flex-1 px-3 py-2.5 flex items-center justify-between gap-2 min-w-0">
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-sm font-black uppercase tracking-tight text-neutral-900 dark:text-white flex items-center gap-1.5">
+                        <Gift className="w-3.5 h-3.5 text-[#5b6ea8] shrink-0" />
+                        <span className="truncate">1× Free Polybag</span>
+                      </p>
+                      <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
+                        With your next purchase
+                      </p>
+                    </div>
+                    {paddockPolybagUnlocked ? (
+                      <CheckCircle2 className="w-4 h-4 text-[#8cb343] shrink-0" />
+                    ) : (
+                      <span className="text-[11px] font-mono font-bold tabular-nums text-neutral-400 shrink-0">
+                        {user ? `${Math.min(paddockWins, 10)}/10` : '0/10'}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
-                <div className="flex items-start justify-between gap-2 pt-3 border-t border-neutral-200 dark:border-neutral-800">
-                  <div>
-                    <p className="text-sm font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
-                      <Gift className="w-3.5 h-3.5 text-emerald-500" />
-                      Level 10 · 1× Random Polybag
-                    </p>
-                    <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                      Comes with your next purchase (not instant).
-                    </p>
-                  </div>
-                  {paddockPolybagUnlocked ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                  ) : (
-                    <span className="text-[11px] font-bold tabular-nums text-neutral-400 shrink-0">
-                      {user ? `${Math.min(paddockWins, 10)}/10` : '0/10'}
+                {/* Tier 2: Level 15 */}
+                <div className="rounded-xl overflow-hidden border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 flex items-stretch">
+                  <div className="w-20 shrink-0 bg-[#c8a63c]/18 dark:bg-[#c8a63c]/25 border-r border-neutral-200 dark:border-neutral-800 flex flex-col items-center justify-center py-2.5 px-2 text-center">
+                    <span className="text-[8px] font-mono font-bold uppercase tracking-wider text-[#9a7d22] dark:text-[#e5c96b]">
+                      Clear
                     </span>
-                  )}
+                    <span className="text-sm font-mono font-black text-neutral-900 dark:text-white leading-tight">
+                      LV. 15
+                    </span>
+                  </div>
+                  <div className="flex-1 px-3 py-2.5 flex items-center justify-between gap-2 min-w-0">
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-sm font-black uppercase tracking-tight text-neutral-900 dark:text-white flex items-center gap-1.5">
+                        <Gift className="w-3.5 h-3.5 text-[#c8a63c] shrink-0" />
+                        <span className="truncate">2× Free Polybags</span>
+                      </p>
+                      <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
+                        With your next purchase
+                      </p>
+                    </div>
+                    {paddockDoublePolybagUnlocked ? (
+                      <CheckCircle2 className="w-4 h-4 text-[#8cb343] shrink-0" />
+                    ) : (
+                      <span className="text-[11px] font-mono font-bold tabular-nums text-neutral-400 shrink-0">
+                        {user ? `${Math.min(paddockWins, 15)}/15` : '0/15'}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
-                <div className="flex items-start justify-between gap-2 pt-3 border-t border-neutral-200 dark:border-neutral-800">
-                  <div>
-                    <p className="text-sm font-bold text-neutral-900 dark:text-white flex items-center gap-1.5">
-                      <Gift className="w-3.5 h-3.5 text-emerald-500" />
-                      Level 15 · 2× Random Polybags
-                    </p>
-                    <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                      2 random Polybag gifts come with your next purchase.
-                    </p>
-                  </div>
-                  {paddockDoublePolybagUnlocked ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                  ) : (
-                    <span className="text-[11px] font-bold tabular-nums text-neutral-400 shrink-0">
-                      {user ? `${Math.min(paddockWins, 15)}/15` : '0/15'}
+                {/* Tier 3: Level 20 */}
+                <div className="rounded-xl overflow-hidden border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 flex items-stretch">
+                  <div className="w-20 shrink-0 bg-[#b84c45]/18 dark:bg-[#b84c45]/25 border-r border-neutral-200 dark:border-neutral-800 flex flex-col items-center justify-center py-2.5 px-2 text-center">
+                    <span className="text-[8px] font-mono font-bold uppercase tracking-wider text-[#9c3932] dark:text-[#e88b84]">
+                      Clear
                     </span>
-                  )}
+                    <span className="text-sm font-mono font-black text-neutral-900 dark:text-white leading-tight">
+                      LV. 20
+                    </span>
+                  </div>
+                  <div className="flex-1 px-3 py-2.5 flex items-center justify-between gap-2 min-w-0">
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-sm font-black uppercase tracking-tight text-neutral-900 dark:text-white">
+                        10% Off Checkout
+                      </p>
+                      <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
+                        Promo Code:{' '}
+                        <span className="font-mono font-bold text-neutral-900 dark:text-white">
+                          {paddockPromoCode}
+                        </span>
+                      </p>
+                    </div>
+                    {paddockDiscountUnlocked ? (
+                      <CheckCircle2 className="w-4 h-4 text-[#8cb343] shrink-0" />
+                    ) : (
+                      <span className="text-[11px] font-mono font-bold tabular-nums text-neutral-400 shrink-0">
+                        {user ? `${Math.min(paddockWins, 20)}/20` : '0/20'}
+                      </span>
+                    )}
+                  </div>
                 </div>
+              </div>
 
-                <div className="flex items-start justify-between gap-2 pt-3 border-t border-neutral-200 dark:border-neutral-800">
-                  <div>
-                    <p className="text-sm font-bold text-neutral-900 dark:text-white">
-                      Level 20 · 10% Off
-                    </p>
-                    <p className="text-xs text-neutral-500 dark:text-neutral-400">
-                      Unlocks code{' '}
-                      <span className="font-mono font-bold text-neutral-900 dark:text-white">
-                        {paddockPromoCode}
-                      </span>{' '}
-                      at checkout.
-                    </p>
-                  </div>
-                  {paddockDiscountUnlocked ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
-                  ) : (
-                    <span className="text-[11px] font-bold tabular-nums text-neutral-400 shrink-0">
-                      {user ? `${Math.min(paddockWins, 20)}/20` : '0/20'}
-                    </span>
-                  )}
+              {/* Garage Unlocks Row */}
+              <div className="flex items-center justify-between gap-2 mt-3.5 pt-3.5 border-t border-neutral-200 dark:border-neutral-800">
+                <div>
+                  <p className="text-xs font-bold text-neutral-900 dark:text-white">
+                    Garage Unlocks · {unlockedCarCount}/20 Cars
+                  </p>
+                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                    Higher car numbers offer slightly stronger pace & Nitro efficiency.
+                  </p>
                 </div>
+                <span className="text-[11px] font-mono font-bold tabular-nums text-neutral-400 shrink-0">
+                  {unlockedCarCount}/20
+                </span>
               </div>
 
               {!user && (
@@ -2743,7 +3106,7 @@ export default function EliminatorRun() {
 
             {/* HOW TO PLAY + TRACK MECHANICS WITH VISUAL ICONS */}
             <div className="rounded-2xl bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-4 sm:p-5 space-y-4">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-neutral-500">
+              <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-neutral-500">
                 How To Play & Track Mechanics
               </h3>
 
@@ -2754,11 +3117,25 @@ export default function EliminatorRun() {
                     Desktop Controls
                   </p>
                   <p className="text-neutral-500 dark:text-neutral-400 leading-relaxed">
-                    <kbd className="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 font-mono text-[10px]">←</kbd>{' '}
-                    <kbd className="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 font-mono text-[10px]">→</kbd> or{' '}
-                    <kbd className="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 font-mono text-[10px]">A</kbd>/
-                    <kbd className="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 font-mono text-[10px]">D</kbd> to steer ·{' '}
-                    <kbd className="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 font-mono text-[10px]">Space</kbd> for Nitro.
+                    <kbd className="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 font-mono text-[10px]">
+                      ←
+                    </kbd>{' '}
+                    <kbd className="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 font-mono text-[10px]">
+                      →
+                    </kbd>{' '}
+                    or{' '}
+                    <kbd className="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 font-mono text-[10px]">
+                      A
+                    </kbd>
+                    /
+                    <kbd className="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 font-mono text-[10px]">
+                      D
+                    </kbd>{' '}
+                    to steer ·{' '}
+                    <kbd className="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 font-mono text-[10px]">
+                      Space
+                    </kbd>{' '}
+                    for Nitro.
                   </p>
                 </div>
 
@@ -2767,7 +3144,8 @@ export default function EliminatorRun() {
                     Mobile Controls
                   </p>
                   <p className="text-neutral-500 dark:text-neutral-400 leading-relaxed">
-                    Swipe left / right (1 lane per swipe) · <strong>Long-hold</strong> track at 100% to fire Nitro.
+                    Swipe left / right (1 lane per swipe) ·{' '}
+                    <strong>Long-hold</strong> track at 100% to fire Nitro.
                   </p>
                 </div>
               </div>
@@ -2784,7 +3162,7 @@ export default function EliminatorRun() {
                       <p className="text-xs font-bold text-neutral-900 dark:text-white">
                         Slipstream Drafting
                       </p>
-                      <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 text-neutral-500">
+                      <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 text-neutral-500">
                         All Levels
                       </span>
                     </div>
@@ -2804,7 +3182,7 @@ export default function EliminatorRun() {
                       <p className="text-xs font-bold text-neutral-900 dark:text-white">
                         Blue N2O Canister
                       </p>
-                      <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-600 dark:text-sky-400">
+                      <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-600 dark:text-sky-400">
                         LV 6+
                       </span>
                     </div>
@@ -2824,19 +3202,19 @@ export default function EliminatorRun() {
                       <p className="text-xs font-bold text-neutral-900 dark:text-white">
                         Gold 2X N2O Canister
                       </p>
-                      <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                      <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400">
                         LV 13+
                       </span>
                     </div>
                     <p className="text-[11px] text-neutral-500 dark:text-neutral-400 leading-snug">
-                      Spawns between bombs — grants <strong>+85% Nitro</strong> and a strong forward burst.
+                      Spawns between bombs, granting <strong>+85% Nitro</strong> and a strong forward burst.
                     </p>
                   </div>
                 </div>
 
                 {/* 4. Boost Pad Strip */}
                 <div className="flex items-center gap-3 rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200/80 dark:border-neutral-800 p-2.5">
-                  <div className="w-10 h-10 rounded-lg bg-cyan-500/10 border border-cyan-500/25 flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-lg bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center shrink-0">
                     <BoostPadLegendSvg />
                   </div>
                   <div className="min-w-0">
@@ -2844,7 +3222,7 @@ export default function EliminatorRun() {
                       <p className="text-xs font-bold text-neutral-900 dark:text-white">
                         Floor Boost Pad
                       </p>
-                      <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-600 dark:text-cyan-400">
+                      <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
                         LV 11+
                       </span>
                     </div>
@@ -2856,7 +3234,7 @@ export default function EliminatorRun() {
 
                 {/* 5. Classic Black Bomb */}
                 <div className="flex items-center gap-3 rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200/80 dark:border-neutral-800 p-2.5">
-                  <div className="w-10 h-10 rounded-lg bg-orange-500/10 border border-orange-500/25 flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-lg bg-red-500/10 border border-red-500/25 flex items-center justify-center shrink-0">
                     <BombLegendSvg />
                   </div>
                   <div className="min-w-0">
@@ -2864,7 +3242,7 @@ export default function EliminatorRun() {
                       <p className="text-xs font-bold text-neutral-900 dark:text-white">
                         Black Bomb Hazard
                       </p>
-                      <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-600 dark:text-orange-400">
+                      <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-red-500/15 text-red-600 dark:text-red-400">
                         LV 10+
                       </span>
                     </div>
@@ -2876,15 +3254,15 @@ export default function EliminatorRun() {
 
                 {/* 6. Dynamic 3-Lane Squeeze */}
                 <div className="flex items-center gap-3 rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200/80 dark:border-neutral-800 p-2.5">
-                  <div className="w-10 h-10 rounded-lg bg-red-500/10 border border-red-500/25 flex items-center justify-center shrink-0">
-                    <AlertTriangle className="w-5 h-5 text-red-500" />
+                  <div className="w-10 h-10 rounded-lg bg-amber-500/10 border border-amber-500/25 flex items-center justify-center shrink-0">
+                    <AlertTriangle className="w-5 h-5 text-amber-500" />
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
                       <p className="text-xs font-bold text-neutral-900 dark:text-white">
                         3-Lane Track Squeeze
                       </p>
-                      <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-red-500/15 text-red-600 dark:text-red-400">
+                      <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400">
                         LV 15+
                       </span>
                     </div>
@@ -2922,7 +3300,7 @@ export default function EliminatorRun() {
               <Gift className="w-6 h-6 text-neutral-900 dark:text-white" />
             </div>
 
-            <p className="text-[11px] font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400 mb-1">
+            <p className="text-[11px] font-mono font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400 mb-1">
               Eliminator Run Rewards
             </p>
             <h3 className="text-2xl font-black uppercase tracking-tight text-neutral-900 dark:text-white mb-2">
