@@ -2899,19 +2899,19 @@ export default function EliminatorRun() {
   return (
     <div className="bg-white dark:bg-neutral-950 min-h-screen text-neutral-900 dark:text-neutral-100 transition-colors duration-200">
       {/* Header Banner matching video_1.mp4 intro + site style */}
-      <div className="pt-20 md:pt-24 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/30">
+      <div className="pt-20 md:pt-24 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/30">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-8 md:pt-14 md:pb-10">
           <div className="flex flex-wrap items-center gap-3 mb-2">
             <Flag className="w-7 h-7 text-neutral-900 dark:text-white" />
-            <h1 className="text-4xl md:text-5xl font-black text-neutral-900 dark:text-white tracking-tight">
+            <h1 className="text-4xl md:text-5xl font-bold text-neutral-900 dark:text-white tracking-tight">
               Eliminator Run
             </h1>
-            <span className="inline-block px-3 py-1 rounded-md bg-blue-600 text-white text-xs sm:text-sm font-black uppercase tracking-wider">
+            <span className="inline-flex items-center px-3 py-1 rounded-md bg-blue-600 text-white text-xs sm:text-sm font-bold uppercase tracking-wider leading-none">
               WIN BRICK PRIZES.
             </span>
           </div>
-          <p className="text-neutral-500 dark:text-neutral-400 font-mono text-xs sm:text-sm uppercase tracking-wider">
-            20 LEVELS • SURVIVE THE ZONE
+          <p className="text-neutral-500 dark:text-neutral-400">
+            20 levels · Survive the zone
           </p>
         </div>
       </div>
