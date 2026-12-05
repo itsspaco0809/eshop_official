@@ -34,6 +34,7 @@ import ProductDetail from '@/pages/ProductDetail';
 import Checkout from '@/pages/Checkout';
 import OrderHistory from '@/pages/OrderHistory';
 import Admin from '@/pages/Admin';
+import AdminPanel from '@/pages/AdminPanel';
 import AdminProducts from '@/pages/AdminProducts';
 import AdminDigitalProducts from '@/pages/AdminDigitalProducts';
 import AdminOrdersAndItems from '@/pages/AdminOrdersAndItems';
@@ -81,6 +82,7 @@ function Routes({
   if (cleanPath === '/admin/products') return <AdminProducts />;
   if (cleanPath === '/admin/digital-products') return <AdminDigitalProducts />;
   if (cleanPath === '/admin/ordersanditems') return <AdminOrdersAndItems />;
+  if (cleanPath === '/admin/rewards') return <AdminPanel initialTab="rewards" />;
   if (cleanPath === '/admin/messages') return <AdminMessages />;
   if (cleanPath === '/privacy-policy') return <PrivacyPolicy />;
   if (cleanPath === '/terms-of-service') return <TermsOfService />;
