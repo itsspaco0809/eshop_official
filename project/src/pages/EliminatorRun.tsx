@@ -2527,4 +2527,1021 @@ export default function EliminatorRun() {
 
           ctx.shadowColor = 'rgba(234, 179, 8, 0.5)';
           ctx.shadowBlur = 16;
-          const ovGrad
+          const ovGrad = ctx.createLinearGradient(-ovW / 2, 0, ovW / 2, 0);
+          ovGrad.addColorStop(0, '#ca8a04');
+          ovGrad.addColorStop(0.5, '#eab308');
+          ovGrad.addColorStop(1, '#ca8a04');
+          ctx.fillStyle = ovGrad;
+          ctx.beginPath();
+          ctx.roundRect(-ovW / 2, -ovH / 2, ovW, ovH, 4);
+          ctx.fill();
+
+          // Crisp bright gold top shimmer edge
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(-ovW / 2, -ovH / 2, ovW, 2);
+
+          ctx.fillStyle = '#09090b';
+          ctx.font = '900 15px ui-monospace, SFMono-Regular, Menlo, monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('NITRO OVERDRIVE!', 0, 1);
+          ctx.restore();
+        } else if (sim.bannerTimer > 0 && sim.bannerText) {
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, sim.bannerTimer);
+          drawTacticalPill(
+            ctx,
+            cw / 2,
+            hudY + hudH + 22,
+            sim.bannerText,
+            '#3f4452',
+            '#f4f4f5',
+            'rgba(9, 11, 16, 0.92)'
+          );
+          ctx.restore();
+        }
+      }
+
+      ctx.restore();
+
+      hudSyncAccum += rawDt;
+      if (hudSyncAccum >= 0.065) {
+        hudSyncAccum = 0;
+        const pIdx = sortedNow.findIndex((r) => r.isPlayer);
+        const pRacer = aliveNow.find((r) => r.isPlayer);
+        const perfBonusKmh = Math.round((pRacer?.perfRatio ?? 0) * 14);
+        const baseKmh = 220 + cfg.level * 6 + perfBonusKmh;
+        const isSlowed = Boolean(pRacer && pRacer.slowTimer > 0);
+        const onPad = Boolean(pRacer && pRacer.boostPadTimer > 0);
+        setHud({
+          rank: pIdx >= 0 ? pIdx + 1 : aliveNow.length,
+          aliveCount: aliveNow.length,
+          countdown: Math.max(0, sim.elimTimer),
+          nitro: Math.round(sim.nitro),
+          nitroActive: sim.nitroTimer > 0,
+          drafting: sim.drafting,
+          slowed: isSlowed,
+          activeLanes: sim.laneClosed ? 3 : 4,
+          speedKmh: isSlowed
+            ? Math.max(175, baseKmh - 42)
+            : sim.nitroTimer > 0
+            ? baseKmh + 85
+            : onPad
+            ? baseKmh + 55
+            : sim.drafting
+            ? baseKmh + 34
+            : baseKmh,
+          elapsed: sim.elapsed,
+        });
+      }
+
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [recordLevelWin]);
+
+  const clearHoldTimer = () => {
+    if (touchRef.current.holdTimer) {
+      clearTimeout(touchRef.current.holdTimer);
+      touchRef.current.holdTimer = null;
+    }
+  };
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (statusRef.current !== 'playing') return;
+    const t = e.touches[0];
+    if (!t) return;
+
+    clearHoldTimer();
+    touchRef.current = {
+      active: true,
+      startX: t.clientX,
+      startY: t.clientY,
+      swipeConsumed: false,
+      holdTimer: setTimeout(() => {
+        if (touchRef.current.active && !touchRef.current.swipeConsumed) {
+          triggerNitro();
+        }
+      }, 280),
+    };
+  };
+
+  const handleTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (statusRef.current !== 'playing') return;
+    if (!touchRef.current.active || touchRef.current.swipeConsumed) return;
+    const t = e.touches[0];
+    if (!t) return;
+
+    const dx = t.clientX - touchRef.current.startX;
+    const dy = t.clientY - touchRef.current.startY;
+
+    if (Math.abs(dx) >= 28 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+      clearHoldTimer();
+      shiftPlayerLane(dx > 0 ? 1 : -1);
+      touchRef.current.swipeConsumed = true;
+    }
+  };
+
+  const handleTouchEnd = () => {
+    clearHoldTimer();
+    touchRef.current.active = false;
+    touchRef.current.swipeConsumed = false;
+  };
+
+  const nitroReady = hud.nitro >= 100 && !hud.nitroActive;
+  const activeCfg = getLevelConfig(currentLevel);
+  const selectedCar = CAR_ROSTER[selectedCarIdx] || CAR_ROSTER[0];
+  const unlockedCarCount = CAR_ROSTER.filter(
+    (c) => c.unlockLevel <= maxUnlockedLevel
+  ).length;
+  const isPlaying = status === 'playing';
+
+  return (
+    <div className="bg-white dark:bg-neutral-950 min-h-screen text-neutral-900 dark:text-neutral-100 transition-colors duration-200">
+      {/* Header Banner matching Kits / Store / Admin page style */}
+      <div className="pt-20 md:pt-24 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/50 dark:bg-neutral-900/30">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-8 md:pt-14 md:pb-10">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-neutral-900 dark:bg-neutral-800 text-white text-[10px] font-mono font-bold uppercase tracking-widest mb-3">
+            <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
+            <span>LCPWORKS.COM ARCADE</span>
+          </div>
+          <div className="flex items-center gap-3 mb-2">
+            <Flag className="w-7 h-7 text-neutral-900 dark:text-white" />
+            <h1 className="text-4xl md:text-5xl font-bold text-neutral-900 dark:text-white tracking-tight">
+              Eliminator Run
+            </h1>
+          </div>
+          <p className="text-neutral-500 dark:text-neutral-400">
+            20 levels · Survive the zone to unlock real brick prizes
+          </p>
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div className="max-w-6xl mx-auto px-3 sm:px-6 lg:px-8 py-8 sm:py-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
+          {/* Game Stage */}
+          <div className="lg:col-span-7 flex flex-col">
+            {/* Canvas Wrapper (Promo Arcade Full-Frame Stage with Built-in Floating HUD) */}
+            <div
+              ref={containerRef}
+              onTouchStart={handleTouchStart}
+              onTouchMove={handleTouchMove}
+              onTouchEnd={handleTouchEnd}
+              onTouchCancel={handleTouchEnd}
+              className={`relative w-full h-[540px] sm:h-[660px] rounded-2xl overflow-hidden border bg-[#090a0e] shadow-2xl select-none ${
+                theme === 'dark' ? 'border-neutral-800' : 'border-neutral-300'
+              } ${status === 'playing' ? 'touch-none' : ''}`}
+            >
+              <canvas ref={canvasRef} className="w-full h-full block" />
+
+              {/* CLEAN OPAQUE PADDOCK GARAGE OVERLAY */}
+              {status === 'idle' && (
+                <div className="absolute inset-0 bg-white dark:bg-[#0d0e11] flex flex-col justify-between p-4 sm:p-6">
+                  {/* Top Bar: Active Telemetry Header + Segmented Tabs */}
+                  <div className="w-full max-w-xl mx-auto shrink-0 space-y-3">
+                    <div className="flex items-center justify-between gap-3 rounded-2xl bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 px-4 py-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <Flame className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                          <span className="text-[10px] font-mono font-extrabold uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
+                            LV. {String(activeCfg.level).padStart(2, '0')} · {activeCfg.shortTag}
+                          </span>
+                        </div>
+                        <p className="text-base sm:text-lg font-black uppercase tracking-tight text-neutral-900 dark:text-white truncate">
+                          {activeCfg.label}
+                        </p>
+                        <p className="text-[10px] font-mono text-neutral-500 dark:text-neutral-400 tabular-nums">
+                          ELIM {activeCfg.elimInterval}s · SPD {activeCfg.scrollSpeed} · NITRO {activeCfg.nitroDuration}s
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setGarageTab('cars')}
+                        className="shrink-0 inline-flex items-center gap-2.5 pl-2.5 pr-3.5 py-2 rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-600 transition-all"
+                      >
+                        <img
+                          src={`${GITHUB_STICKER_BASE_URL}/${selectedCar.file}`}
+                          alt={selectedCar.name}
+                          className="w-12 h-8 object-contain"
+                        />
+                        <div className="text-left">
+                          <p className="text-[11px] font-black uppercase tracking-wider text-neutral-900 dark:text-white leading-tight">
+                            {selectedCar.name}
+                          </p>
+                          <p className="text-[9px] font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400 leading-tight">
+                            {selectedCar.tier}
+                          </p>
+                        </div>
+                      </button>
+                    </div>
+
+                    {/* Segmented Pill Switcher */}
+                    <div className="grid grid-cols-2 p-1 rounded-full bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
+                      <button
+                        type="button"
+                        onClick={() => setGarageTab('levels')}
+                        className={`py-2 px-3 rounded-full text-[11px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all ${
+                          garageTab === 'levels'
+                            ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 shadow-sm'
+                            : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white'
+                        }`}
+                      >
+                        <Layers className="w-3.5 h-3.5" />
+                        <span>Levels ({maxUnlockedLevel}/{TOTAL_LEVELS})</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setGarageTab('cars')}
+                        className={`py-2 px-3 rounded-full text-[11px] font-black uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all ${
+                          garageTab === 'cars'
+                            ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 shadow-sm'
+                            : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white'
+                        }`}
+                      >
+                        <CarFront className="w-3.5 h-3.5" />
+                        <span>Garage ({unlockedCarCount}/20)</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Middle Scrollable Panel */}
+                  <div
+                    data-lenis-prevent
+                    onWheel={(e) => e.stopPropagation()}
+                    onTouchMove={(e) => e.stopPropagation()}
+                    className="flex-1 min-h-0 w-full max-w-xl mx-auto my-3 overflow-y-auto overscroll-contain touch-pan-y scrollbar-hide"
+                    style={{ WebkitOverflowScrolling: 'touch' }}
+                  >
+                    {garageTab === 'levels' ? (
+                      <div className="grid grid-cols-4 sm:grid-cols-5 gap-2.5 pb-1">
+                        {Array.from({ length: TOTAL_LEVELS }, (_, idx) => {
+                          const lv = idx + 1;
+                          const cfg = getLevelConfig(lv);
+                          const unlocked = lv <= maxUnlockedLevel;
+                          const cleared = Boolean(user) && lv <= paddockWins;
+                          const isSelected = currentLevel === lv;
+                          const isMilestone = lv === 10 || lv === 15 || lv === 20;
+
+                          return (
+                            <button
+                              key={lv}
+                              type="button"
+                              disabled={!unlocked}
+                              onClick={() => setCurrentLevel(lv)}
+                              className={`group relative p-2.5 rounded-2xl border flex flex-col items-center justify-between gap-1.5 text-center transition-all ${
+                                isSelected
+                                  ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 border-neutral-900 dark:border-white shadow-md -translate-y-0.5'
+                                  : unlocked
+                                  ? 'bg-neutral-50 dark:bg-neutral-900 text-neutral-900 dark:text-white border-neutral-200 dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-600 hover:-translate-y-0.5'
+                                  : 'bg-neutral-100/60 dark:bg-neutral-900/35 text-neutral-400 dark:text-neutral-600 border-neutral-200/60 dark:border-neutral-800/40 cursor-not-allowed'
+                              }`}
+                            >
+                              <div className="flex items-center justify-center gap-1">
+                                {!unlocked ? (
+                                  <Lock className="w-3 h-3 opacity-70" />
+                                ) : cleared ? (
+                                  <CheckCircle2
+                                    className={`w-3.5 h-3.5 ${
+                                      isSelected
+                                        ? 'text-emerald-400 dark:text-emerald-600'
+                                        : 'text-emerald-500'
+                                    }`}
+                                  />
+                                ) : isMilestone ? (
+                                  <Gift className="w-3.5 h-3.5 text-amber-500" />
+                                ) : null}
+                                <span className="text-xs sm:text-sm font-mono font-black tracking-tight tabular-nums">
+                                  LV {lv}
+                                </span>
+                              </div>
+
+                              <span
+                                className={`text-[9px] font-extrabold uppercase tracking-wider px-1.5 py-0.5 rounded-md w-full truncate ${
+                                  isSelected
+                                    ? 'bg-white/15 dark:bg-black/10 text-white dark:text-neutral-900'
+                                    : isMilestone
+                                    ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                                    : 'bg-neutral-200/70 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400'
+                                }`}
+                              >
+                                {cfg.shortTag}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pb-1">
+                        {CAR_ROSTER.map((car, idx) => {
+                          const carUnlocked = car.unlockLevel <= maxUnlockedLevel;
+                          const isSelected = selectedCarIdx === idx;
+                          return (
+                            <button
+                              key={car.id}
+                              type="button"
+                              disabled={!carUnlocked}
+                              onClick={() => setSelectedCarIdx(idx)}
+                              className={`group p-3 rounded-2xl border flex flex-col justify-between gap-2 text-left transition-all ${
+                                isSelected
+                                  ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 border-neutral-900 dark:border-white shadow-md'
+                                  : carUnlocked
+                                  ? 'bg-neutral-50 dark:bg-neutral-900 text-neutral-900 dark:text-white border-neutral-200 dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-600 hover:-translate-y-0.5'
+                                  : 'bg-neutral-100/60 dark:bg-neutral-900/35 text-neutral-400 dark:text-neutral-600 border-neutral-200/60 dark:border-neutral-800/40 cursor-not-allowed'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between w-full gap-1">
+                                <span className="text-xs font-black uppercase tracking-wider">
+                                  {car.name}
+                                </span>
+                                <span
+                                  className={`text-[8px] font-extrabold uppercase tracking-widest px-1.5 py-0.5 rounded-full ${
+                                    isSelected
+                                      ? 'bg-white/15 dark:bg-black/10 text-white dark:text-neutral-900'
+                                      : 'bg-neutral-200/70 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400'
+                                  }`}
+                                >
+                                  {car.tier}
+                                </span>
+                              </div>
+
+                              <div className="relative w-full h-24 sm:h-28 flex items-center justify-center">
+                                <img
+                                  src={`${GITHUB_STICKER_BASE_URL}/${car.file}`}
+                                  alt={car.name}
+                                  className={`w-full h-full object-contain pointer-events-none transition-transform duration-200 ${
+                                    isSelected ? 'scale-105' : 'group-hover:scale-105'
+                                  } ${!carUnlocked ? 'opacity-25 grayscale' : ''}`}
+                                  loading="lazy"
+                                />
+                              </div>
+
+                              {carUnlocked ? (
+                                <div className="space-y-1 w-full">
+                                  <div className="flex items-center justify-between text-[9px] font-bold uppercase tracking-wider opacity-80">
+                                    <span className="inline-flex items-center gap-1">
+                                      <Gauge className="w-3 h-3" />
+                                      Pace
+                                    </span>
+                                    <span className="tabular-nums">{car.paceRating}</span>
+                                  </div>
+                                  <div
+                                    className={`w-full h-1.5 rounded-full overflow-hidden ${
+                                      isSelected
+                                        ? 'bg-white/20 dark:bg-black/15'
+                                        : 'bg-neutral-200 dark:bg-neutral-800'
+                                    }`}
+                                  >
+                                    <div
+                                      className={`h-full rounded-full ${
+                                        isSelected
+                                          ? 'bg-white dark:bg-neutral-950'
+                                          : 'bg-neutral-900 dark:bg-white'
+                                      }`}
+                                      style={{ width: `${car.paceRating}%` }}
+                                    />
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="w-full py-1 rounded-lg bg-neutral-200/70 dark:bg-neutral-800 flex items-center justify-center gap-1 text-[9px] font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+                                  <Lock className="w-2.5 h-2.5" />
+                                  <span>Clear LV {car.unlockLevel}</span>
+                                </div>
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Bottom Primary CTA */}
+                  <div className="w-full max-w-xl mx-auto shrink-0 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => startRace(currentLevel)}
+                      className="w-full py-3.5 px-6 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-xs sm:text-sm font-black uppercase tracking-wider hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-all hover:scale-[1.01] active:scale-[0.99] shadow-lg"
+                    >
+                      Start Level {currentLevel} · {selectedCar.name}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Win Overlay */}
+              {status === 'won' && (
+                <div className="absolute inset-0 bg-[#090a0e]/95 backdrop-blur-md flex flex-col items-center justify-center p-5 sm:p-6 text-center text-white">
+                  <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-green-500/20 text-green-400 flex items-center justify-center mb-3 sm:mb-4 border border-green-500/40">
+                    <Trophy className="w-6 h-6 sm:w-7 sm:h-7" />
+                  </div>
+                  <p className="text-xs font-mono font-bold uppercase tracking-widest text-green-400 mb-1">
+                    LV. {String(currentLevel).padStart(2, '0')} CLEARED · {user ? `${paddockWins}/${TOTAL_LEVELS} LEVELS` : 'GUEST RUN'}
+                  </p>
+                  <h2 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-white mb-2">
+                    Victory
+                  </h2>
+                  <p className="text-xs sm:text-sm text-neutral-300 max-w-sm mb-5 sm:mb-6">
+                    {!user ? (
+                      <>
+                        Great drive! Sign in or register to save your progress across all 20 levels and earn Polybag gifts +{' '}
+                        <span className="font-mono font-bold text-white">
+                          {paddockPromoCode}
+                        </span>{' '}
+                        (10% off).
+                      </>
+                    ) : paddockDiscountUnlocked ? (
+                      <>
+                        All 20 levels conquered! Use{' '}
+                        <span className="font-mono font-bold text-white">
+                          {paddockPromoCode}
+                        </span>{' '}
+                        for 10% off + 2× free random Polybags included with your next purchase.
+                      </>
+                    ) : paddockDoublePolybagUnlocked ? (
+                      <>
+                        2× free random Polybag gifts with your next purchase are unlocked! Clear Level 20 to unlock{' '}
+                        <span className="font-mono font-bold text-white">
+                          {paddockPromoCode}
+                        </span>{' '}
+                        (10% off).
+                      </>
+                    ) : paddockPolybagUnlocked ? (
+                      <>
+                        1× free random Polybag gift with your next purchase is unlocked! Clear Level 15 for 2× Polybags, and Level 20 for 10% off.
+                      </>
+                    ) : (
+                      <>
+                        New cars unlocked! Clear Level 10 for 1× Polybag w/ purchase, Level 15 for 2× Polybags w/ purchase, and Level 20 for 10% off.
+                      </>
+                    )}
+                  </p>
+
+                  <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+                    {user && currentLevel < TOTAL_LEVELS ? (
+                      <button
+                        type="button"
+                        onClick={() => startRace(currentLevel + 1)}
+                        className="inline-flex items-center gap-2 px-5 sm:px-6 py-3 rounded-full bg-white text-neutral-950 text-xs font-bold uppercase tracking-wider hover:bg-neutral-200 transition-colors"
+                      >
+                        <span>Next: Level {currentLevel + 1}</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => startRace(currentLevel)}
+                        className="inline-flex items-center gap-2 px-5 sm:px-6 py-3 rounded-full bg-white text-neutral-950 text-xs font-bold uppercase tracking-wider hover:bg-neutral-200 transition-colors"
+                      >
+                        <RotateCcw className="w-4 h-4" />
+                        Play Again
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={returnToGarage}
+                      className="inline-flex items-center gap-2 px-4 sm:px-5 py-3 rounded-full bg-neutral-900 border border-neutral-700 text-white text-xs font-bold uppercase tracking-wider hover:bg-neutral-800 transition-colors"
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5" />
+                      Garage
+                    </button>
+
+                    {!user && (
+                      <button
+                        type="button"
+                        onClick={() => setAuthModalOpen(true)}
+                        className="inline-flex items-center gap-2 px-4 sm:px-5 py-3 rounded-full bg-green-500 text-neutral-950 text-xs font-bold uppercase tracking-wider hover:bg-green-400 transition-colors"
+                      >
+                        <UserPlus className="w-3.5 h-3.5" />
+                        Register / Sign In
+                      </button>
+                    )}
+
+                    {(paddockPolybagUnlocked || paddockDiscountUnlocked) && (
+                      <button
+                        type="button"
+                        onClick={openCart}
+                        className="inline-flex items-center gap-2 px-4 sm:px-5 py-3 rounded-full bg-green-500 text-neutral-950 text-xs font-bold uppercase tracking-wider hover:bg-green-400 transition-colors"
+                      >
+                        <ShoppingBag className="w-3.5 h-3.5" />
+                        Open Cart
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Eliminated Overlay */}
+              {status === 'eliminated' && (
+                <div className="absolute inset-0 bg-[#090a0e]/95 backdrop-blur-md flex flex-col items-center justify-center p-5 sm:p-6 text-center text-white">
+                  <p className="text-xs font-mono font-bold uppercase tracking-widest text-red-500 mb-1">
+                    LV. {String(currentLevel).padStart(2, '0')} · ELIMINATED
+                  </p>
+                  <h2 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-white mb-2">
+                    Caught By The Zone
+                  </h2>
+                  <p className="text-xs sm:text-sm text-neutral-400 max-w-xs mb-5 sm:mb-6">
+                    Draft behind rivals to charge Nitro, or fire Nitro / hit Boost Pads to recover from black bombs.
+                  </p>
+                  <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+                    <button
+                      type="button"
+                      onClick={() => startRace(currentLevel)}
+                      className="inline-flex items-center gap-2 px-6 sm:px-7 py-3 rounded-full bg-white text-neutral-950 text-xs font-bold uppercase tracking-wider hover:bg-neutral-200 transition-colors"
+                    >
+                      <RotateCcw className="w-4 h-4" />
+                      Try Again
+                    </button>
+                    <button
+                      type="button"
+                      onClick={returnToGarage}
+                      className="inline-flex items-center gap-2 px-4 sm:px-5 py-3 rounded-full bg-neutral-900 border border-neutral-700 text-white text-xs font-bold uppercase tracking-wider hover:bg-neutral-800 transition-colors"
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5" />
+                      Garage
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Active Gameplay Touch / Controls Bar */}
+            {isPlaying && (
+              <div className="mt-2.5 sm:mt-3 grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => shiftPlayerLane(-1)}
+                  className="py-3 sm:py-3.5 rounded-xl bg-neutral-100 dark:bg-[#11131a] border border-neutral-200 dark:border-neutral-800 flex items-center justify-center gap-1 text-xs font-mono font-bold uppercase tracking-wider text-neutral-900 dark:text-white active:scale-95 transition-all"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  Left
+                </button>
+
+                <button
+                  type="button"
+                  onClick={triggerNitro}
+                  disabled={!nitroReady}
+                  className={`py-3 sm:py-3.5 rounded-xl flex items-center justify-center gap-1.5 text-xs font-mono font-black uppercase tracking-wider active:scale-95 transition-all ${
+                    hud.nitroActive
+                      ? 'bg-yellow-500 text-neutral-950 shadow-lg shadow-yellow-500/30'
+                      : nitroReady
+                      ? 'bg-yellow-400 text-neutral-950 shadow-lg shadow-yellow-400/35 animate-pulse'
+                      : 'bg-neutral-100 dark:bg-[#11131a] border border-neutral-200 dark:border-neutral-800 text-neutral-400'
+                  }`}
+                >
+                  <Zap className="w-4 h-4" />
+                  {hud.nitroActive
+                    ? 'Overdrive'
+                    : nitroReady
+                    ? 'Fire Nitro'
+                    : `Nitro ${hud.nitro}%`}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => shiftPlayerLane(1)}
+                  className="py-3 sm:py-3.5 rounded-xl bg-neutral-100 dark:bg-[#11131a] border border-neutral-200 dark:border-neutral-800 flex items-center justify-center gap-1 text-xs font-mono font-bold uppercase tracking-wider text-neutral-900 dark:text-white active:scale-95 transition-all"
+                >
+                  Right
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Right Info, Promo Prize Ladder & Visual Mechanics Guide Column */}
+          <div className="lg:col-span-5 space-y-4">
+            {/* ELIMINATION PRIZE LADDER (Vivid Promo Style) */}
+            <div className="rounded-2xl bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-4 sm:p-5">
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-neutral-500">
+                  Elimination Prize Ladder
+                </span>
+                <span className="text-xs font-mono font-bold tabular-nums text-neutral-900 dark:text-white">
+                  {user ? `${paddockWins}/${TOTAL_LEVELS} Cleared` : 'Guest Mode'}
+                </span>
+              </div>
+              <h3 className="text-lg font-black uppercase tracking-tight text-neutral-900 dark:text-white mb-3">
+                Unlock Real Rewards
+              </h3>
+
+              <div className="w-full h-2 rounded-full bg-neutral-200 dark:bg-neutral-800 overflow-hidden mb-4">
+                <div
+                  className="h-full bg-green-500 transition-all duration-300"
+                  style={{
+                    width: `${
+                      user ? Math.min(100, (paddockWins / TOTAL_LEVELS) * 100) : 0
+                    }%`,
+                  }}
+                />
+              </div>
+
+              {/* Prize Ladder Tier Cards */}
+              <div className="space-y-2.5">
+                {/* Tier 1: Level 10 */}
+                <div className="rounded-xl overflow-hidden border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 flex items-stretch">
+                  <div className="w-20 shrink-0 bg-blue-500/15 dark:bg-blue-500/25 border-r border-neutral-200 dark:border-neutral-800 flex flex-col items-center justify-center py-2.5 px-2 text-center">
+                    <span className="text-[8px] font-mono font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                      Clear
+                    </span>
+                    <span className="text-sm font-mono font-black text-neutral-900 dark:text-white leading-tight">
+                      LV. 10
+                    </span>
+                  </div>
+                  <div className="flex-1 px-3 py-2.5 flex items-center justify-between gap-2 min-w-0">
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-sm font-black uppercase tracking-tight text-neutral-900 dark:text-white flex items-center gap-1.5">
+                        <Gift className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                        <span className="truncate">1× Free Polybag</span>
+                      </p>
+                      <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
+                        With your next purchase
+                      </p>
+                    </div>
+                    {paddockPolybagUnlocked ? (
+                      <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0" />
+                    ) : (
+                      <span className="text-[11px] font-mono font-bold tabular-nums text-neutral-400 shrink-0">
+                        {user ? `${Math.min(paddockWins, 10)}/10` : '0/10'}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Tier 2: Level 15 */}
+                <div className="rounded-xl overflow-hidden border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 flex items-stretch">
+                  <div className="w-20 shrink-0 bg-yellow-500/20 dark:bg-yellow-500/25 border-r border-neutral-200 dark:border-neutral-800 flex flex-col items-center justify-center py-2.5 px-2 text-center">
+                    <span className="text-[8px] font-mono font-bold uppercase tracking-wider text-yellow-700 dark:text-yellow-400">
+                      Clear
+                    </span>
+                    <span className="text-sm font-mono font-black text-neutral-900 dark:text-white leading-tight">
+                      LV. 15
+                    </span>
+                  </div>
+                  <div className="flex-1 px-3 py-2.5 flex items-center justify-between gap-2 min-w-0">
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-sm font-black uppercase tracking-tight text-neutral-900 dark:text-white flex items-center gap-1.5">
+                        <Gift className="w-3.5 h-3.5 text-yellow-500 shrink-0" />
+                        <span className="truncate">2× Free Polybags</span>
+                      </p>
+                      <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
+                        With your next purchase
+                      </p>
+                    </div>
+                    {paddockDoublePolybagUnlocked ? (
+                      <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0" />
+                    ) : (
+                      <span className="text-[11px] font-mono font-bold tabular-nums text-neutral-400 shrink-0">
+                        {user ? `${Math.min(paddockWins, 15)}/15` : '0/15'}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Tier 3: Level 20 */}
+                <div className="rounded-xl overflow-hidden border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 flex items-stretch">
+                  <div className="w-20 shrink-0 bg-red-500/15 dark:bg-red-500/25 border-r border-neutral-200 dark:border-neutral-800 flex flex-col items-center justify-center py-2.5 px-2 text-center">
+                    <span className="text-[8px] font-mono font-bold uppercase tracking-wider text-red-600 dark:text-red-400">
+                      Clear
+                    </span>
+                    <span className="text-sm font-mono font-black text-neutral-900 dark:text-white leading-tight">
+                      LV. 20
+                    </span>
+                  </div>
+                  <div className="flex-1 px-3 py-2.5 flex items-center justify-between gap-2 min-w-0">
+                    <div className="min-w-0">
+                      <p className="text-xs sm:text-sm font-black uppercase tracking-tight text-neutral-900 dark:text-white">
+                        10% Off Checkout
+                      </p>
+                      <p className="text-[11px] text-neutral-500 dark:text-neutral-400 truncate">
+                        Promo Code:{' '}
+                        <span className="font-mono font-bold text-neutral-900 dark:text-white">
+                          {paddockPromoCode}
+                        </span>
+                      </p>
+                    </div>
+                    {paddockDiscountUnlocked ? (
+                      <CheckCircle2 className="w-4 h-4 text-green-500 shrink-0" />
+                    ) : (
+                      <span className="text-[11px] font-mono font-bold tabular-nums text-neutral-400 shrink-0">
+                        {user ? `${Math.min(paddockWins, 20)}/20` : '0/20'}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Garage Unlocks Row */}
+              <div className="flex items-center justify-between gap-2 mt-3.5 pt-3.5 border-t border-neutral-200 dark:border-neutral-800">
+                <div>
+                  <p className="text-xs font-bold text-neutral-900 dark:text-white">
+                    Garage Unlocks · {unlockedCarCount}/20 Cars
+                  </p>
+                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                    Higher car numbers offer slightly stronger pace & Nitro efficiency.
+                  </p>
+                </div>
+                <span className="text-[11px] font-mono font-bold tabular-nums text-neutral-400 shrink-0">
+                  {unlockedCarCount}/20
+                </span>
+              </div>
+
+              {!user && (
+                <button
+                  type="button"
+                  onClick={() => setAuthModalOpen(true)}
+                  className="mt-4 w-full py-2.5 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-xs font-bold uppercase tracking-wider hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors"
+                >
+                  Register / Sign In To Save Progress
+                </button>
+              )}
+
+              <div className="mt-4 pt-4 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-between">
+                <Link
+                  to="/store"
+                  className="text-xs font-bold uppercase tracking-wider text-neutral-900 dark:text-white hover:underline"
+                >
+                  Browse Kits →
+                </Link>
+                {(paddockPolybagUnlocked || paddockDiscountUnlocked) && (
+                  <button
+                    type="button"
+                    onClick={openCart}
+                    className="text-xs font-bold uppercase tracking-wider text-green-600 dark:text-green-400 hover:underline"
+                  >
+                    View in Cart
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* HOW TO PLAY + TRACK MECHANICS WITH VISUAL ICONS */}
+            <div className="rounded-2xl bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-4 sm:p-5 space-y-4">
+              <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-neutral-500">
+                How To Play & Track Mechanics
+              </h3>
+
+              {/* Controls Row */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div className="rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200/80 dark:border-neutral-800 p-3">
+                  <p className="font-bold text-neutral-900 dark:text-white mb-1">
+                    Desktop Controls
+                  </p>
+                  <p className="text-neutral-500 dark:text-neutral-400 leading-relaxed">
+                    <kbd className="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 font-mono text-[10px]">
+                      ←
+                    </kbd>{' '}
+                    <kbd className="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 font-mono text-[10px]">
+                      →
+                    </kbd>{' '}
+                    or{' '}
+                    <kbd className="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 font-mono text-[10px]">
+                      A
+                    </kbd>
+                    /
+                    <kbd className="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 font-mono text-[10px]">
+                      D
+                    </kbd>{' '}
+                    to steer ·{' '}
+                    <kbd className="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 font-mono text-[10px]">
+                      Space
+                    </kbd>{' '}
+                    for Nitro.
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200/80 dark:border-neutral-800 p-3">
+                  <p className="font-bold text-neutral-900 dark:text-white mb-1">
+                    Mobile Controls
+                  </p>
+                  <p className="text-neutral-500 dark:text-neutral-400 leading-relaxed">
+                    Swipe left / right (1 lane per swipe) ·{' '}
+                    <strong>Long-hold</strong> track at 100% to fire Nitro.
+                  </p>
+                </div>
+              </div>
+
+              {/* Visual Track Items & Mechanics Grid */}
+              <div className="space-y-2 pt-1">
+                {/* 1. Slipstream Drafting */}
+                <div className="flex items-center gap-3 rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200/80 dark:border-neutral-800 p-2.5">
+                  <div className="w-10 h-10 rounded-lg bg-sky-500/10 border border-sky-500/25 flex items-center justify-center shrink-0">
+                    <Wind className="w-5 h-5 text-sky-500" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <p className="text-xs font-bold text-neutral-900 dark:text-white">
+                        Slipstream Drafting
+                      </p>
+                      <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 text-neutral-500">
+                        All Levels
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400 leading-snug">
+                      Tuck closely behind a rival car to charge your Nitro bar and pull forward.
+                    </p>
+                  </div>
+                </div>
+
+                {/* 2. Blue N2O Canister */}
+                <div className="flex items-center gap-3 rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200/80 dark:border-neutral-800 p-2.5">
+                  <div className="w-10 h-10 rounded-lg bg-sky-500/10 border border-sky-500/25 flex items-center justify-center shrink-0">
+                    <CanisterLegendSvg isGold={false} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <p className="text-xs font-bold text-neutral-900 dark:text-white">
+                        Blue N2O Canister
+                      </p>
+                      <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-600 dark:text-sky-400">
+                        LV 6+
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400 leading-snug">
+                      Grants <strong>+40% Nitro</strong> instantly, surges forward, and clears bomb slowdowns.
+                    </p>
+                  </div>
+                </div>
+
+                {/* 3. Gold 2X N2O Canister */}
+                <div className="flex items-center gap-3 rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200/80 dark:border-neutral-800 p-2.5">
+                  <div className="w-10 h-10 rounded-lg bg-yellow-500/10 border border-yellow-500/30 flex items-center justify-center shrink-0">
+                    <CanisterLegendSvg isGold={true} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <p className="text-xs font-bold text-neutral-900 dark:text-white">
+                        Gold 2X N2O Canister
+                      </p>
+                      <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-yellow-500/15 text-yellow-700 dark:text-yellow-400">
+                        LV 13+
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400 leading-snug">
+                      Spawns between bombs, granting <strong>+85% Nitro</strong> and a strong forward burst.
+                    </p>
+                  </div>
+                </div>
+
+                {/* 4. Boost Pad Strip */}
+                <div className="flex items-center gap-3 rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200/80 dark:border-neutral-800 p-2.5">
+                  <div className="w-10 h-10 rounded-lg bg-green-500/10 border border-green-500/25 flex items-center justify-center shrink-0">
+                    <BoostPadLegendSvg />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <p className="text-xs font-bold text-neutral-900 dark:text-white">
+                        Floor Boost Pad
+                      </p>
+                      <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-green-500/15 text-green-600 dark:text-green-400">
+                        LV 11+
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400 leading-snug">
+                      Drive over glowing chevrons for a <strong>0.55s speed surge</strong> without spending Nitro.
+                    </p>
+                  </div>
+                </div>
+
+                {/* 5. Classic Black Bomb */}
+                <div className="flex items-center gap-3 rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200/80 dark:border-neutral-800 p-2.5">
+                  <div className="w-10 h-10 rounded-lg bg-red-500/10 border border-red-500/25 flex items-center justify-center shrink-0">
+                    <BombLegendSvg />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <p className="text-xs font-bold text-neutral-900 dark:text-white">
+                        Black Bomb Hazard
+                      </p>
+                      <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-red-500/15 text-red-600 dark:text-red-400">
+                        LV 10+
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400 leading-snug">
+                      Slows any car (player or rival) for <strong>1.05s</strong>. Fire Nitro or hit a Boost Pad to recover!
+                    </p>
+                  </div>
+                </div>
+
+                {/* 6. Dynamic 3-Lane Squeeze */}
+                <div className="flex items-center gap-3 rounded-xl bg-white dark:bg-neutral-950 border border-neutral-200/80 dark:border-neutral-800 p-2.5">
+                  <div className="w-10 h-10 rounded-lg bg-yellow-500/10 border border-yellow-500/25 flex items-center justify-center shrink-0">
+                    <AlertTriangle className="w-5 h-5 text-yellow-500" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <p className="text-xs font-bold text-neutral-900 dark:text-white">
+                        3-Lane Track Squeeze
+                      </p>
+                      <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-yellow-500/15 text-yellow-700 dark:text-yellow-400">
+                        LV 15+
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400 leading-snug">
+                      After a 2s warning, both yellow/black hazard walls close in smoothly, squeezing racers into 3 lanes.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* GUEST POST-GAME POPUP MODAL */}
+      {guestPopupOpen && !user && (
+        <div
+          className="fixed inset-0 z-[80] bg-black/65 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setGuestPopupOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 p-6 shadow-2xl relative"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setGuestPopupOpen(false)}
+              className="absolute top-4 right-4 p-1.5 text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition-colors"
+              aria-label="Close popup"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div className="w-12 h-12 rounded-full bg-neutral-100 dark:bg-neutral-900 flex items-center justify-center mb-4">
+              <Gift className="w-6 h-6 text-neutral-900 dark:text-white" />
+            </div>
+
+            <p className="text-[11px] font-mono font-bold uppercase tracking-widest text-green-600 dark:text-green-400 mb-1">
+              Eliminator Run Rewards
+            </p>
+            <h3 className="text-2xl font-black uppercase tracking-tight text-neutral-900 dark:text-white mb-2">
+              Save Your Wins & Earn Gifts
+            </h3>
+            <p className="text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed mb-4">
+              Register or sign in to save your level progress across devices, unlock all 20 cars & 20 levels, and claim rewards with your next purchase:
+            </p>
+
+            <div className="rounded-xl bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-3.5 space-y-2 mb-6 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-neutral-900 dark:text-white">
+                  Clear Level 10
+                </span>
+                <span className="font-bold text-green-600 dark:text-green-400">
+                  1× Polybag w/ Next Purchase
+                </span>
+              </div>
+              <div className="flex items-center justify-between pt-2 border-t border-neutral-200 dark:border-neutral-800">
+                <span className="font-bold text-neutral-900 dark:text-white">
+                  Clear Level 15
+                </span>
+                <span className="font-bold text-green-600 dark:text-green-400">
+                  2× Polybags w/ Next Purchase
+                </span>
+              </div>
+              <div className="flex items-center justify-between pt-2 border-t border-neutral-200 dark:border-neutral-800">
+                <span className="font-bold text-neutral-900 dark:text-white">
+                  Clear Level 20
+                </span>
+                <span className="font-mono font-bold text-green-600 dark:text-green-400">
+                  10% OFF ({paddockPromoCode})
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setGuestPopupOpen(false);
+                  setAuthModalOpen(true);
+                }}
+                className="w-full py-3.5 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-xs font-bold uppercase tracking-wider hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors flex items-center justify-center gap-2"
+              >
+                <UserPlus className="w-4 h-4" />
+                Register / Sign In
+              </button>
+              <button
+                type="button"
+                onClick={() => setGuestPopupOpen(false)}
+                className="w-full py-3 rounded-full bg-neutral-100 dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 text-xs font-bold uppercase tracking-wider hover:text-neutral-900 dark:hover:text-white transition-colors"
+              >
+                Continue as Guest
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* EXISTING SITE AUTH MODAL */}
+      <AuthModal
+        isOpen={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+      />
+    </div>
+  );
+}
