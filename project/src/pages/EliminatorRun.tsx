@@ -2906,9 +2906,6 @@ export default function EliminatorRun() {
             <h1 className="text-4xl md:text-5xl font-bold text-neutral-900 dark:text-white tracking-tight">
               Eliminator Run
             </h1>
-            <span className="inline-flex items-center px-3 py-1 rounded-md bg-blue-600 text-white text-xs sm:text-sm font-bold uppercase tracking-wider leading-none">
-              WIN BRICK PRIZES.
-            </span>
           </div>
           <p className="text-neutral-500 dark:text-neutral-400">
             20 levels · Survive the zone
