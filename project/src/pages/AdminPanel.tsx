@@ -191,7 +191,9 @@ type ProductSortField = 'id' | 'name' | 'price' | 'category' | 'section' | 'stoc
 type FileSortField = 'id' | 'product_id' | 'file_name' | 'color' | 'source_type' | 'file_path' | 'external_url';
 type OrderSortField = 'id' | 'created_at' | 'user_id' | 'currency' | 'total' | 'status' | 'email';
 type MessageSortField = 'id' | 'created_at' | 'name' | 'email' | 'subject';
-type RewardFilter = 'all' | 'unclaimed' | 'claimed' | 'lv20';
+const MAX_GAME_LEVEL = 30;
+
+type RewardFilter = 'all' | 'unclaimed' | 'claimed' | 'lv20' | 'lv30';
 
 interface ProductFormState {
   name: string;
@@ -784,6 +786,9 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
       if (rewardFilter === 'lv20' && row.paddock_wins < 20) {
         return false;
       }
+      if (rewardFilter === 'lv30' && row.paddock_wins < MAX_GAME_LEVEL) {
+        return false;
+      }
 
       if (!q) return true;
       return (
@@ -1190,7 +1195,7 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
     setConfirmModal({
       isOpen: true,
       title: 'Reset Both Polybag & GAME10',
-      message: `Reset both Polybag Gift and GAME10 coupon back to UNCLAIMED for ${row.email || row.user_id}? Their cleared levels (${row.paddock_wins}/20) will be preserved.`,
+      message: `Reset both Polybag Gift and GAME10 coupon back to UNCLAIMED for ${row.email || row.user_id}? Their cleared levels (${row.paddock_wins}/${MAX_GAME_LEVEL}) will be preserved.`,
       confirmText: 'Reset All Rewards',
       confirmVariant: 'primary',
       onConfirm: async () => {
@@ -1213,12 +1218,12 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
   };
 
   const handleChangePlayerWins = async (row: PaddockRewardRow, nextWins: number) => {
-    const clamped = Math.max(0, Math.min(20, Math.floor(nextWins)));
+    const clamped = Math.max(0, Math.min(MAX_GAME_LEVEL, Math.floor(nextWins)));
     if (clamped === row.paddock_wins) return;
     await updateRewardRow(
       row.user_id,
       { paddock_wins: clamped },
-      `Updated ${row.email || row.user_id.slice(0, 8)} progress to LV ${clamped}/20.`
+      `Updated ${row.email || row.user_id.slice(0, 8)} progress to LV ${clamped}/${MAX_GAME_LEVEL}.`
     );
   };
 
@@ -3725,6 +3730,10 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
                     id: 'lv20',
                     label: `LV 20 Cleared (${rewards.filter((r) => r.paddock_wins >= 20).length})`,
                   },
+                  {
+                    id: 'lv30',
+                    label: `LV ${MAX_GAME_LEVEL} Cleared (${rewards.filter((r) => r.paddock_wins >= MAX_GAME_LEVEL).length})`,
+                  },
                 ] as const
               ).map((pill) => (
                 <button
@@ -3791,13 +3800,13 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
                                   onChange={(e) => handleChangePlayerWins(row, Number(e.target.value))}
                                   className="bg-neutral-100 dark:bg-neutral-950 border border-neutral-200 dark:border-neutral-800 rounded-lg px-2.5 py-1.5 text-xs font-mono font-bold text-neutral-900 dark:text-white focus:outline-none cursor-pointer"
                                 >
-                                  {Array.from({ length: 21 }, (_, lv) => (
+                                  {Array.from({ length: MAX_GAME_LEVEL + 1 }, (_, lv) => (
                                     <option key={lv} value={lv}>
-                                      LV {lv}/20
+                                      LV {lv}/{MAX_GAME_LEVEL}
                                     </option>
                                   ))}
                                 </select>
-                                {row.paddock_wins >= 20 && (
+                                {row.paddock_wins >= MAX_GAME_LEVEL && (
                                   <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-500/15 text-amber-600 dark:text-amber-400">
                                     MAX
                                   </span>
