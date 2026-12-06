@@ -1,39 +1,6 @@
 import { Link } from '@/lib/router';
 import { Mail } from 'lucide-react';
 
-const PAYMENT_LOGOS = [
-  {
-    name: 'Apple Pay',
-    src: 'https://cdn.jsdelivr.net/gh/datatrans/payment-logos@master/assets/wallets/apple-pay.svg',
-    bg: 'bg-white border-neutral-200 dark:border-white/15',
-    imgClass: 'w-full h-full object-contain scale-[1.32]',
-  },
-  {
-    name: 'Visa',
-    src: 'https://cdn.jsdelivr.net/gh/datatrans/payment-logos@master/assets/cards/visa.svg',
-    bg: 'bg-white border-neutral-200 dark:border-white/15',
-    imgClass: 'w-full h-full object-contain scale-[1.2]',
-  },
-  {
-    name: 'Mastercard',
-    src: 'https://cdn.jsdelivr.net/gh/datatrans/payment-logos@master/assets/cards/mastercard.svg',
-    bg: 'bg-white border-neutral-200 dark:border-white/15',
-    imgClass: 'w-full h-full object-contain scale-[1.15]',
-  },
-  {
-    name: 'American Express',
-    src: 'https://cdn.jsdelivr.net/gh/datatrans/payment-logos@master/assets/cards/american-express.svg',
-    bg: 'bg-[#016FD0] border-[#016FD0]',
-    imgClass: 'w-full h-full object-cover scale-[1.28]',
-  },
-  {
-    name: 'JCB',
-    src: 'https://cdn.jsdelivr.net/gh/datatrans/payment-logos@master/assets/cards/jcb.svg',
-    bg: 'bg-white border-neutral-200 dark:border-white/15',
-    imgClass: 'w-full h-full object-contain scale-[1.18]',
-  },
-];
-
 export default function Footer({
   hidden = false,
 }: {
@@ -390,27 +357,81 @@ export default function Footer({
             </div>
 
             {/* =================================================
-                OFFICIAL PAYMENT LOGOS
+                OFFICIAL PAYMENT BADGES (Crisp 38×24px Cards)
                 ================================================= */}
 
             <div
               className="flex items-center gap-2 shrink-0"
               aria-label="Accepted payment methods"
             >
-              {PAYMENT_LOGOS.map((logo) => (
-                <div
-                  key={logo.name}
-                  title={logo.name}
-                  className={`h-7 w-[44px] rounded-[5px] border flex items-center justify-center overflow-hidden ${logo.bg}`}
+              {/* Apple Pay */}
+              <div
+                title="Apple Pay"
+                className="h-[24px] w-[38px] rounded-[3px] bg-white border border-neutral-200 dark:border-transparent flex items-center justify-center gap-[1.5px] text-black overflow-hidden"
+              >
+                <svg
+                  className="w-[8.5px] h-[10.5px] fill-current -mt-[1px] shrink-0"
+                  viewBox="0 0 384 512"
+                  aria-hidden="true"
                 >
-                  <img
-                    src={logo.src}
-                    alt={logo.name}
-                    loading="lazy"
-                    className={logo.imgClass}
-                  />
-                </div>
-              ))}
+                  <path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z" />
+                </svg>
+                <span className="text-[10px] font-semibold tracking-tight leading-none font-[-apple-system,BlinkMacSystemFont,'Segoe_UI',sans-serif]">
+                  Pay
+                </span>
+              </div>
+
+              {/* VISA */}
+              <div
+                title="Visa"
+                className="h-[24px] w-[38px] rounded-[3px] bg-white border border-neutral-200 dark:border-transparent px-[5px] py-[4px] flex items-center justify-center overflow-hidden"
+              >
+                <img
+                  src="https://cdn.jsdelivr.net/gh/datatrans/payment-logos@master/assets/cards/visa.svg"
+                  alt="Visa"
+                  loading="lazy"
+                  className="w-full h-full object-contain"
+                />
+              </div>
+
+              {/* Mastercard (Dark Card) */}
+              <div
+                title="Mastercard"
+                className="h-[24px] w-[38px] rounded-[3px] bg-[#1F1F1F] border border-neutral-800 dark:border-white/10 px-[6px] py-[4px] flex items-center justify-center overflow-hidden"
+              >
+                <img
+                  src="https://cdn.jsdelivr.net/gh/datatrans/payment-logos@master/assets/cards/mastercard.svg"
+                  alt="Mastercard"
+                  loading="lazy"
+                  className="w-full h-full object-contain"
+                />
+              </div>
+
+              {/* American Express */}
+              <div
+                title="American Express"
+                className="h-[24px] w-[38px] rounded-[3px] bg-[#016FD0] px-[3px] py-[2px] flex items-center justify-center overflow-hidden"
+              >
+                <img
+                  src="https://cdn.jsdelivr.net/gh/datatrans/payment-logos@master/assets/cards/american-express.svg"
+                  alt="American Express"
+                  loading="lazy"
+                  className="w-full h-full object-contain"
+                />
+              </div>
+
+              {/* JCB */}
+              <div
+                title="JCB"
+                className="h-[24px] w-[38px] rounded-[3px] bg-white border border-neutral-200 dark:border-transparent px-[6px] py-[3px] flex items-center justify-center overflow-hidden"
+              >
+                <img
+                  src="https://cdn.jsdelivr.net/gh/datatrans/payment-logos@master/assets/cards/jcb.svg"
+                  alt="JCB"
+                  loading="lazy"
+                  className="w-full h-full object-contain"
+                />
+              </div>
             </div>
           </div>
         </div>
