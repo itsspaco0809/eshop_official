@@ -46,7 +46,7 @@ type CartContextValue = {
 const CartContext = createContext<CartContextValue | null>(null);
 const STORAGE_KEY = 'monochrome-cart';
 const PADDOCK_PROMO_CODE = 'GAME10';
-const MAX_LEVELS = 20;
+const MAX_LEVELS = 30;
 
 function sanitizeColorString(raw: unknown): string {
   if (!raw) return 'standard';
