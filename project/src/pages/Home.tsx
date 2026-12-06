@@ -279,6 +279,26 @@ export default function Home() {
         }
       );
 
+      // Editorial text reveal across sections
+      gsap.utils.toArray<HTMLElement>('.text-reveal').forEach((el) => {
+        gsap.fromTo(
+          el,
+          { y: 18, opacity: 0 },
+          {
+            scrollTrigger: {
+              trigger: el,
+              start: 'top 88%',
+              toggleActions: 'play none none none',
+            },
+            y: 0,
+            opacity: 1,
+            duration: 0.75,
+            ease: 'power3.out',
+            force3D: true,
+          }
+        );
+      });
+
       gsap.to('.category-card', {
         scrollTrigger: {
           trigger: categoriesRef.current,
@@ -652,7 +672,7 @@ export default function Home() {
 
         {/* Active Collection Header */}
         <div className="flex items-end justify-between mb-6 sm:mb-8">
-          <div>
+          <div className="text-reveal">
             {activeSection === 'new-in' && (
               <>
                 <p className="text-neutral-500 dark:text-neutral-500 text-sm font-medium uppercase tracking-widest mb-2 flex items-center gap-2">
@@ -918,7 +938,7 @@ export default function Home() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             {/* Left: Copy & Play Button */}
             <div className="lg:col-span-6 flex flex-col items-center lg:items-start text-center lg:text-left order-2 lg:order-1">
-              <h2 className="game-section-reveal opacity-0 translate-y-3 transform-gpu text-3xl sm:text-4xl lg:text-5xl font-bold text-neutral-900 dark:text-white tracking-tight mb-4 leading-tight">
+              <h2 className="text-reveal game-section-reveal opacity-0 translate-y-3 transform-gpu text-3xl sm:text-4xl lg:text-5xl font-bold text-neutral-900 dark:text-white tracking-tight mb-4 leading-tight">
                 Play a Game,{' '}
                 <span className="relative inline-block">
                   Win a Prize.
@@ -939,7 +959,7 @@ export default function Home() {
                 </span>
               </h2>
 
-              <p className="game-section-reveal opacity-0 translate-y-3 transform-gpu text-neutral-600 dark:text-neutral-400 text-sm sm:text-base leading-relaxed max-w-xl mb-8">
+              <p className="text-reveal game-section-reveal opacity-0 translate-y-3 transform-gpu text-neutral-600 dark:text-neutral-400 text-sm sm:text-base leading-relaxed max-w-xl mb-8">
                 Outrun rivals across 20 escalating stages. Pass{' '}
                 <strong className="text-neutral-900 dark:text-white font-semibold">
                   Level 10
@@ -1081,14 +1101,14 @@ export default function Home() {
         </div>
       </section>
 
-      {/* NEW MIDDLE SECTION: Editorial About Me + Mobius Giant Marquee & 3 Vertical Videos Stage */}
+      {/* NEW MIDDLE SECTION: Editorial About Me + Story + Mobius Giant Marquee & 3 Vertical Videos Stage */}
       <section
         ref={aboutRef}
         className="relative z-10 py-16 sm:py-24 overflow-hidden"
       >
-        {/* Top Editorial Manifesto */}
+        {/* Top Editorial Manifesto + Story */}
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="about-section-reveal opacity-0 translate-y-4 transform-gpu">
+          <div className="text-reveal about-section-reveal opacity-0 translate-y-4 transform-gpu">
             <h2 className="text-3xl sm:text-5xl lg:text-[3.5rem] font-medium text-neutral-900 dark:text-white tracking-[-0.025em] leading-[1.16]">
               I’m an independent designer crafting 8-stud automotive icons from
               scratch in{' '}
@@ -1103,8 +1123,21 @@ export default function Home() {
             </h2>
           </div>
 
-          <div className="about-section-reveal opacity-0 translate-y-4 transform-gpu mt-10 sm:mt-12 max-w-md space-y-8">
-            <p className="text-sm sm:text-base text-neutral-600 dark:text-neutral-400 leading-relaxed">
+          {/* Story placed cleanly between "unmistakable." and "No factory team..." */}
+          <div className="text-reveal about-section-reveal opacity-0 translate-y-4 transform-gpu mt-10 sm:mt-12 max-w-2xl">
+            <p className="text-base sm:text-lg text-neutral-700 dark:text-neutral-300 leading-relaxed">
+              Started in 2025 with a simple urge: to build the cars no brick
+              brand was making. Using what I knew about structure and parts, I
+              turned to 8-stud scale for the sweet spot between real-world
+              detail and shelf-friendly size. At first, it was just about
+              instructions. Over time, diecast models kept inspiring my eye for
+              lines and stance—and my builds grew past cars alone into display
+              scenes that give every model a stage.
+            </p>
+          </div>
+
+          <div className="about-section-reveal opacity-0 translate-y-4 transform-gpu mt-8 sm:mt-10 max-w-md space-y-8">
+            <p className="text-reveal text-sm sm:text-base text-neutral-600 dark:text-neutral-400 leading-relaxed">
               No factory team, no mass-produced templates. Just me, BrickLink
               Studio, and an obsession with getting the roofline right—whether
               it’s a JDM legend, a German touring wagon, or a Le Mans hypercar.
@@ -1349,7 +1382,7 @@ export default function Home() {
 
             {/* Right: Text & Action */}
             <div className="lg:col-span-6 flex flex-col items-center lg:items-start text-center lg:text-left">
-              <h2 className="cta-item-title opacity-0 translate-y-[2.5px] transform-gpu text-3xl sm:text-4xl lg:text-5xl font-bold text-neutral-900 dark:text-white tracking-tight mb-4 leading-tight">
+              <h2 className="text-reveal cta-item-title opacity-0 translate-y-[2.5px] transform-gpu text-3xl sm:text-4xl lg:text-5xl font-bold text-neutral-900 dark:text-white tracking-tight mb-4 leading-tight">
                 Want a{' '}
                 <span className="relative inline-block">
                   Custom Model?
@@ -1370,7 +1403,7 @@ export default function Home() {
                 </span>
               </h2>
 
-              <p className="cta-item-desc opacity-0 translate-y-[2.5px] transform-gpu text-neutral-600 dark:text-neutral-400 text-sm sm:text-base leading-relaxed max-w-xl mb-8">
+              <p className="text-reveal cta-item-desc opacity-0 translate-y-[2.5px] transform-gpu text-neutral-600 dark:text-neutral-400 text-sm sm:text-base leading-relaxed max-w-xl mb-8">
                 Share reference photos of your own vehicle, and we'll bring it to life.{' '}
                 From personalized{' '}
                 <strong className="text-neutral-900 dark:text-white font-semibold">
