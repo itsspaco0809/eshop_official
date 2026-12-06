@@ -394,24 +394,24 @@ export default function Footer({
                 />
               </div>
 
-              {/* Mastercard (Clean Dark Card — No White Box) */}
-              <div
-                title="Mastercard"
-                className="h-[24px] w-[38px] rounded-[3px] bg-[#1F1F1F] border border-neutral-800 dark:border-white/10 flex items-center justify-center overflow-hidden"
-              >
-                <svg
-                  className="w-[24px] h-[15px]"
-                  viewBox="0 0 38 24"
-                  aria-hidden="true"
-                >
-                  <circle cx="14.5" cy="12" r="7" fill="#EB001B" />
-                  <circle cx="23.5" cy="12" r="7" fill="#F79E1B" />
-                  <path
-                    d="M19 6.536 A7 7 0 0 0 19 17.464 A7 7 0 0 0 19 6.536 Z"
-                    fill="#FF5F00"
-                  />
-                </svg>
-              </div>
+              {/* Mastercard */}
+<div
+  title="Mastercard"
+  className="h-[24px] w-[38px] rounded-[3px] bg-white border border-neutral-200 dark:border-transparent flex items-center justify-center overflow-hidden"
+>
+  <svg
+    className="w-[24px] h-[15px]"
+    viewBox="0 0 38 24"
+    aria-hidden="true"
+  >
+    <circle cx="14.5" cy="12" r="7" fill="#EB001B" />
+    <circle cx="23.5" cy="12" r="7" fill="#F79E1B" />
+    <path
+      d="M19 6.536 A7 7 0 0 0 19 17.464 A7 7 0 0 0 19 6.536 Z"
+      fill="#FF5F00"
+    />
+  </svg>
+</div>
 
               {/* American Express (Direct Full-Bleed Official Card — No Double Blue) */}
               <div
