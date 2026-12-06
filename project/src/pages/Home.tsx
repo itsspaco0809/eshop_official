@@ -1,11 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowRight,
   ChevronLeft,
@@ -43,241 +36,19 @@ function CustomFlameIcon({ className = 'w-4 h-4' }: { className?: string }) {
 }
 
 /**
- * True Every-Line Text Reveal:
- * Measures actual rendered line boxes at runtime (preserving inline spans/tags)
- * and reveals each line smoothly upward from behind an overflow mask.
+ * Clean line-by-line masked reveal that preserves exact typography,
+ * italic/underline styling, and font metrics without splitting text nodes.
  */
-function LineReveal({
+function LineRow({
   children,
   className = '',
-  stagger = 0.08,
-  duration = 0.72,
-  start = 'top 88%',
 }: {
   children: ReactNode;
   className?: string;
-  stagger?: number;
-  duration?: number;
-  start?: string;
 }) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const measureRef = useRef<HTMLDivElement>(null);
-  const [lines, setLines] = useState<DocumentFragment[]>([]);
-
-  const splitIntoLines = useCallback(() => {
-    const measureEl = measureRef.current;
-    if (!measureEl) return;
-
-    const walker = document.createTreeWalker(
-      measureEl,
-      NodeFilter.SHOW_TEXT,
-      {
-        acceptNode(node) {
-          return node.textContent && node.textContent.length > 0
-            ? NodeFilter.FILTER_ACCEPT
-            : NodeFilter.FILTER_REJECT;
-        },
-      }
-    );
-
-    interface CharSegment {
-      node: Text;
-      start: number;
-      end: number;
-      top: number;
-    }
-
-    const segments: CharSegment[] = [];
-    const range = document.createRange();
-    let currentNode: Node | null;
-
-    while ((currentNode = walker.nextNode())) {
-      const textNode = currentNode as Text;
-      const text = textNode.textContent || '';
-      let runStart = -1;
-      let runTop = 0;
-
-      for (let i = 0; i < text.length; i++) {
-        range.setStart(textNode, i);
-        range.setEnd(textNode, i + 1);
-        const rects = range.getClientRects();
-        if (rects.length === 0) continue;
-
-        const rect = rects[0];
-        if (rect.width === 0 && rect.height === 0) continue;
-
-        const top = Math.round(rect.top);
-
-        if (runStart === -1) {
-          runStart = i;
-          runTop = top;
-        } else if (Math.abs(top - runTop) > 4) {
-          segments.push({
-            node: textNode,
-            start: runStart,
-            end: i,
-            top: runTop,
-          });
-          runStart = i;
-          runTop = top;
-        }
-      }
-
-      if (runStart !== -1) {
-        segments.push({
-          node: textNode,
-          start: runStart,
-          end: text.length,
-          top: runTop,
-        });
-      }
-    }
-
-    if (segments.length === 0) return;
-
-    // Group segments by line top position
-    const lineGroups: { top: number; segs: CharSegment[] }[] = [];
-    segments.forEach((seg) => {
-      const existing = lineGroups.find((g) => Math.abs(g.top - seg.top) <= 4);
-      if (existing) {
-        existing.segs.push(seg);
-      } else {
-        lineGroups.push({ top: seg.top, segs: [seg] });
-      }
-    });
-
-    const fragments: DocumentFragment[] = lineGroups.map((group) => {
-      const frag = document.createDocumentFragment();
-      const byNode = new Map<Text, { start: number; end: number }[]>();
-
-      group.segs.forEach((s) => {
-        const list = byNode.get(s.node) || [];
-        list.push({ start: s.start, end: s.end });
-        byNode.set(s.node, list);
-      });
-
-      const cloneNodeWithSlices = (node: Node): Node | null => {
-        if (node.nodeType === Node.TEXT_NODE) {
-          const slices = byNode.get(node as Text);
-          if (!slices || slices.length === 0) return null;
-          const fullText = node.textContent || '';
-          const combined = slices
-            .map((sl) => fullText.slice(sl.start, sl.end))
-            .join('');
-          if (!combined.trim()) return null;
-          return document.createTextNode(combined);
-        }
-
-        if (node.nodeType === Node.ELEMENT_NODE) {
-          const el = node as HTMLElement;
-          const cloned = el.cloneNode(false) as HTMLElement;
-          let hasContent = false;
-
-          el.childNodes.forEach((child) => {
-            const processed = cloneNodeWithSlices(child);
-            if (processed) {
-              cloned.appendChild(processed);
-              hasContent = true;
-            }
-          });
-
-          return hasContent ? cloned : null;
-        }
-
-        return null;
-      };
-
-      measureEl.childNodes.forEach((child) => {
-        const processed = cloneNodeWithSlices(child);
-        if (processed) frag.appendChild(processed);
-      });
-
-      return frag;
-    });
-
-    setLines(fragments);
-  }, []);
-
-  useLayoutEffect(() => {
-    splitIntoLines();
-
-    let resizeTimer: number | undefined;
-    const handleResize = () => {
-      window.clearTimeout(resizeTimer);
-      resizeTimer = window.setTimeout(() => {
-        splitIntoLines();
-      }, 120);
-    };
-
-    window.addEventListener('resize', handleResize);
-    if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(splitIntoLines);
-    }
-
-    return () => {
-      window.removeEventListener('resize', handleResize);
-      window.clearTimeout(resizeTimer);
-    };
-  }, [children, splitIntoLines]);
-
-  useEffect(() => {
-    if (lines.length === 0 || !containerRef.current) return;
-
-    const ctx = gsap.context(() => {
-      const targets = containerRef.current?.querySelectorAll('.line-reveal-inner');
-      if (!targets || targets.length === 0) return;
-
-      gsap.fromTo(
-        targets,
-        { yPercent: 110, opacity: 0 },
-        {
-          yPercent: 0,
-          opacity: 1,
-          duration,
-          stagger,
-          ease: 'power3.out',
-          force3D: true,
-          clearProps: 'transform,opacity',
-          scrollTrigger: {
-            trigger: containerRef.current,
-            start,
-            toggleActions: 'play none none none',
-          },
-        }
-      );
-    }, containerRef);
-
-    return () => ctx.revert();
-  }, [lines, duration, stagger, start]);
-
   return (
-    <div ref={containerRef} className={`relative ${className}`}>
-      {/* Hidden measurement clone to compute exact rendered lines */}
-      <div
-        ref={measureRef}
-        aria-hidden="true"
-        className={lines.length > 0 ? 'invisible pointer-events-none' : ''}
-      >
-        {children}
-      </div>
-
-      {/* Rendered line-by-line masked reveal */}
-      {lines.length > 0 && (
-        <div className="space-y-0">
-          {lines.map((frag, idx) => (
-            <div key={idx} className="overflow-hidden">
-              <div
-                className="line-reveal-inner will-change-transform"
-                ref={(el) => {
-                  if (el && el.childNodes.length === 0) {
-                    el.appendChild(frag.cloneNode(true));
-                  }
-                }}
-              />
-            </div>
-          ))}
-        </div>
-      )}
+    <div className={`overflow-hidden ${className}`}>
+      <div className="reveal-line will-change-transform">{children}</div>
     </div>
   );
 }
@@ -525,6 +296,31 @@ export default function Home() {
           force3D: true,
         }
       );
+
+      // Smooth line-by-line mask slide-up (no pop, no text splitting)
+      gsap.utils.toArray<HTMLElement>('.line-reveal-group').forEach((group) => {
+        const rows = group.querySelectorAll('.reveal-line');
+        if (!rows.length) return;
+
+        gsap.fromTo(
+          rows,
+          { yPercent: 105, opacity: 0 },
+          {
+            yPercent: 0,
+            opacity: 1,
+            duration: 0.85,
+            stagger: 0.09,
+            ease: 'power2.out',
+            force3D: true,
+            clearProps: 'transform,opacity',
+            scrollTrigger: {
+              trigger: group,
+              start: 'top 88%',
+              toggleActions: 'play none none none',
+            },
+          }
+        );
+      });
 
       gsap.to('.category-card', {
         scrollTrigger: {
@@ -899,49 +695,65 @@ export default function Home() {
 
         {/* Active Collection Header */}
         <div className="flex items-end justify-between mb-6 sm:mb-8">
-          <div>
+          <div className="line-reveal-group">
             {activeSection === 'new-in' && (
-              <LineReveal>
-                <p className="text-neutral-500 dark:text-neutral-500 text-sm font-medium uppercase tracking-widest mb-2 flex items-center gap-2">
-                  <CustomFlameIcon className="w-4 h-4 animate-star-pulse" /> Fresh Releases
-                </p>
-                <h2 className="text-3xl md:text-4xl font-bold text-neutral-900 dark:text-white tracking-tight">
-                  New In
-                </h2>
-              </LineReveal>
+              <>
+                <LineRow>
+                  <p className="text-neutral-500 dark:text-neutral-500 text-sm font-medium uppercase tracking-widest mb-2 flex items-center gap-2">
+                    <CustomFlameIcon className="w-4 h-4 animate-star-pulse" /> Fresh Releases
+                  </p>
+                </LineRow>
+                <LineRow>
+                  <h2 className="text-3xl md:text-4xl font-bold text-neutral-900 dark:text-white tracking-tight">
+                    New In
+                  </h2>
+                </LineRow>
+              </>
             )}
 
             {activeSection === 'top-rated' && (
-              <LineReveal>
-                <p className="text-neutral-500 dark:text-neutral-500 text-sm font-medium uppercase tracking-widest mb-2 flex items-center gap-2">
-                  <Star className="w-4 h-4 text-amber-500 dark:text-amber-400 fill-amber-500 dark:fill-amber-400 animate-star-pulse" /> Featured Builds
-                </p>
-                <h2 className="text-3xl md:text-4xl font-bold text-neutral-900 dark:text-white tracking-tight">
-                  Top Rated Kits
-                </h2>
-              </LineReveal>
+              <>
+                <LineRow>
+                  <p className="text-neutral-500 dark:text-neutral-500 text-sm font-medium uppercase tracking-widest mb-2 flex items-center gap-2">
+                    <Star className="w-4 h-4 text-amber-500 dark:text-amber-400 fill-amber-500 dark:fill-amber-400 animate-star-pulse" /> Featured Builds
+                  </p>
+                </LineRow>
+                <LineRow>
+                  <h2 className="text-3xl md:text-4xl font-bold text-neutral-900 dark:text-white tracking-tight">
+                    Top Rated Kits
+                  </h2>
+                </LineRow>
+              </>
             )}
 
             {activeSection === 'display' && (
-              <LineReveal>
-                <p className="text-neutral-500 dark:text-neutral-500 text-sm font-medium uppercase tracking-widest mb-2 flex items-center gap-2">
-                  <House className="w-4 h-4 text-emerald-500 dark:text-emerald-400 animate-star-pulse" /> Place your builds there!
-                </p>
-                <h2 className="text-3xl md:text-4xl font-bold text-neutral-900 dark:text-white tracking-tight">
-                  Display
-                </h2>
-              </LineReveal>
+              <>
+                <LineRow>
+                  <p className="text-neutral-500 dark:text-neutral-500 text-sm font-medium uppercase tracking-widest mb-2 flex items-center gap-2">
+                    <House className="w-4 h-4 text-emerald-500 dark:text-emerald-400 animate-star-pulse" /> Place your builds there!
+                  </p>
+                </LineRow>
+                <LineRow>
+                  <h2 className="text-3xl md:text-4xl font-bold text-neutral-900 dark:text-white tracking-tight">
+                    Display
+                  </h2>
+                </LineRow>
+              </>
             )}
 
             {activeSection === 'categories' && (
-              <LineReveal>
-                <p className="text-neutral-500 dark:text-neutral-500 text-sm font-medium uppercase tracking-widest mb-2">
-                  Browse by Theme
-                </p>
-                <h2 className="text-3xl md:text-4xl font-bold text-neutral-900 dark:text-white tracking-tight">
-                  Find Your Style
-                </h2>
-              </LineReveal>
+              <>
+                <LineRow>
+                  <p className="text-neutral-500 dark:text-neutral-500 text-sm font-medium uppercase tracking-widest mb-2">
+                    Browse by Theme
+                  </p>
+                </LineRow>
+                <LineRow>
+                  <h2 className="text-3xl md:text-4xl font-bold text-neutral-900 dark:text-white tracking-tight">
+                    Find Your Style
+                  </h2>
+                </LineRow>
+              </>
             )}
           </div>
 
@@ -1165,58 +977,62 @@ export default function Home() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             {/* Left: Copy & Play Button */}
             <div className="lg:col-span-6 flex flex-col items-center lg:items-start text-center lg:text-left order-2 lg:order-1">
-              <LineReveal stagger={0.09} className="mb-4">
-                <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-neutral-900 dark:text-white tracking-tight leading-tight">
-                  Play a Game,{' '}
-                  <span className="relative inline-block">
-                    Win a Prize.
-                    <svg
-                      className="absolute -bottom-2 left-0 w-full h-3 overflow-visible"
-                      viewBox="0 0 100 20"
-                      preserveAspectRatio="none"
-                      fill="none"
-                    >
-                      <path
-                        className="game-underline-path"
-                        d="M 5 15 Q 50 2 95 15"
-                        stroke="#D2FF00"
-                        strokeWidth="6"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                  </span>
-                </h2>
-              </LineReveal>
+              <div className="line-reveal-group mb-4">
+                <LineRow>
+                  <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-neutral-900 dark:text-white tracking-tight leading-tight">
+                    Play a Game,{' '}
+                    <span className="relative inline-block">
+                      Win a Prize.
+                      <svg
+                        className="absolute -bottom-2 left-0 w-full h-3 overflow-visible"
+                        viewBox="0 0 100 20"
+                        preserveAspectRatio="none"
+                        fill="none"
+                      >
+                        <path
+                          className="game-underline-path"
+                          d="M 5 15 Q 50 2 95 15"
+                          stroke="#D2FF00"
+                          strokeWidth="6"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </span>
+                  </h2>
+                </LineRow>
+              </div>
 
-              <LineReveal stagger={0.07} className="max-w-xl mb-8">
-                <p className="text-neutral-600 dark:text-neutral-400 text-sm sm:text-base leading-relaxed">
-                  Outrun rivals across 20 escalating stages. Pass{' '}
-                  <strong className="text-neutral-900 dark:text-white font-semibold">
-                    Level 10
-                  </strong>{' '}
-                  for{' '}
-                  <strong className="text-neutral-900 dark:text-white font-semibold">
-                    1× random Polybag
-                  </strong>
-                  , pass{' '}
-                  <strong className="text-neutral-900 dark:text-white font-semibold">
-                    Level 15
-                  </strong>{' '}
-                  for{' '}
-                  <strong className="text-neutral-900 dark:text-white font-semibold">
-                    2× random Polybags
-                  </strong>{' '}
-                  with your next purchase, and beat{' '}
-                  <strong className="text-neutral-900 dark:text-white font-semibold">
-                    Level 20
-                  </strong>{' '}
-                  to unlock{' '}
-                  <strong className="text-neutral-900 dark:text-white font-semibold">
-                    10% off
-                  </strong>
-                  .
-                </p>
-              </LineReveal>
+              <div className="line-reveal-group max-w-xl mb-8">
+                <LineRow>
+                  <p className="text-neutral-600 dark:text-neutral-400 text-sm sm:text-base leading-relaxed">
+                    Outrun rivals across 20 escalating stages. Pass{' '}
+                    <strong className="text-neutral-900 dark:text-white font-semibold">
+                      Level 10
+                    </strong>{' '}
+                    for{' '}
+                    <strong className="text-neutral-900 dark:text-white font-semibold">
+                      1× random Polybag
+                    </strong>
+                    , pass{' '}
+                    <strong className="text-neutral-900 dark:text-white font-semibold">
+                      Level 15
+                    </strong>{' '}
+                    for{' '}
+                    <strong className="text-neutral-900 dark:text-white font-semibold">
+                      2× random Polybags
+                    </strong>{' '}
+                    with your next purchase, and beat{' '}
+                    <strong className="text-neutral-900 dark:text-white font-semibold">
+                      Level 20
+                    </strong>{' '}
+                    to unlock{' '}
+                    <strong className="text-neutral-900 dark:text-white font-semibold">
+                      10% off
+                    </strong>
+                    .
+                  </p>
+                </LineRow>
+              </div>
 
               <div className="game-section-reveal opacity-0 translate-y-3 transform-gpu">
                 <Link
@@ -1337,47 +1153,78 @@ export default function Home() {
         ref={aboutRef}
         className="relative z-10 py-16 sm:py-24 overflow-hidden"
       >
-        {/* Top Editorial Manifesto + Story (True Every-Line Reveal) */}
+        {/* Top Editorial Manifesto + Story (Clean Masked Slide-Up) */}
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-          <LineReveal stagger={0.09} duration={0.8}>
+          <div className="line-reveal-group">
             <h2 className="text-3xl sm:text-5xl lg:text-[3.5rem] font-medium text-neutral-900 dark:text-white tracking-[-0.025em] leading-[1.16]">
-              I’m an independent designer crafting 8-stud automotive icons from
-              scratch in{' '}
-              <span
-                className="italic font-normal underline decoration-1 underline-offset-[6px] decoration-neutral-400 dark:decoration-white/40 transition-colors duration-300 hover:text-[#D2FF00] hover:decoration-[#D2FF00] cursor-default"
-                style={{ fontFamily: "'Instrument Serif', Georgia, serif" }}
-              >
-                Hong Kong
-              </span>
-              . Every model begins with real-world proportions—refined brick by
-              brick until the stance feels unmistakable.
+              <LineRow>
+                <span>I’m an independent designer crafting 8-stud automotive icons</span>
+              </LineRow>
+              <LineRow>
+                <span>
+                  from scratch in{' '}
+                  <span
+                    className="italic font-normal underline decoration-1 underline-offset-[6px] decoration-neutral-400 dark:decoration-white/40 transition-colors duration-300 hover:text-[#D2FF00] hover:decoration-[#D2FF00] cursor-default"
+                    style={{ fontFamily: "'Instrument Serif', Georgia, serif" }}
+                  >
+                    Hong Kong
+                  </span>
+                  . Every model begins with
+                </span>
+              </LineRow>
+              <LineRow>
+                <span>real-world proportions—refined brick by brick</span>
+              </LineRow>
+              <LineRow>
+                <span>until the stance feels unmistakable.</span>
+              </LineRow>
             </h2>
-          </LineReveal>
+          </div>
 
           {/* Story placed cleanly between "unmistakable." and "No factory team..." */}
-          <LineReveal stagger={0.07} duration={0.75} className="mt-10 sm:mt-12 max-w-2xl">
+          <div className="line-reveal-group mt-10 sm:mt-12 max-w-2xl">
             <p className="text-base sm:text-lg text-neutral-700 dark:text-neutral-300 leading-relaxed">
-              Started in 2025 with a simple urge: to build the cars no brick
-              brand was making. Using what I knew about structure and parts, I
-              turned to 8-stud scale for the sweet spot between real-world
-              detail and shelf-friendly size. At first, it was just about
-              instructions. Over time, diecast models kept inspiring my eye for
-              lines and stance—and my builds grew past cars alone into display
-              scenes that give every model a stage.
+              <LineRow>
+                <span>Started in 2025 with a simple urge: to build the cars no brick brand was making.</span>
+              </LineRow>
+              <LineRow>
+                <span>Using what I knew about structure and parts, I turned to 8-stud scale for the</span>
+              </LineRow>
+              <LineRow>
+                <span>sweet spot between real-world detail and shelf-friendly size. At first, it was</span>
+              </LineRow>
+              <LineRow>
+                <span>just about instructions. Over time, diecast models kept inspiring my eye for lines</span>
+              </LineRow>
+              <LineRow>
+                <span>and stance—and my builds grew past cars alone into display scenes that give</span>
+              </LineRow>
+              <LineRow>
+                <span>every model a stage.</span>
+              </LineRow>
             </p>
-          </LineReveal>
+          </div>
 
-          <div className="about-section-reveal opacity-0 translate-y-4 transform-gpu mt-8 sm:mt-10 max-w-md space-y-8">
-            <LineReveal stagger={0.07} duration={0.75}>
+          <div className="mt-8 sm:mt-10 max-w-md space-y-8">
+            <div className="line-reveal-group">
               <p className="text-sm sm:text-base text-neutral-600 dark:text-neutral-400 leading-relaxed">
-                No factory team, no mass-produced templates. Just me, BrickLink
-                Studio, and an obsession with getting the roofline right—whether
-                it’s a JDM legend, a German touring wagon, or a Le Mans hypercar.
+                <LineRow>
+                  <span>No factory team, no mass-produced templates. Just me,</span>
+                </LineRow>
+                <LineRow>
+                  <span>BrickLink Studio, and an obsession with getting the roofline</span>
+                </LineRow>
+                <LineRow>
+                  <span>right—whether it’s a JDM legend, a German touring wagon,</span>
+                </LineRow>
+                <LineRow>
+                  <span>or a Le Mans hypercar.</span>
+                </LineRow>
               </p>
-            </LineReveal>
+            </div>
 
             {/* Real LCP Transparent Logo */}
-            <div>
+            <div className="about-section-reveal opacity-0 translate-y-4 transform-gpu">
               <img
                 src="/LCP_logo_trans.png"
                 alt="LCP Works"
@@ -1613,43 +1460,55 @@ export default function Home() {
 
             {/* Right: Text & Action */}
             <div className="lg:col-span-6 flex flex-col items-center lg:items-start text-center lg:text-left">
-              <LineReveal stagger={0.09} className="mb-4">
-                <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-neutral-900 dark:text-white tracking-tight leading-tight">
-                  Want a{' '}
-                  <span className="relative inline-block">
-                    Custom Model?
-                    <svg
-                      className="absolute -bottom-2 left-0 w-full h-3 overflow-visible"
-                      viewBox="0 0 100 20"
-                      preserveAspectRatio="none"
-                      fill="none"
-                    >
-                      <path
-                        className="cta-underline-path"
-                        d="M 5 15 Q 50 2 95 15"
-                        stroke="#D2FF00"
-                        strokeWidth="6"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                  </span>
-                </h2>
-              </LineReveal>
+              <div className="line-reveal-group mb-4">
+                <LineRow>
+                  <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-neutral-900 dark:text-white tracking-tight leading-tight">
+                    Want a{' '}
+                    <span className="relative inline-block">
+                      Custom Model?
+                      <svg
+                        className="absolute -bottom-2 left-0 w-full h-3 overflow-visible"
+                        viewBox="0 0 100 20"
+                        preserveAspectRatio="none"
+                        fill="none"
+                      >
+                        <path
+                          className="cta-underline-path"
+                          d="M 5 15 Q 50 2 95 15"
+                          stroke="#D2FF00"
+                          strokeWidth="6"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </span>
+                  </h2>
+                </LineRow>
+              </div>
 
-              <LineReveal stagger={0.07} className="max-w-xl mb-8">
-                <p className="text-neutral-600 dark:text-neutral-400 text-sm sm:text-base leading-relaxed">
-                  Share reference photos of your own vehicle, and we'll bring it to life.{' '}
-                  From personalized{' '}
-                  <strong className="text-neutral-900 dark:text-white font-semibold">
-                    license plates
-                  </strong>{' '}
-                  to a{' '}
-                  <strong className="text-neutral-900 dark:text-white font-semibold">
-                    custom wheel setup
-                  </strong>{' '}
-                  and specific aero details — we design every detail to match your exact vision.
-                </p>
-              </LineReveal>
+              <div className="line-reveal-group max-w-xl mb-8">
+                <LineRow>
+                  <p className="text-neutral-600 dark:text-neutral-400 text-sm sm:text-base leading-relaxed">
+                    Share reference photos of your own vehicle, and we'll bring it to life.
+                  </p>
+                </LineRow>
+                <LineRow>
+                  <p className="text-neutral-600 dark:text-neutral-400 text-sm sm:text-base leading-relaxed">
+                    From personalized{' '}
+                    <strong className="text-neutral-900 dark:text-white font-semibold">
+                      license plates
+                    </strong>{' '}
+                    to a{' '}
+                    <strong className="text-neutral-900 dark:text-white font-semibold">
+                      custom wheel setup
+                    </strong>
+                  </p>
+                </LineRow>
+                <LineRow>
+                  <p className="text-neutral-600 dark:text-neutral-400 text-sm sm:text-base leading-relaxed">
+                    and specific aero details — we design every detail to match your exact vision.
+                  </p>
+                </LineRow>
+              </div>
 
               <div className="cta-item-button opacity-0 translate-y-[2.5px] transform-gpu">
                 <Link
