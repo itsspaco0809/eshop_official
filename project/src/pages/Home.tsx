@@ -89,6 +89,7 @@ export default function Home() {
   const [isMuted, setIsMuted] = useState(true);
   const [isPaused, setIsPaused] = useState(false);
   const [reelReady, setReelReady] = useState<Record<number, boolean>>({});
+  const [isAboutVisible, setIsAboutVisible] = useState(false);
 
   const typedEl = useRef<HTMLSpanElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
@@ -216,13 +217,39 @@ export default function Home() {
     };
   }, [featured, newIn, scenes]);
 
+  // Detect when About section enters viewport so iOS Safari allows autoplay
+  useEffect(() => {
+    const el = aboutRef.current;
+    if (!el) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsAboutVisible(entry.isIntersecting);
+      },
+      { threshold: 0.2 }
+    );
+
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   // Sync video playback & fix iOS Safari muted autoplay
   useEffect(() => {
     videoRefs.current.forEach((video, idx) => {
       if (!video) return;
       video.defaultMuted = true;
       video.muted = isMuted;
-      if (idx === activeReel && !isPaused) {
+      if (isMuted) {
+        video.setAttribute('muted', '');
+      } else {
+        video.removeAttribute('muted');
+      }
+
+      if (video.readyState >= 1) {
+        setReelReady((prev) => (prev[idx] ? prev : { ...prev, [idx]: true }));
+      }
+
+      if (idx === activeReel && !isPaused && isAboutVisible) {
         const playPromise = video.play();
         if (playPromise !== undefined) {
           playPromise.catch(() => {});
@@ -231,7 +258,7 @@ export default function Home() {
         video.pause();
       }
     });
-  }, [activeReel, isMuted, isPaused]);
+  }, [activeReel, isMuted, isPaused, isAboutVisible]);
 
   useEffect(() => {
     const ctx = gsap.context(() => {
@@ -1117,12 +1144,12 @@ export default function Home() {
             </div>
 
             {/* Bottom Row: 7% White on Dark / 7% Black on Light */}
-<div className="mobius-track-right">
-  {[0, 1].map((dup) => (
-    <div
-      key={dup}
-      className="flex items-center whitespace-nowrap text-[20vw] sm:text-[13vw] lg:text-[10.5vw] font-black uppercase tracking-[-0.04em] leading-[0.88] text-black/[0.07] dark:text-white/[0.07]"
-    >
+            <div className="mobius-track-right">
+              {[0, 1].map((dup) => (
+                <div
+                  key={dup}
+                  className="flex items-center whitespace-nowrap text-[20vw] sm:text-[13vw] lg:text-[10.5vw] font-black uppercase tracking-[-0.04em] leading-[0.88] text-black/[0.07] dark:text-white/[0.07]"
+                >
                   <span className="mx-6">BRICK BY BRICK</span>
                   <span className="mx-6">·</span>
                   <span className="mx-6">REAL PROPORTIONS</span>
@@ -1166,24 +1193,31 @@ export default function Home() {
                         videoRefs.current[idx] = el;
                         if (el) {
                           el.defaultMuted = true;
+                          el.setAttribute('muted', '');
+                          el.setAttribute('playsinline', '');
+                          el.setAttribute('webkit-playsinline', '');
                         }
                       }}
                       loop
                       muted={isMuted}
                       playsInline
-                      autoPlay={isCenter}
-                      preload={isCenter ? 'auto' : 'metadata'}
-                      crossOrigin="anonymous"
+                      preload="auto"
+                      onLoadedMetadata={() =>
+                        setReelReady((prev) => ({ ...prev, [idx]: true }))
+                      }
                       onLoadedData={() =>
                         setReelReady((prev) => ({ ...prev, [idx]: true }))
                       }
                       onCanPlay={() =>
                         setReelReady((prev) => ({ ...prev, [idx]: true }))
                       }
+                      onPlaying={() =>
+                        setReelReady((prev) => ({ ...prev, [idx]: true }))
+                      }
                       className="w-full h-full object-cover"
                     >
-                      <source src={`${reel.cdnUrl}#t=0.001`} type="video/mp4" />
-                      <source src={`${reel.fallbackUrl}#t=0.001`} type="video/mp4" />
+                      <source src={reel.cdnUrl} type="video/mp4" />
+                      <source src={reel.fallbackUrl} type="video/mp4" />
                     </video>
 
                     {/* Minimal Buffering Spinner (Active Video Only) */}
