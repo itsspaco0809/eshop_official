@@ -1216,8 +1216,8 @@ export default function Home() {
                       }
                       className="w-full h-full object-cover"
                     >
-                      <source src={reel.cdnUrl} type="video/mp4" />
-                      <source src={reel.fallbackUrl} type="video/mp4" />
+                      <source src={`${reel.cdnUrl}#t=0.001`} type="video/mp4" />
+                      <source src={`${reel.fallbackUrl}#t=0.001`} type="video/mp4" />
                     </video>
 
                     {/* Minimal Buffering Spinner (Active Video Only) */}
