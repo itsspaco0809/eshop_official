@@ -1,5 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowRight, ChevronLeft, ChevronRight, Star, House } from 'lucide-react';
+import {
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Star,
+  House,
+  Play,
+  Pause,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { Link } from '@/lib/router';
 import { supabase, type Product } from '@/lib/supabase';
 import ProductCard from '@/components/ProductCard';
@@ -27,6 +37,48 @@ function CustomFlameIcon({ className = 'w-4 h-4' }: { className?: string }) {
 
 type HomeSection = 'new-in' | 'top-rated' | 'display' | 'categories';
 
+interface AboutReel {
+  id: string;
+  index: string;
+  title: string;
+  subtitle: string;
+  videoUrl: string;
+  posterUrl?: string;
+}
+
+const ABOUT_REELS: AboutReel[] = [
+  {
+    id: 'reel-1',
+    index: '01',
+    title: 'Studio Process',
+    subtitle: 'BrickLink Studio → Real Build',
+    videoUrl:
+      'https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/VIDEO/0.mp4',
+    posterUrl:
+      'https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/Ford/Mustang_GTD/MC00001900/0.webp?auto=compress&cs=tinysrgb&h=650&w=940',
+  },
+  {
+    id: 'reel-2',
+    index: '02',
+    title: '8-Stud Proportions',
+    subtitle: 'Roofline & Stance Study',
+    videoUrl:
+      'https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/VIDEO/1.mp4',
+    posterUrl:
+      'https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/Chevrolet/Corvette_CX/MC00002500/0.webp?auto=compress&cs=tinysrgb&h=650&w=940',
+  },
+  {
+    id: 'reel-3',
+    index: '03',
+    title: 'Final Showcase',
+    subtitle: 'Designed in Hong Kong',
+    videoUrl:
+      'https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/VIDEO/2.mp4',
+    posterUrl:
+      'https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/Alpine/Alpenglow/0.webp?auto=compress&cs=tinysrgb&h=650&w=940',
+  },
+];
+
 export default function Home() {
   const [featured, setFeatured] = useState<Product[]>([]);
   const [newIn, setNewIn] = useState<Product[]>([]);
@@ -35,6 +87,11 @@ export default function Home() {
   const [isReady, setIsReady] = useState(false);
   const [activeSection, setActiveSection] = useState<HomeSection>('new-in');
   const [mobileScrollIndicator, setMobileScrollIndicator] = useState(0);
+
+  // About Me 3-Video Stage State
+  const [activeReel, setActiveReel] = useState(0);
+  const [isMuted, setIsMuted] = useState(true);
+  const [isPaused, setIsPaused] = useState(false);
 
   const typedEl = useRef<HTMLSpanElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
@@ -47,6 +104,8 @@ export default function Home() {
   const ctaRef = useRef<HTMLElement>(null);
   const ctaButtonRef = useRef<HTMLAnchorElement>(null);
   const gameRef = useRef<HTMLElement>(null);
+  const aboutRef = useRef<HTMLElement>(null);
+  const videoRefs = useRef<(HTMLVideoElement | null)[]>([]);
 
   useLayoutEffect(() => {
     window.scrollTo({
@@ -160,6 +219,19 @@ export default function Home() {
     };
   }, [featured, newIn, scenes]);
 
+  // Sync video playback for the 3-reel stage
+  useEffect(() => {
+    videoRefs.current.forEach((video, idx) => {
+      if (!video) return;
+      video.muted = isMuted;
+      if (idx === activeReel && !isPaused) {
+        video.play().catch(() => {});
+      } else {
+        video.pause();
+      }
+    });
+  }, [activeReel, isMuted, isPaused]);
+
   useEffect(() => {
     const ctx = gsap.context(() => {
       gsap.to(
@@ -190,6 +262,20 @@ export default function Home() {
         duration: 0.6,
         stagger: 0.08,
         ease: 'power1.out',
+        force3D: true,
+      });
+
+      gsap.to('.about-section-reveal', {
+        scrollTrigger: {
+          trigger: aboutRef.current,
+          start: 'top 82%',
+          toggleActions: 'play none none none',
+        },
+        y: 0,
+        opacity: 1,
+        duration: 0.7,
+        stagger: 0.1,
+        ease: 'power2.out',
         force3D: true,
       });
 
@@ -420,6 +506,14 @@ export default function Home() {
     setMobileScrollIndicator(0);
   }, [activeSection]);
 
+  const getReelSlot = (index: number): 'center' | 'left' | 'right' => {
+    if (index === activeReel) return 'center';
+    if (index === (activeReel + ABOUT_REELS.length - 1) % ABOUT_REELS.length) {
+      return 'left';
+    }
+    return 'right';
+  };
+
   return (
     <div
       id="home-page"
@@ -427,7 +521,43 @@ export default function Home() {
       className="pt-16 sm:pt-20 md:pt-24 bg-white dark:bg-neutral-950 min-h-screen text-neutral-900 dark:text-white relative"
     >
       <style>
-        {`@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800&display=swap');`}
+        {`
+          @import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Playfair+Display:wght@600;700;800&display=swap');
+
+          @keyframes mobiusScrollLeft {
+            0% { transform: translate3d(0, 0, 0); }
+            100% { transform: translate3d(-50%, 0, 0); }
+          }
+
+          @keyframes mobiusScrollRight {
+            0% { transform: translate3d(-50%, 0, 0); }
+            100% { transform: translate3d(0, 0, 0); }
+          }
+
+          .mobius-track-left {
+            display: flex;
+            width: max-content;
+            animation: mobiusScrollLeft 28s linear infinite;
+            will-change: transform;
+          }
+
+          .mobius-track-right {
+            display: flex;
+            width: max-content;
+            animation: mobiusScrollRight 32s linear infinite;
+            will-change: transform;
+          }
+
+          .mobius-stroke-text {
+            -webkit-text-stroke: 1.5px rgba(23, 23, 23, 0.14);
+            color: transparent;
+          }
+
+          .dark .mobius-stroke-text {
+            -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.14);
+            color: transparent;
+          }
+        `}
       </style>
 
       {/* Hero Section */}
@@ -640,7 +770,11 @@ export default function Home() {
             ))}
           </div>
         ) : loading || !isReady ? (
-          <div ref={carouselRef} onScroll={handleCarouselScroll} className="flex gap-3 sm:gap-6 overflow-x-auto pb-4 snap-x snap-mandatory scrollbar-hide scroll-smooth">
+          <div
+            ref={carouselRef}
+            onScroll={handleCarouselScroll}
+            className="flex gap-3 sm:gap-6 overflow-x-auto pb-4 snap-x snap-mandatory scrollbar-hide scroll-smooth"
+          >
             {[1, 2, 3, 4, 5, 6].map((i) => (
               <div
                 key={i}
@@ -657,7 +791,11 @@ export default function Home() {
           </div>
         ) : activeSection !== 'display' ? (
           <>
-            <div ref={carouselRef} onScroll={handleCarouselScroll} className="flex gap-3 sm:gap-6 overflow-x-auto pb-4 snap-x snap-mandatory scrollbar-hide scroll-smooth">
+            <div
+              ref={carouselRef}
+              onScroll={handleCarouselScroll}
+              className="flex gap-3 sm:gap-6 overflow-x-auto pb-4 snap-x snap-mandatory scrollbar-hide scroll-smooth"
+            >
               {(activeSection === 'new-in' ? newIn : featured).map((p) => (
                 <div
                   key={p.id}
@@ -679,7 +817,10 @@ export default function Home() {
                 aria-hidden="true"
               >
                 {Array.from({
-                  length: Math.max(1, (activeSection === 'new-in' ? newIn : featured).length - 2 + 1),
+                  length: Math.max(
+                    1,
+                    (activeSection === 'new-in' ? newIn : featured).length - 2 + 1
+                  ),
                 }).map((_, index) => (
                   <span
                     key={index}
@@ -712,7 +853,11 @@ export default function Home() {
 
         {activeSection === 'display' && !loading && isReady && scenes.length > 0 && (
           <>
-            <div ref={carouselRef} onScroll={handleCarouselScroll} className="flex gap-3 sm:gap-6 overflow-x-auto pb-4 snap-x snap-mandatory scrollbar-hide scroll-smooth">
+            <div
+              ref={carouselRef}
+              onScroll={handleCarouselScroll}
+              className="flex gap-3 sm:gap-6 overflow-x-auto pb-4 snap-x snap-mandatory scrollbar-hide scroll-smooth"
+            >
               {scenes.map((p) => (
                 <div
                   key={p.id}
@@ -728,108 +873,28 @@ export default function Home() {
                 className="md:hidden flex items-center justify-center gap-1.5 mt-3"
                 aria-hidden="true"
               >
-                {Array.from({ length: Math.max(1, scenes.length - 2 + 1) }).map((_, index) => (
-                  <span
-                    key={index}
-                    className={`h-1.5 rounded-full transition-all duration-300 ${
-                      mobileScrollIndicator === index
-                        ? 'w-6 bg-neutral-900 dark:bg-white'
-                        : 'w-1.5 bg-neutral-300 dark:bg-neutral-700'
-                    }`}
-                  />
-                ))}
+                {Array.from({ length: Math.max(1, scenes.length - 2 + 1) }).map(
+                  (_, index) => (
+                    <span
+                      key={index}
+                      className={`h-1.5 rounded-full transition-all duration-300 ${
+                        mobileScrollIndicator === index
+                          ? 'w-6 bg-neutral-900 dark:bg-white'
+                          : 'w-1.5 bg-neutral-300 dark:bg-neutral-700'
+                      }`}
+                    />
+                  )
+                )}
               </div>
             )}
           </>
         )}
       </section>
 
-      {/* CTA Banner Section: Want a Custom Model? */}
-      <section
-        ref={ctaRef}
-        className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-12 sm:pb-16"
-      >
-        <div className="relative rounded-3xl bg-white dark:bg-neutral-950 p-6 sm:p-10 md:p-16 border-0 shadow-none">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-
-            {/* Left: Overlapping Tilted Cards */}
-            <div className="cta-item-images opacity-0 translate-y-[2.5px] transform-gpu lg:col-span-6 relative h-[260px] sm:h-[320px] lg:h-[360px] flex items-center justify-center w-full py-4">
-
-              {/* Background Card */}
-              <div className="cta-card-bg absolute w-40 sm:w-52 lg:w-64 aspect-[4/5] rounded-2xl overflow-hidden shadow-2xl transform -rotate-6 lg:-rotate-12 -translate-x-6 sm:-translate-x-10 lg:-translate-x-12 -translate-y-2 sm:-translate-y-4 bg-neutral-900 will-change-transform">
-                <img
-                  src="https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/Ford/Mustang_GTD/MC00001900/0.webp?auto=compress&cs=tinysrgb&h=650&w=940"
-                  alt="Custom Build 1"
-                  className="w-full h-full object-cover"
-                />
-              </div>
-
-              {/* Foreground Card */}
-              <div className="cta-card-fg absolute w-40 sm:w-52 lg:w-64 aspect-[4/5] rounded-2xl overflow-hidden shadow-2xl transform rotate-3 lg:rotate-6 translate-x-6 sm:translate-x-10 lg:translate-x-12 translate-y-2 sm:translate-y-4 bg-neutral-900 z-10 will-change-transform">
-                <img
-                  src="https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/Chevrolet/Corvette_CX/MC00002500/0.webp?auto=compress&cs=tinysrgb&h=650&w=940"
-                  alt="Custom Build 2"
-                  className="w-full h-full object-cover"
-                />
-              </div>
-            </div>
-
-            {/* Right: Text & Action */}
-            <div className="lg:col-span-6 flex flex-col items-center lg:items-start text-center lg:text-left">
-              <h2 className="cta-item-title opacity-0 translate-y-[2.5px] transform-gpu text-3xl sm:text-4xl lg:text-5xl font-bold text-neutral-900 dark:text-white tracking-tight mb-4 leading-tight">
-                Want a{' '}
-                <span className="relative inline-block">
-                  Custom Model?
-                  <svg
-                    className="absolute -bottom-2 left-0 w-full h-3 overflow-visible"
-                    viewBox="0 0 100 20"
-                    preserveAspectRatio="none"
-                    fill="none"
-                  >
-                    <path
-                      className="cta-underline-path"
-                      d="M 5 15 Q 50 2 95 15"
-                      stroke="#D2FF00"
-                      strokeWidth="6"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                </span>
-              </h2>
-
-              <p className="cta-item-desc opacity-0 translate-y-[2.5px] transform-gpu text-neutral-600 dark:text-neutral-400 text-sm sm:text-base leading-relaxed max-w-xl mb-8">
-                Share reference photos of your own vehicle, and we'll bring it to life.{' '}
-                From personalized{' '}
-                <strong className="text-neutral-900 dark:text-white font-semibold">
-                  license plates
-                </strong>{' '}
-                to a{' '}
-                <strong className="text-neutral-900 dark:text-white font-semibold">
-                  custom wheel setup
-                </strong>{' '}
-                and specific aero details — we design every detail to match your exact vision.
-              </p>
-
-              <div className="cta-item-button opacity-0 translate-y-[2.5px] transform-gpu">
-                <Link
-                  ref={ctaButtonRef}
-                  to="/contact"
-                  className="group inline-flex items-center justify-center gap-2 px-8 py-4 bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 font-bold text-sm uppercase tracking-wider rounded-full hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-all hover:scale-105 active:scale-95"
-                >
-                  Request a Build
-                  <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-                </Link>
-              </div>
-            </div>
-
-          </div>
-        </div>
-      </section>
-
-      {/* Eliminator Run Game Section: Play a Game, Win a Prize */}
+      {/* SWAPPED TO TOP: Eliminator Run Game Section */}
       <section
         ref={gameRef}
-        className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-20 sm:pb-24"
+        className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-12 pb-12 sm:pb-16"
       >
         <div className="relative rounded-3xl bg-white dark:bg-neutral-950 p-6 sm:p-10 md:p-16 border-0 shadow-none">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
@@ -992,6 +1057,307 @@ export default function Home() {
                     03.2s
                   </span>
                 </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* NEW MIDDLE SECTION: Editorial About Me + Mobius Giant Marquee & 3 Vertical Videos Stage */}
+      <section
+        ref={aboutRef}
+        className="relative z-10 py-16 sm:py-24 overflow-hidden"
+      >
+        {/* Top Editorial Manifesto */}
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="about-section-reveal opacity-0 translate-y-4 transform-gpu">
+            <h2 className="text-3xl sm:text-5xl lg:text-[3.5rem] font-medium text-neutral-900 dark:text-white tracking-[-0.025em] leading-[1.16]">
+              I’m an independent designer crafting 8-stud automotive icons from
+              scratch in{' '}
+              <span
+                className="italic font-normal underline decoration-1 underline-offset-[6px] decoration-neutral-400 dark:decoration-white/40 transition-colors duration-300 hover:text-[#D2FF00] hover:decoration-[#D2FF00] cursor-default"
+                style={{ fontFamily: "'Instrument Serif', Georgia, serif" }}
+              >
+                Hong Kong
+              </span>
+              . Every model begins with real-world proportions—refined brick by
+              brick until the stance feels unmistakable.
+            </h2>
+          </div>
+
+          <div className="about-section-reveal opacity-0 translate-y-4 transform-gpu mt-10 sm:mt-12 max-w-md space-y-8">
+            <p className="text-sm sm:text-base text-neutral-600 dark:text-neutral-400 leading-relaxed">
+              No factory team, no mass-produced templates. Just me, BrickLink
+              Studio, and an obsession with getting the roofline right—whether
+              it’s a JDM legend, a German touring wagon, or a Le Mans hypercar.
+            </p>
+
+            {/* Real LCP Transparent Logo */}
+            <div>
+              <img
+                src="/LCP_logo_trans.png"
+                alt="LCP Works"
+                className="h-9 sm:h-11 w-auto object-contain invert dark:invert-0 opacity-90"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Mobius Kinetic Giant Typography + 3 Vertical Videos Stage */}
+        <div className="about-section-reveal opacity-0 translate-y-4 transform-gpu relative mt-20 sm:mt-28">
+          {/* Background Giant Dual-Direction Marquee */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none select-none absolute inset-0 flex flex-col justify-center gap-2 sm:gap-4 overflow-hidden z-0"
+          >
+            <div className="mobius-track-left">
+              {[0, 1].map((dup) => (
+                <div
+                  key={dup}
+                  className="flex items-center whitespace-nowrap text-[18vw] sm:text-[13vw] lg:text-[10.5vw] font-black uppercase tracking-[-0.04em] leading-[0.88] text-neutral-900/[0.06] dark:text-white/[0.07]"
+                >
+                  <span className="mx-6">BUILT IN HONG KONG</span>
+                  <span className="mx-6 text-[#D2FF00]/60">·</span>
+                  <span className="mx-6">8-STUD PRECISION</span>
+                  <span className="mx-6 text-[#D2FF00]/60">·</span>
+                </div>
+              ))}
+            </div>
+
+            <div className="mobius-track-right">
+              {[0, 1].map((dup) => (
+                <div
+                  key={dup}
+                  className="flex items-center whitespace-nowrap text-[18vw] sm:text-[13vw] lg:text-[10.5vw] font-black uppercase tracking-[-0.04em] leading-[0.88] mobius-stroke-text"
+                >
+                  <span className="mx-6">BRICK BY BRICK</span>
+                  <span className="mx-6">·</span>
+                  <span className="mx-6">REAL PROPORTIONS</span>
+                  <span className="mx-6">·</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Foreground 1 Main + 2 Selectable 9:16 Vertical Video Stage */}
+          <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="relative h-[430px] sm:h-[520px] flex items-center justify-center">
+              {ABOUT_REELS.map((reel, idx) => {
+                const slot = getReelSlot(idx);
+                const isCenter = slot === 'center';
+
+                const slotClasses =
+                  slot === 'center'
+                    ? 'z-20 translate-x-0 scale-100 rotate-0 opacity-100 shadow-[0_30px_80px_-15px_rgba(0,0,0,0.65)] ring-1 ring-neutral-900/10 dark:ring-white/15'
+                    : slot === 'left'
+                      ? 'z-10 -translate-x-[58%] sm:-translate-x-[76%] scale-[0.8] -rotate-3 opacity-45 hover:opacity-80 cursor-pointer'
+                      : 'z-10 translate-x-[58%] sm:translate-x-[76%] scale-[0.8] rotate-3 opacity-45 hover:opacity-80 cursor-pointer';
+
+                return (
+                  <div
+                    key={reel.id}
+                    onClick={() => {
+                      if (isCenter) {
+                        setIsPaused((prev) => !prev);
+                      } else {
+                        setActiveReel(idx);
+                        setIsPaused(false);
+                      }
+                    }}
+                    className={`group absolute w-[225px] sm:w-[275px] aspect-[9/16] rounded-[1.75rem] overflow-hidden bg-neutral-900 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${slotClasses}`}
+                  >
+                    <video
+                      ref={(el) => {
+                        videoRefs.current[idx] = el;
+                      }}
+                      poster={reel.posterUrl}
+                      loop
+                      muted={isMuted}
+                      playsInline
+                      autoPlay={isCenter}
+                      preload={isCenter ? 'auto' : 'metadata'}
+                      crossOrigin="anonymous"
+                      className="w-full h-full object-cover"
+                    >
+                      <source src={reel.videoUrl} type="video/mp4" />
+                    </video>
+
+                    {/* Subtle Vignette Gradient */}
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-black/25" />
+
+                    {/* Top Controls (Active Reel Only) */}
+                    {isCenter ? (
+                      <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between z-20">
+                        <span className="px-2.5 py-1 rounded-full bg-black/45 backdrop-blur-md text-[10px] font-mono uppercase tracking-widest text-white/90">
+                          {reel.index} / 03
+                        </span>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setIsMuted((prev) => !prev);
+                          }}
+                          aria-label={isMuted ? 'Unmute video' : 'Mute video'}
+                          className="w-8 h-8 rounded-full bg-black/45 backdrop-blur-md flex items-center justify-center text-white hover:bg-black/70 transition-colors"
+                        >
+                          {isMuted ? (
+                            <VolumeX className="w-3.5 h-3.5" />
+                          ) : (
+                            <Volume2 className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="absolute inset-0 flex items-center justify-center bg-black/20 group-hover:bg-black/5 transition-colors">
+                        <div className="w-11 h-11 rounded-full bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center text-white transition-transform duration-300 group-hover:scale-110">
+                          <Play className="w-4 h-4 fill-white ml-0.5" />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Center Play/Pause Indicator when Paused */}
+                    {isCenter && isPaused && (
+                      <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/25">
+                        <div className="w-14 h-14 rounded-full bg-black/55 backdrop-blur-md border border-white/20 flex items-center justify-center text-white">
+                          <Play className="w-5 h-5 fill-white ml-0.5" />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Bottom Caption Overlay */}
+                    <div className="absolute bottom-0 inset-x-0 p-4 sm:p-5 flex items-end justify-between gap-2 z-20">
+                      <div className="min-w-0">
+                        <p className="text-white font-semibold text-sm sm:text-base leading-tight truncate">
+                          {reel.title}
+                        </p>
+                        <p className="text-white/65 text-[11px] sm:text-xs mt-0.5 truncate">
+                          {reel.subtitle}
+                        </p>
+                      </div>
+
+                      {isCenter && (
+                        <span className="shrink-0 w-7 h-7 rounded-full bg-white/15 backdrop-blur-md flex items-center justify-center text-white/90">
+                          {isPaused ? (
+                            <Play className="w-3 h-3 fill-white ml-0.5" />
+                          ) : (
+                            <Pause className="w-3 h-3" />
+                          )}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Minimal Bottom Reel Switcher */}
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-6 sm:gap-10">
+              {ABOUT_REELS.map((reel, idx) => {
+                const isActive = idx === activeReel;
+                return (
+                  <button
+                    key={reel.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveReel(idx);
+                      setIsPaused(false);
+                    }}
+                    className={`group flex items-center gap-2 pb-1.5 border-b transition-all duration-300 text-xs sm:text-sm tracking-wide ${
+                      isActive
+                        ? 'border-[#D2FF00] text-neutral-900 dark:text-white font-medium'
+                        : 'border-transparent text-neutral-400 dark:text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200'
+                    }`}
+                  >
+                    <span
+                      className={`font-mono text-[11px] ${
+                        isActive ? 'text-neutral-900 dark:text-[#D2FF00]' : ''
+                      }`}
+                    >
+                      {reel.index}
+                    </span>
+                    <span>{reel.title}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* SWAPPED TO BOTTOM: CTA Banner Section: Want a Custom Model? */}
+      <section
+        ref={ctaRef}
+        className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-12 pb-20 sm:pb-24"
+      >
+        <div className="relative rounded-3xl bg-white dark:bg-neutral-950 p-6 sm:p-10 md:p-16 border-0 shadow-none">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+            {/* Left: Overlapping Tilted Cards */}
+            <div className="cta-item-images opacity-0 translate-y-[2.5px] transform-gpu lg:col-span-6 relative h-[260px] sm:h-[320px] lg:h-[360px] flex items-center justify-center w-full py-4">
+              {/* Background Card */}
+              <div className="cta-card-bg absolute w-40 sm:w-52 lg:w-64 aspect-[4/5] rounded-2xl overflow-hidden shadow-2xl transform -rotate-6 lg:-rotate-12 -translate-x-6 sm:-translate-x-10 lg:-translate-x-12 -translate-y-2 sm:-translate-y-4 bg-neutral-900 will-change-transform">
+                <img
+                  src="https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/Ford/Mustang_GTD/MC00001900/0.webp?auto=compress&cs=tinysrgb&h=650&w=940"
+                  alt="Custom Build 1"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+
+              {/* Foreground Card */}
+              <div className="cta-card-fg absolute w-40 sm:w-52 lg:w-64 aspect-[4/5] rounded-2xl overflow-hidden shadow-2xl transform rotate-3 lg:rotate-6 translate-x-6 sm:translate-x-10 lg:translate-x-12 translate-y-2 sm:translate-y-4 bg-neutral-900 z-10 will-change-transform">
+                <img
+                  src="https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/Chevrolet/Corvette_CX/MC00002500/0.webp?auto=compress&cs=tinysrgb&h=650&w=940"
+                  alt="Custom Build 2"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            </div>
+
+            {/* Right: Text & Action */}
+            <div className="lg:col-span-6 flex flex-col items-center lg:items-start text-center lg:text-left">
+              <h2 className="cta-item-title opacity-0 translate-y-[2.5px] transform-gpu text-3xl sm:text-4xl lg:text-5xl font-bold text-neutral-900 dark:text-white tracking-tight mb-4 leading-tight">
+                Want a{' '}
+                <span className="relative inline-block">
+                  Custom Model?
+                  <svg
+                    className="absolute -bottom-2 left-0 w-full h-3 overflow-visible"
+                    viewBox="0 0 100 20"
+                    preserveAspectRatio="none"
+                    fill="none"
+                  >
+                    <path
+                      className="cta-underline-path"
+                      d="M 5 15 Q 50 2 95 15"
+                      stroke="#D2FF00"
+                      strokeWidth="6"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </span>
+              </h2>
+
+              <p className="cta-item-desc opacity-0 translate-y-[2.5px] transform-gpu text-neutral-600 dark:text-neutral-400 text-sm sm:text-base leading-relaxed max-w-xl mb-8">
+                Share reference photos of your own vehicle, and we'll bring it to life.{' '}
+                From personalized{' '}
+                <strong className="text-neutral-900 dark:text-white font-semibold">
+                  license plates
+                </strong>{' '}
+                to a{' '}
+                <strong className="text-neutral-900 dark:text-white font-semibold">
+                  custom wheel setup
+                </strong>{' '}
+                and specific aero details — we design every detail to match your exact vision.
+              </p>
+
+              <div className="cta-item-button opacity-0 translate-y-[2.5px] transform-gpu">
+                <Link
+                  ref={ctaButtonRef}
+                  to="/contact"
+                  className="group inline-flex items-center justify-center gap-2 px-8 py-4 bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 font-bold text-sm uppercase tracking-wider rounded-full hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-all hover:scale-105 active:scale-95"
+                >
+                  Request a Build
+                  <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                </Link>
               </div>
             </div>
           </div>
