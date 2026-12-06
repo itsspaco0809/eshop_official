@@ -41,7 +41,6 @@ interface AboutReel {
   id: string;
   index: string;
   title: string;
-  subtitle: string;
   videoUrl: string;
   posterUrl?: string;
 }
@@ -50,8 +49,7 @@ const ABOUT_REELS: AboutReel[] = [
   {
     id: 'reel-1',
     index: '01',
-    title: 'Studio Process',
-    subtitle: 'BrickLink Studio → Real Build',
+    title: 'M5 Touring (G99)',
     videoUrl:
       'https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/VIDEO/0.mp4',
     posterUrl:
@@ -60,8 +58,7 @@ const ABOUT_REELS: AboutReel[] = [
   {
     id: 'reel-2',
     index: '02',
-    title: '8-Stud Proportions',
-    subtitle: 'Roofline & Stance Study',
+    title: 'A4 DTM',
     videoUrl:
       'https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/VIDEO/1.mp4',
     posterUrl:
@@ -70,8 +67,7 @@ const ABOUT_REELS: AboutReel[] = [
   {
     id: 'reel-3',
     index: '03',
-    title: 'Final Showcase',
-    subtitle: 'Designed in Hong Kong',
+    title: '911 GT3',
     videoUrl:
       'https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/VIDEO/2.mp4',
     posterUrl:
@@ -546,16 +542,6 @@ export default function Home() {
             width: max-content;
             animation: mobiusScrollRight 32s linear infinite;
             will-change: transform;
-          }
-
-          .mobius-stroke-text {
-            -webkit-text-stroke: 1.5px rgba(23, 23, 23, 0.14);
-            color: transparent;
-          }
-
-          .dark .mobius-stroke-text {
-            -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.14);
-            color: transparent;
           }
         `}
       </style>
@@ -1110,25 +1096,27 @@ export default function Home() {
             aria-hidden="true"
             className="pointer-events-none select-none absolute inset-0 flex flex-col justify-center gap-2 sm:gap-4 overflow-hidden z-0"
           >
+            {/* Top Row: Solid White on Dark / Solid Black on Light */}
             <div className="mobius-track-left">
               {[0, 1].map((dup) => (
                 <div
                   key={dup}
-                  className="flex items-center whitespace-nowrap text-[18vw] sm:text-[13vw] lg:text-[10.5vw] font-black uppercase tracking-[-0.04em] leading-[0.88] text-neutral-900/[0.06] dark:text-white/[0.07]"
+                  className="flex items-center whitespace-nowrap text-[18vw] sm:text-[13vw] lg:text-[10.5vw] font-black uppercase tracking-[-0.04em] leading-[0.88] text-black dark:text-white"
                 >
                   <span className="mx-6">BUILT IN HONG KONG</span>
-                  <span className="mx-6 text-[#D2FF00]/60">·</span>
+                  <span className="mx-6">·</span>
                   <span className="mx-6">8-STUD PRECISION</span>
-                  <span className="mx-6 text-[#D2FF00]/60">·</span>
+                  <span className="mx-6">·</span>
                 </div>
               ))}
             </div>
 
+            {/* Bottom Row: 15% White on Dark / 15% Black on Light */}
             <div className="mobius-track-right">
               {[0, 1].map((dup) => (
                 <div
                   key={dup}
-                  className="flex items-center whitespace-nowrap text-[18vw] sm:text-[13vw] lg:text-[10.5vw] font-black uppercase tracking-[-0.04em] leading-[0.88] mobius-stroke-text"
+                  className="flex items-center whitespace-nowrap text-[18vw] sm:text-[13vw] lg:text-[10.5vw] font-black uppercase tracking-[-0.04em] leading-[0.88] text-black/15 dark:text-white/15"
                 >
                   <span className="mx-6">BRICK BY BRICK</span>
                   <span className="mx-6">·</span>
@@ -1140,18 +1128,19 @@ export default function Home() {
           </div>
 
           {/* Foreground 1 Main + 2 Selectable 9:16 Vertical Video Stage */}
-          <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="relative h-[430px] sm:h-[520px] flex items-center justify-center">
+          <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="relative h-[510px] sm:h-[630px] lg:h-[700px] flex items-center justify-center">
               {ABOUT_REELS.map((reel, idx) => {
                 const slot = getReelSlot(idx);
                 const isCenter = slot === 'center';
 
+                // All 3 cards stay opacity-100 so they completely cover the moving text behind them
                 const slotClasses =
                   slot === 'center'
-                    ? 'z-20 translate-x-0 scale-100 rotate-0 opacity-100 shadow-[0_30px_80px_-15px_rgba(0,0,0,0.65)] ring-1 ring-neutral-900/10 dark:ring-white/15'
+                    ? 'z-20 translate-x-0 scale-100 rotate-0 opacity-100 shadow-[0_32px_90px_-15px_rgba(0,0,0,0.75)] ring-1 ring-neutral-900/10 dark:ring-white/15'
                     : slot === 'left'
-                      ? 'z-10 -translate-x-[58%] sm:-translate-x-[76%] scale-[0.8] -rotate-3 opacity-45 hover:opacity-80 cursor-pointer'
-                      : 'z-10 translate-x-[58%] sm:translate-x-[76%] scale-[0.8] rotate-3 opacity-45 hover:opacity-80 cursor-pointer';
+                      ? 'z-10 -translate-x-[52%] sm:-translate-x-[74%] lg:-translate-x-[82%] scale-[0.82] -rotate-3 opacity-100 shadow-2xl cursor-pointer'
+                      : 'z-10 translate-x-[52%] sm:translate-x-[74%] lg:translate-x-[82%] scale-[0.82] rotate-3 opacity-100 shadow-2xl cursor-pointer';
 
                 return (
                   <div
@@ -1164,7 +1153,7 @@ export default function Home() {
                         setIsPaused(false);
                       }
                     }}
-                    className={`group absolute w-[225px] sm:w-[275px] aspect-[9/16] rounded-[1.75rem] overflow-hidden bg-neutral-900 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${slotClasses}`}
+                    className={`group absolute w-[265px] sm:w-[330px] lg:w-[370px] aspect-[9/16] rounded-[1.85rem] overflow-hidden bg-neutral-950 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${slotClasses}`}
                   >
                     <video
                       ref={(el) => {
@@ -1182,12 +1171,9 @@ export default function Home() {
                       <source src={reel.videoUrl} type="video/mp4" />
                     </video>
 
-                    {/* Subtle Vignette Gradient */}
-                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-black/25" />
-
                     {/* Top Controls (Active Reel Only) */}
                     {isCenter ? (
-                      <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between z-20">
+                      <div className="absolute top-4 left-4 right-4 flex items-center justify-between z-20">
                         <span className="px-2.5 py-1 rounded-full bg-black/45 backdrop-blur-md text-[10px] font-mono uppercase tracking-widest text-white/90">
                           {reel.index} / 03
                         </span>
@@ -1209,50 +1195,42 @@ export default function Home() {
                         </button>
                       </div>
                     ) : (
-                      <div className="absolute inset-0 flex items-center justify-center bg-black/20 group-hover:bg-black/5 transition-colors">
-                        <div className="w-11 h-11 rounded-full bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center text-white transition-transform duration-300 group-hover:scale-110">
+                      /* Solid dimming overlay on side cards (keeps background text 100% hidden) */
+                      <div className="absolute inset-0 flex items-center justify-center bg-black/55 group-hover:bg-black/25 transition-colors duration-300 z-10">
+                        <div className="w-12 h-12 rounded-full bg-white/15 backdrop-blur-md border border-white/25 flex items-center justify-center text-white transition-transform duration-300 group-hover:scale-110">
                           <Play className="w-4 h-4 fill-white ml-0.5" />
                         </div>
                       </div>
                     )}
 
-                    {/* Center Play/Pause Indicator when Paused */}
+                    {/* Center Play Indicator when Paused */}
                     {isCenter && isPaused && (
-                      <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/25">
+                      <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/25 z-20">
                         <div className="w-14 h-14 rounded-full bg-black/55 backdrop-blur-md border border-white/20 flex items-center justify-center text-white">
                           <Play className="w-5 h-5 fill-white ml-0.5" />
                         </div>
                       </div>
                     )}
 
-                    {/* Bottom Caption Overlay */}
-                    <div className="absolute bottom-0 inset-x-0 p-4 sm:p-5 flex items-end justify-between gap-2 z-20">
-                      <div className="min-w-0">
-                        <p className="text-white font-semibold text-sm sm:text-base leading-tight truncate">
-                          {reel.title}
-                        </p>
-                        <p className="text-white/65 text-[11px] sm:text-xs mt-0.5 truncate">
-                          {reel.subtitle}
-                        </p>
-                      </div>
-
-                      {isCenter && (
-                        <span className="shrink-0 w-7 h-7 rounded-full bg-white/15 backdrop-blur-md flex items-center justify-center text-white/90">
+                    {/* Minimal Bottom-Right Pause/Play Indicator (No Text Overlay) */}
+                    {isCenter && (
+                      <div className="pointer-events-none absolute bottom-4 right-4 z-20">
+                        <span className="w-8 h-8 rounded-full bg-black/45 backdrop-blur-md flex items-center justify-center text-white/90">
                           {isPaused ? (
-                            <Play className="w-3 h-3 fill-white ml-0.5" />
+                            <Play className="w-3.5 h-3.5 fill-white ml-0.5" />
                           ) : (
-                            <Pause className="w-3 h-3" />
+                            <Pause className="w-3.5 h-3.5" />
                           )}
                         </span>
-                      )}
-                    </div>
+                      </div>
+                    )}
                   </div>
                 );
               })}
             </div>
 
             {/* Minimal Bottom Reel Switcher */}
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-6 sm:gap-10">
+            <div className="mt-8 sm:mt-10 flex flex-wrap items-center justify-center gap-6 sm:gap-10">
               {ABOUT_REELS.map((reel, idx) => {
                 const isActive = idx === activeReel;
                 return (
