@@ -35,10 +35,6 @@ function CustomFlameIcon({ className = 'w-4 h-4' }: { className?: string }) {
   );
 }
 
-/**
- * Clean line-by-line masked reveal that preserves exact typography,
- * italic/underline styling, and font metrics without splitting text nodes.
- */
 function LineRow({
   children,
   className = '',
@@ -297,7 +293,7 @@ export default function Home() {
         }
       );
 
-      // Smooth line-by-line mask slide-up (no pop, no text splitting)
+      // Clean line-by-line mask slide-up
       gsap.utils.toArray<HTMLElement>('.line-reveal-group').forEach((group) => {
         const rows = group.querySelectorAll('.reveal-line');
         if (!rows.length) return;
@@ -977,30 +973,27 @@ export default function Home() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             {/* Left: Copy & Play Button */}
             <div className="lg:col-span-6 flex flex-col items-center lg:items-start text-center lg:text-left order-2 lg:order-1">
-              <div className="line-reveal-group mb-4">
-                <LineRow>
-                  <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-neutral-900 dark:text-white tracking-tight leading-tight">
-                    Play a Game,{' '}
-                    <span className="relative inline-block">
-                      Win a Prize.
-                      <svg
-                        className="absolute -bottom-2 left-0 w-full h-3 overflow-visible"
-                        viewBox="0 0 100 20"
-                        preserveAspectRatio="none"
-                        fill="none"
-                      >
-                        <path
-                          className="game-underline-path"
-                          d="M 5 15 Q 50 2 95 15"
-                          stroke="#D2FF00"
-                          strokeWidth="6"
-                          strokeLinecap="round"
-                        />
-                      </svg>
-                    </span>
-                  </h2>
-                </LineRow>
-              </div>
+              {/* Keep SVG underline intact on h2 */}
+              <h2 className="game-section-reveal opacity-0 translate-y-3 transform-gpu text-3xl sm:text-4xl lg:text-5xl font-bold text-neutral-900 dark:text-white tracking-tight mb-4 leading-tight">
+                Play a Game,{' '}
+                <span className="relative inline-block">
+                  Win a Prize.
+                  <svg
+                    className="absolute -bottom-2 left-0 w-full h-3 overflow-visible"
+                    viewBox="0 0 100 20"
+                    preserveAspectRatio="none"
+                    fill="none"
+                  >
+                    <path
+                      className="game-underline-path"
+                      d="M 5 15 Q 50 2 95 15"
+                      stroke="#D2FF00"
+                      strokeWidth="6"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </span>
+              </h2>
 
               <div className="line-reveal-group max-w-xl mb-8">
                 <LineRow>
@@ -1153,7 +1146,7 @@ export default function Home() {
         ref={aboutRef}
         className="relative z-10 py-16 sm:py-24 overflow-hidden"
       >
-        {/* Top Editorial Manifesto + Story (Clean Masked Slide-Up) */}
+        {/* Top Editorial Manifesto + Story */}
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="line-reveal-group">
             <h2 className="text-3xl sm:text-5xl lg:text-[3.5rem] font-medium text-neutral-900 dark:text-white tracking-[-0.025em] leading-[1.16]">
@@ -1460,30 +1453,27 @@ export default function Home() {
 
             {/* Right: Text & Action */}
             <div className="lg:col-span-6 flex flex-col items-center lg:items-start text-center lg:text-left">
-              <div className="line-reveal-group mb-4">
-                <LineRow>
-                  <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-neutral-900 dark:text-white tracking-tight leading-tight">
-                    Want a{' '}
-                    <span className="relative inline-block">
-                      Custom Model?
-                      <svg
-                        className="absolute -bottom-2 left-0 w-full h-3 overflow-visible"
-                        viewBox="0 0 100 20"
-                        preserveAspectRatio="none"
-                        fill="none"
-                      >
-                        <path
-                          className="cta-underline-path"
-                          d="M 5 15 Q 50 2 95 15"
-                          stroke="#D2FF00"
-                          strokeWidth="6"
-                          strokeLinecap="round"
-                        />
-                      </svg>
-                    </span>
-                  </h2>
-                </LineRow>
-              </div>
+              {/* Keep SVG underline intact on h2 */}
+              <h2 className="cta-item-title opacity-0 translate-y-[2.5px] transform-gpu text-3xl sm:text-4xl lg:text-5xl font-bold text-neutral-900 dark:text-white tracking-tight mb-4 leading-tight">
+                Want a{' '}
+                <span className="relative inline-block">
+                  Custom Model?
+                  <svg
+                    className="absolute -bottom-2 left-0 w-full h-3 overflow-visible"
+                    viewBox="0 0 100 20"
+                    preserveAspectRatio="none"
+                    fill="none"
+                  >
+                    <path
+                      className="cta-underline-path"
+                      d="M 5 15 Q 50 2 95 15"
+                      stroke="#D2FF00"
+                      strokeWidth="6"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </span>
+              </h2>
 
               <div className="line-reveal-group max-w-xl mb-8">
                 <LineRow>
