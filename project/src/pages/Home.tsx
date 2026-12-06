@@ -41,7 +41,8 @@ interface AboutReel {
   id: string;
   index: string;
   title: string;
-  videoUrl: string;
+  cdnUrl: string;
+  fallbackUrl: string;
 }
 
 const ABOUT_REELS: AboutReel[] = [
@@ -49,21 +50,27 @@ const ABOUT_REELS: AboutReel[] = [
     id: 'reel-1',
     index: '01',
     title: 'M5 Touring (G99)',
-    videoUrl:
+    cdnUrl:
+      'https://cdn.jsdelivr.net/gh/itsspaco0809/scitem-images@main/VIDEO/0.mp4',
+    fallbackUrl:
       'https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/VIDEO/0.mp4',
   },
   {
     id: 'reel-2',
     index: '02',
     title: 'A4 DTM',
-    videoUrl:
+    cdnUrl:
+      'https://cdn.jsdelivr.net/gh/itsspaco0809/scitem-images@main/VIDEO/1.mp4',
+    fallbackUrl:
       'https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/VIDEO/1.mp4',
   },
   {
     id: 'reel-3',
     index: '03',
     title: '911 GT3',
-    videoUrl:
+    cdnUrl:
+      'https://cdn.jsdelivr.net/gh/itsspaco0809/scitem-images@main/VIDEO/2.mp4',
+    fallbackUrl:
       'https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/VIDEO/2.mp4',
   },
 ];
@@ -81,6 +88,7 @@ export default function Home() {
   const [activeReel, setActiveReel] = useState(0);
   const [isMuted, setIsMuted] = useState(true);
   const [isPaused, setIsPaused] = useState(false);
+  const [reelReady, setReelReady] = useState<Record<number, boolean>>({});
 
   const typedEl = useRef<HTMLSpanElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
@@ -208,13 +216,17 @@ export default function Home() {
     };
   }, [featured, newIn, scenes]);
 
-  // Sync video playback for the 3-reel stage
+  // Sync video playback & fix iOS Safari muted autoplay
   useEffect(() => {
     videoRefs.current.forEach((video, idx) => {
       if (!video) return;
+      video.defaultMuted = true;
       video.muted = isMuted;
       if (idx === activeReel && !isPaused) {
-        video.play().catch(() => {});
+        const playPromise = video.play();
+        if (playPromise !== undefined) {
+          playPromise.catch(() => {});
+        }
       } else {
         video.pause();
       }
@@ -1083,18 +1095,18 @@ export default function Home() {
         </div>
 
         {/* Mobius Kinetic Giant Typography + 3 Vertical Videos Stage */}
-        <div className="about-section-reveal opacity-0 translate-y-4 transform-gpu relative mt-20 sm:mt-28">
-          {/* Background Giant Dual-Direction Marquee */}
+        <div className="about-section-reveal opacity-0 translate-y-4 transform-gpu relative mt-16 sm:mt-28">
+          {/* Background Giant Dual-Direction Marquee (Peeks top & bottom on mobile, centered on PC) */}
           <div
             aria-hidden="true"
-            className="pointer-events-none select-none absolute inset-0 flex flex-col justify-center gap-2 sm:gap-4 overflow-hidden z-0"
+            className="pointer-events-none select-none absolute inset-x-0 top-0 bottom-14 sm:inset-0 flex flex-col justify-between py-2 sm:py-0 sm:justify-center sm:gap-4 overflow-hidden z-0"
           >
             {/* Top Row: Solid White on Dark / Solid Black on Light */}
             <div className="mobius-track-left">
               {[0, 1].map((dup) => (
                 <div
                   key={dup}
-                  className="flex items-center whitespace-nowrap text-[18vw] sm:text-[13vw] lg:text-[10.5vw] font-black uppercase tracking-[-0.04em] leading-[0.88] text-black dark:text-white"
+                  className="flex items-center whitespace-nowrap text-[20vw] sm:text-[13vw] lg:text-[10.5vw] font-black uppercase tracking-[-0.04em] leading-[0.88] text-black dark:text-white"
                 >
                   <span className="mx-6">BUILT IN HONG KONG</span>
                   <span className="mx-6">·</span>
@@ -1104,13 +1116,13 @@ export default function Home() {
               ))}
             </div>
 
-            {/* Bottom Row: 15% White on Dark / 15% Black on Light */}
-            <div className="mobius-track-right">
-              {[0, 1].map((dup) => (
-                <div
-                  key={dup}
-                  className="flex items-center whitespace-nowrap text-[18vw] sm:text-[13vw] lg:text-[10.5vw] font-black uppercase tracking-[-0.04em] leading-[0.88] text-black/15 dark:text-white/15"
-                >
+            {/* Bottom Row: 7% White on Dark / 7% Black on Light */}
+<div className="mobius-track-right">
+  {[0, 1].map((dup) => (
+    <div
+      key={dup}
+      className="flex items-center whitespace-nowrap text-[20vw] sm:text-[13vw] lg:text-[10.5vw] font-black uppercase tracking-[-0.04em] leading-[0.88] text-black/[0.07] dark:text-white/[0.07]"
+    >
                   <span className="mx-6">BRICK BY BRICK</span>
                   <span className="mx-6">·</span>
                   <span className="mx-6">REAL PROPORTIONS</span>
@@ -1121,13 +1133,14 @@ export default function Home() {
           </div>
 
           {/* Foreground 1 Main + 2 Selectable 9:16 Vertical Video Stage */}
-          <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="relative h-[510px] sm:h-[630px] lg:h-[700px] flex items-center justify-center">
+          <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-6 sm:py-0">
+            <div className="relative h-[450px] sm:h-[630px] lg:h-[700px] flex items-center justify-center">
               {ABOUT_REELS.map((reel, idx) => {
                 const slot = getReelSlot(idx);
                 const isCenter = slot === 'center';
+                const isLoaded = !!reelReady[idx];
 
-                // All 3 cards stay opacity-100 so they completely cover the moving text behind them
+                // All 3 cards stay opacity-100 so they completely cover the moving text directly behind them
                 const slotClasses =
                   slot === 'center'
                     ? 'z-20 translate-x-0 scale-100 rotate-0 opacity-100 shadow-[0_32px_90px_-15px_rgba(0,0,0,0.75)] ring-1 ring-neutral-900/10 dark:ring-white/15'
@@ -1146,22 +1159,39 @@ export default function Home() {
                         setIsPaused(false);
                       }
                     }}
-                    className={`group absolute w-[265px] sm:w-[330px] lg:w-[370px] aspect-[9/16] rounded-[1.85rem] overflow-hidden bg-neutral-950 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${slotClasses}`}
+                    className={`group absolute w-[240px] sm:w-[330px] lg:w-[370px] aspect-[9/16] rounded-[1.85rem] overflow-hidden bg-neutral-950 transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${slotClasses}`}
                   >
                     <video
                       ref={(el) => {
                         videoRefs.current[idx] = el;
+                        if (el) {
+                          el.defaultMuted = true;
+                        }
                       }}
                       loop
                       muted={isMuted}
                       playsInline
                       autoPlay={isCenter}
-                      preload="auto"
+                      preload={isCenter ? 'auto' : 'metadata'}
                       crossOrigin="anonymous"
+                      onLoadedData={() =>
+                        setReelReady((prev) => ({ ...prev, [idx]: true }))
+                      }
+                      onCanPlay={() =>
+                        setReelReady((prev) => ({ ...prev, [idx]: true }))
+                      }
                       className="w-full h-full object-cover"
                     >
-                      <source src={`${reel.videoUrl}#t=0.001`} type="video/mp4" />
+                      <source src={`${reel.cdnUrl}#t=0.001`} type="video/mp4" />
+                      <source src={`${reel.fallbackUrl}#t=0.001`} type="video/mp4" />
                     </video>
+
+                    {/* Minimal Buffering Spinner (Active Video Only) */}
+                    {isCenter && !isLoaded && (
+                      <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-neutral-950/60 z-10">
+                        <div className="w-8 h-8 rounded-full border-2 border-white/20 border-t-[#D2FF00] animate-spin" />
+                      </div>
+                    )}
 
                     {/* Top Controls (Active Reel Only) */}
                     {isCenter ? (
@@ -1222,7 +1252,7 @@ export default function Home() {
             </div>
 
             {/* Minimal Bottom Reel Switcher */}
-            <div className="mt-8 sm:mt-10 flex flex-wrap items-center justify-center gap-6 sm:gap-10">
+            <div className="mt-10 sm:mt-10 flex flex-wrap items-center justify-center gap-6 sm:gap-10">
               {ABOUT_REELS.map((reel, idx) => {
                 const isActive = idx === activeReel;
                 return (
