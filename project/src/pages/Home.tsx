@@ -35,6 +35,10 @@ function CustomFlameIcon({ className = 'w-4 h-4' }: { className?: string }) {
   );
 }
 
+/**
+ * Clean line-by-line masked reveal that preserves exact typography,
+ * italic/underline styling, and font metrics without splitting text nodes.
+ */
 function LineRow({
   children,
   className = '',
@@ -276,8 +280,27 @@ export default function Home() {
 
   useEffect(() => {
     const ctx = gsap.context(() => {
+      gsap.fromTo(
+        '.hero-line-reveal',
+        { yPercent: 110, opacity: 0 },
+        {
+          yPercent: 0,
+          opacity: 1,
+          duration: 0.85,
+          stagger: 0.14,
+          ease: 'power2.out',
+          force3D: true,
+          clearProps: 'transform,opacity',
+          scrollTrigger: {
+            trigger: heroRef.current,
+            start: 'top 85%',
+            toggleActions: 'play none none none',
+          },
+        }
+      );
+
       gsap.to(
-        ['.hero-title', '.hero-description', '.hero-button', '.hero-scroll-indicator'],
+        ['.hero-description', '.hero-button', '.hero-scroll-indicator'],
         {
           scrollTrigger: {
             trigger: heroRef.current,
@@ -628,20 +651,24 @@ export default function Home() {
 
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 z-10 flex flex-col items-center text-center">
           <div className="max-w-4xl flex flex-col items-center text-center">
-            <h1 className="hero-title opacity-0 translate-y-[11px] transform-gpu text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-bold text-neutral-900 dark:text-white leading-[0.95] tracking-tight text-center">
-              <span className="block">
-                <span style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
-                  From
-                </span>{' '}
-                <span className="font-bold">Nothing...</span>
+            <h1 className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-bold text-neutral-900 dark:text-white leading-[0.95] tracking-tight text-center">
+              <span className="block overflow-hidden">
+                <span className="hero-line-reveal inline-block will-change-transform">
+                  <span style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
+                    From
+                  </span>{' '}
+                  <span className="font-bold">Nothing...</span>
+                </span>
               </span>
 
-              <span className="block whitespace-nowrap mt-2">
-                <span style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
-                  to
-                </span>{' '}
-                <span className="bg-gradient-to-r from-emerald-600 via-lime-500 to-yellow-500 dark:from-emerald-400 dark:via-lime-300 dark:to-yellow-400 bg-clip-text text-transparent font-bold bg-[length:200%_auto] animate-gradient pr-2">
-                  <span ref={typedEl}></span>
+              <span className="block overflow-hidden whitespace-nowrap mt-2">
+                <span className="hero-line-reveal inline-block will-change-transform">
+                  <span style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
+                    to
+                  </span>{' '}
+                  <span className="bg-gradient-to-r from-emerald-600 via-lime-500 to-yellow-500 dark:from-emerald-400 dark:via-lime-300 dark:to-yellow-400 bg-clip-text text-transparent font-bold bg-[length:200%_auto] animate-gradient pr-2">
+                    <span ref={typedEl}></span>
+                  </span>
                 </span>
               </span>
             </h1>
@@ -973,7 +1000,6 @@ export default function Home() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             {/* Left: Copy & Play Button */}
             <div className="lg:col-span-6 flex flex-col items-center lg:items-start text-center lg:text-left order-2 lg:order-1">
-              {/* Keep SVG underline intact on h2 */}
               <h2 className="game-section-reveal opacity-0 translate-y-3 transform-gpu text-3xl sm:text-4xl lg:text-5xl font-bold text-neutral-900 dark:text-white tracking-tight mb-4 leading-tight">
                 Play a Game,{' '}
                 <span className="relative inline-block">
@@ -1174,7 +1200,6 @@ export default function Home() {
             </h2>
           </div>
 
-          {/* Story placed cleanly between "unmistakable." and "No factory team..." */}
           <div className="line-reveal-group mt-10 sm:mt-12 max-w-2xl">
             <p className="text-base sm:text-lg text-neutral-700 dark:text-neutral-300 leading-relaxed">
               <LineRow>
@@ -1453,7 +1478,6 @@ export default function Home() {
 
             {/* Right: Text & Action */}
             <div className="lg:col-span-6 flex flex-col items-center lg:items-start text-center lg:text-left">
-              {/* Keep SVG underline intact on h2 */}
               <h2 className="cta-item-title opacity-0 translate-y-[2.5px] transform-gpu text-3xl sm:text-4xl lg:text-5xl font-bold text-neutral-900 dark:text-white tracking-tight mb-4 leading-tight">
                 Want a{' '}
                 <span className="relative inline-block">
