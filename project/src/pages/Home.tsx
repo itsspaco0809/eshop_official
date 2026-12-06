@@ -36,8 +36,8 @@ function CustomFlameIcon({ className = 'w-4 h-4' }: { className?: string }) {
 }
 
 /**
- * Clean line-by-line masked reveal that preserves exact typography,
- * italic/underline styling, and font metrics without splitting text nodes.
+ * Clean line-by-line masked reveal with descender room (g, y, p, q, j)
+ * so letter tails are never clipped.
  */
 function LineRow({
   children,
@@ -47,7 +47,7 @@ function LineRow({
   className?: string;
 }) {
   return (
-    <div className={`overflow-hidden ${className}`}>
+    <div className={`pb-[0.22em] -mb-[0.22em] overflow-hidden ${className}`}>
       <div className="reveal-line will-change-transform">{children}</div>
     </div>
   );
@@ -282,7 +282,7 @@ export default function Home() {
     const ctx = gsap.context(() => {
       gsap.fromTo(
         '.hero-line-reveal',
-        { yPercent: 110, opacity: 0 },
+        { yPercent: 125, opacity: 0 },
         {
           yPercent: 0,
           opacity: 1,
@@ -316,14 +316,14 @@ export default function Home() {
         }
       );
 
-      // Clean line-by-line mask slide-up
+      // Clean line-by-line mask slide-up with descender room
       gsap.utils.toArray<HTMLElement>('.line-reveal-group').forEach((group) => {
         const rows = group.querySelectorAll('.reveal-line');
         if (!rows.length) return;
 
         gsap.fromTo(
           rows,
-          { yPercent: 105, opacity: 0 },
+          { yPercent: 125, opacity: 0 },
           {
             yPercent: 0,
             opacity: 1,
@@ -652,7 +652,7 @@ export default function Home() {
         <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 z-10 flex flex-col items-center text-center">
           <div className="max-w-4xl flex flex-col items-center text-center">
             <h1 className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-bold text-neutral-900 dark:text-white leading-[0.95] tracking-tight text-center">
-              <span className="block overflow-hidden">
+              <span className="block pb-[0.22em] -mb-[0.22em] overflow-hidden">
                 <span className="hero-line-reveal inline-block will-change-transform">
                   <span style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
                     From
@@ -661,7 +661,7 @@ export default function Home() {
                 </span>
               </span>
 
-              <span className="block overflow-hidden whitespace-nowrap mt-2">
+              <span className="block pb-[0.22em] -mb-[0.22em] overflow-hidden whitespace-nowrap mt-2">
                 <span className="hero-line-reveal inline-block will-change-transform">
                   <span style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
                     to
