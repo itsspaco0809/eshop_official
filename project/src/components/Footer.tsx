@@ -1,6 +1,29 @@
 import { Link } from '@/lib/router';
 import { Mail } from 'lucide-react';
 
+const PAYMENT_LOGOS = [
+  {
+    name: 'Apple Pay',
+    src: 'https://cdn.jsdelivr.net/gh/datatrans/payment-logos@master/assets/wallets/apple-pay.svg',
+  },
+  {
+    name: 'Visa',
+    src: 'https://cdn.jsdelivr.net/gh/datatrans/payment-logos@master/assets/cards/visa.svg',
+  },
+  {
+    name: 'Mastercard',
+    src: 'https://cdn.jsdelivr.net/gh/datatrans/payment-logos@master/assets/cards/mastercard.svg',
+  },
+  {
+    name: 'American Express',
+    src: 'https://cdn.jsdelivr.net/gh/datatrans/payment-logos@master/assets/cards/american-express.svg',
+  },
+  {
+    name: 'JCB',
+    src: 'https://cdn.jsdelivr.net/gh/datatrans/payment-logos@master/assets/cards/jcb.svg',
+  },
+];
+
 export default function Footer({
   hidden = false,
 }: {
@@ -357,7 +380,7 @@ export default function Footer({
             </div>
 
             {/* =================================================
-                PAYMENT ICONS (Crisp Inline Vector Badges)
+                OFFICIAL PAYMENT LOGOS
                 ================================================= */}
 
             <div
@@ -369,224 +392,34 @@ export default function Footer({
               "
               aria-label="Accepted payment methods"
             >
-              {/* Apple Pay */}
-              <div
-                title="Apple Pay"
-                className="
-                  h-7
-                  w-[44px]
-                  rounded-[5px]
-                  bg-white
-                  dark:bg-[#1a1a1a]
-                  border
-                  border-neutral-200
-                  dark:border-neutral-800
-                  flex
-                  items-center
-                  justify-center
-                  gap-[2px]
-                  text-neutral-900
-                  dark:text-white
-                  transition-colors
-                  duration-300
-                "
-              >
-                <svg
-                  className="w-[9.5px] h-[11.5px] fill-current -mt-[1px] shrink-0"
-                  viewBox="0 0 384 512"
-                  aria-hidden="true"
+              {PAYMENT_LOGOS.map((logo) => (
+                <div
+                  key={logo.name}
+                  title={logo.name}
+                  className="
+                    h-7
+                    w-[46px]
+                    rounded-[5px]
+                    bg-white
+                    border
+                    border-neutral-200
+                    dark:border-white/15
+                    px-1.5
+                    py-1
+                    flex
+                    items-center
+                    justify-center
+                    overflow-hidden
+                  "
                 >
-                  <path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z" />
-                </svg>
-                <span className="text-[10.5px] font-semibold tracking-tight leading-none font-[-apple-system,BlinkMacSystemFont,'Segoe_UI',sans-serif]">
-                  Pay
-                </span>
-              </div>
-
-              {/* VISA */}
-              <div
-                title="Visa"
-                className="
-                  h-7
-                  w-[44px]
-                  rounded-[5px]
-                  bg-white
-                  dark:bg-[#1a1a1a]
-                  border
-                  border-neutral-200
-                  dark:border-neutral-800
-                  flex
-                  items-center
-                  justify-center
-                  text-[#1434CB]
-                  dark:text-white
-                  transition-colors
-                  duration-300
-                "
-              >
-                <svg
-                  className="w-[30px] h-[11px]"
-                  viewBox="0 0 48 16"
-                  aria-hidden="true"
-                >
-                  <text
-                    x="24"
-                    y="13.5"
-                    textAnchor="middle"
-                    fill="currentColor"
-                    fontFamily="Arial, Helvetica, sans-serif"
-                    fontWeight="900"
-                    fontStyle="italic"
-                    fontSize="14.5"
-                    letterSpacing="-0.5"
-                  >
-                    VISA
-                  </text>
-                </svg>
-              </div>
-
-              {/* Mastercard */}
-              <div
-                title="Mastercard"
-                className="
-                  h-7
-                  w-[44px]
-                  rounded-[5px]
-                  bg-white
-                  dark:bg-[#1a1a1a]
-                  border
-                  border-neutral-200
-                  dark:border-neutral-800
-                  flex
-                  items-center
-                  justify-center
-                  transition-colors
-                  duration-300
-                "
-              >
-                <svg
-                  className="w-[28px] h-[18px]"
-                  viewBox="0 0 38 24"
-                  aria-hidden="true"
-                >
-                  <circle cx="15" cy="12" r="7" fill="#EB001B" />
-                  <circle cx="23" cy="12" r="7" fill="#F79E1B" />
-                  <path
-                    d="M19 6.255 A7 7 0 0 0 19 17.745 A7 7 0 0 0 19 6.255 Z"
-                    fill="#FF5F00"
+                  <img
+                    src={logo.src}
+                    alt={logo.name}
+                    loading="lazy"
+                    className="max-h-full max-w-full object-contain"
                   />
-                </svg>
-              </div>
-
-              {/* American Express */}
-              <div
-                title="American Express"
-                className="
-                  h-7
-                  w-[44px]
-                  rounded-[5px]
-                  bg-[#006FCF]
-                  border
-                  border-[#006FCF]
-                  flex
-                  items-center
-                  justify-center
-                "
-              >
-                <svg
-                  className="w-[34px] h-[12px]"
-                  viewBox="0 0 44 16"
-                  aria-hidden="true"
-                >
-                  <text
-                    x="22"
-                    y="12"
-                    textAnchor="middle"
-                    fill="#FFFFFF"
-                    fontFamily="Arial, Helvetica, sans-serif"
-                    fontWeight="900"
-                    fontSize="10.5"
-                    letterSpacing="0.5"
-                  >
-                    AMEX
-                  </text>
-                </svg>
-              </div>
-
-              {/* JCB */}
-              <div
-                title="JCB"
-                className="
-                  h-7
-                  w-[44px]
-                  rounded-[5px]
-                  bg-white
-                  dark:bg-[#1a1a1a]
-                  border
-                  border-neutral-200
-                  dark:border-neutral-800
-                  flex
-                  items-center
-                  justify-center
-                  transition-colors
-                  duration-300
-                "
-              >
-                <svg
-                  className="w-[30px] h-[20px]"
-                  viewBox="0 0 36 24"
-                  aria-hidden="true"
-                >
-                  {/* Blue J */}
-                  <path
-                    d="M6 4 H12 V17 C12 18.657 10.657 20 9 20 H3 V7 C3 5.343 4.343 4 6 4 Z"
-                    fill="#0E4C96"
-                  />
-                  {/* Red C */}
-                  <path
-                    d="M16.5 4 H22.5 V17 C22.5 18.657 21.157 20 19.5 20 H13.5 V7 C13.5 5.343 14.843 4 16.5 4 Z"
-                    fill="#E4002B"
-                  />
-                  {/* Green B */}
-                  <path
-                    d="M27 4 H33 V17 C33 18.657 31.657 20 30 20 H24 V7 C24 5.343 25.343 4 27 4 Z"
-                    fill="#007B40"
-                  />
-                  <text
-                    x="7.5"
-                    y="14.7"
-                    textAnchor="middle"
-                    fill="#FFFFFF"
-                    fontSize="8.2"
-                    fontWeight="800"
-                    fontFamily="Arial, Helvetica, sans-serif"
-                  >
-                    J
-                  </text>
-                  <text
-                    x="18"
-                    y="14.7"
-                    textAnchor="middle"
-                    fill="#FFFFFF"
-                    fontSize="8.2"
-                    fontWeight="800"
-                    fontFamily="Arial, Helvetica, sans-serif"
-                  >
-                    C
-                  </text>
-                  <text
-                    x="28.5"
-                    y="14.7"
-                    textAnchor="middle"
-                    fill="#FFFFFF"
-                    fontSize="8.2"
-                    fontWeight="800"
-                    fontFamily="Arial, Helvetica, sans-serif"
-                  >
-                    B
-                  </text>
-                </svg>
-              </div>
+                </div>
+              ))}
             </div>
           </div>
         </div>
