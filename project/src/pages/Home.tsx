@@ -42,7 +42,6 @@ interface AboutReel {
   index: string;
   title: string;
   videoUrl: string;
-  posterUrl?: string;
 }
 
 const ABOUT_REELS: AboutReel[] = [
@@ -52,8 +51,6 @@ const ABOUT_REELS: AboutReel[] = [
     title: 'M5 Touring (G99)',
     videoUrl:
       'https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/VIDEO/0.mp4',
-    posterUrl:
-      'https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/Ford/Mustang_GTD/MC00001900/0.webp?auto=compress&cs=tinysrgb&h=650&w=940',
   },
   {
     id: 'reel-2',
@@ -61,8 +58,6 @@ const ABOUT_REELS: AboutReel[] = [
     title: 'A4 DTM',
     videoUrl:
       'https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/VIDEO/1.mp4',
-    posterUrl:
-      'https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/Chevrolet/Corvette_CX/MC00002500/0.webp?auto=compress&cs=tinysrgb&h=650&w=940',
   },
   {
     id: 'reel-3',
@@ -70,8 +65,6 @@ const ABOUT_REELS: AboutReel[] = [
     title: '911 GT3',
     videoUrl:
       'https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/VIDEO/2.mp4',
-    posterUrl:
-      'https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/Alpine/Alpenglow/0.webp?auto=compress&cs=tinysrgb&h=650&w=940',
   },
 ];
 
@@ -1159,16 +1152,15 @@ export default function Home() {
                       ref={(el) => {
                         videoRefs.current[idx] = el;
                       }}
-                      poster={reel.posterUrl}
                       loop
                       muted={isMuted}
                       playsInline
                       autoPlay={isCenter}
-                      preload={isCenter ? 'auto' : 'metadata'}
+                      preload="auto"
                       crossOrigin="anonymous"
                       className="w-full h-full object-cover"
                     >
-                      <source src={reel.videoUrl} type="video/mp4" />
+                      <source src={`${reel.videoUrl}#t=0.001`} type="video/mp4" />
                     </video>
 
                     {/* Top Controls (Active Reel Only) */}
