@@ -357,7 +357,7 @@ export default function Footer({
             </div>
 
             {/* =================================================
-                OFFICIAL PAYMENT BADGES (Crisp 38×24px Cards)
+                OFFICIAL PAYMENT BADGES (38×24px, Zero Double Borders)
                 ================================================= */}
 
             <div
@@ -384,7 +384,7 @@ export default function Footer({
               {/* VISA */}
               <div
                 title="Visa"
-                className="h-[24px] w-[38px] rounded-[3px] bg-white border border-neutral-200 dark:border-transparent px-[5px] py-[4px] flex items-center justify-center overflow-hidden"
+                className="h-[24px] w-[38px] rounded-[3px] bg-white border border-neutral-200 dark:border-transparent flex items-center justify-center overflow-hidden"
               >
                 <img
                   src="https://cdn.jsdelivr.net/gh/datatrans/payment-logos@master/assets/cards/visa.svg"
@@ -394,36 +394,42 @@ export default function Footer({
                 />
               </div>
 
-              {/* Mastercard (Dark Card) */}
+              {/* Mastercard (Clean Dark Card — No White Box) */}
               <div
                 title="Mastercard"
-                className="h-[24px] w-[38px] rounded-[3px] bg-[#1F1F1F] border border-neutral-800 dark:border-white/10 px-[6px] py-[4px] flex items-center justify-center overflow-hidden"
+                className="h-[24px] w-[38px] rounded-[3px] bg-[#1F1F1F] border border-neutral-800 dark:border-white/10 flex items-center justify-center overflow-hidden"
               >
-                <img
-                  src="https://cdn.jsdelivr.net/gh/datatrans/payment-logos@master/assets/cards/mastercard.svg"
-                  alt="Mastercard"
-                  loading="lazy"
-                  className="w-full h-full object-contain"
-                />
+                <svg
+                  className="w-[24px] h-[15px]"
+                  viewBox="0 0 38 24"
+                  aria-hidden="true"
+                >
+                  <circle cx="14.5" cy="12" r="7" fill="#EB001B" />
+                  <circle cx="23.5" cy="12" r="7" fill="#F79E1B" />
+                  <path
+                    d="M19 6.536 A7 7 0 0 0 19 17.464 A7 7 0 0 0 19 6.536 Z"
+                    fill="#FF5F00"
+                  />
+                </svg>
               </div>
 
-              {/* American Express */}
+              {/* American Express (Direct Full-Bleed Official Card — No Double Blue) */}
               <div
                 title="American Express"
-                className="h-[24px] w-[38px] rounded-[3px] bg-[#016FD0] px-[3px] py-[2px] flex items-center justify-center overflow-hidden"
+                className="h-[24px] w-[38px] rounded-[3px] overflow-hidden"
               >
                 <img
                   src="https://cdn.jsdelivr.net/gh/datatrans/payment-logos@master/assets/cards/american-express.svg"
                   alt="American Express"
                   loading="lazy"
-                  className="w-full h-full object-contain"
+                  className="w-full h-full object-cover"
                 />
               </div>
 
               {/* JCB */}
               <div
                 title="JCB"
-                className="h-[24px] w-[38px] rounded-[3px] bg-white border border-neutral-200 dark:border-transparent px-[6px] py-[3px] flex items-center justify-center overflow-hidden"
+                className="h-[24px] w-[38px] rounded-[3px] bg-white border border-neutral-200 dark:border-transparent p-[2px] flex items-center justify-center overflow-hidden"
               >
                 <img
                   src="https://cdn.jsdelivr.net/gh/datatrans/payment-logos@master/assets/cards/jcb.svg"
