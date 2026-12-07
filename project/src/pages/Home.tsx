@@ -19,6 +19,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Typed from 'typed.js';
 
 gsap.registerPlugin(ScrollTrigger);
+ScrollTrigger.config({ ignoreMobileResize: true });
 
 function CustomFlameIcon({ className = 'w-4 h-4' }: { className?: string }) {
   return (
@@ -48,7 +49,7 @@ function LineRow({
 }) {
   return (
     <div className={`pb-[0.22em] -mb-[0.22em] overflow-hidden ${className}`}>
-      <div className="reveal-line will-change-transform">{children}</div>
+      <div className="reveal-line">{children}</div>
     </div>
   );
 }
@@ -279,6 +280,14 @@ export default function Home() {
   }, [activeReel, isMuted, isPaused, isAboutVisible]);
 
   useEffect(() => {
+    const clearRevealClasses = (selector: string, classesToRemove: string[]) => {
+      const elements = pageRef.current?.querySelectorAll(selector);
+      elements?.forEach((el) => {
+        el.classList.remove(...classesToRemove);
+        gsap.set(el, { clearProps: 'transform,opacity' });
+      });
+    };
+
     const ctx = gsap.context(() => {
       gsap.fromTo(
         '.hero-line-reveal',
@@ -289,12 +298,11 @@ export default function Home() {
           duration: 0.85,
           stagger: 0.14,
           ease: 'power2.out',
-          force3D: true,
           clearProps: 'transform,opacity',
           scrollTrigger: {
             trigger: heroRef.current,
             start: 'top 85%',
-            toggleActions: 'play none none none',
+            once: true,
           },
         }
       );
@@ -305,14 +313,16 @@ export default function Home() {
           scrollTrigger: {
             trigger: heroRef.current,
             start: 'top 85%',
-            toggleActions: 'play none none none',
+            once: true,
           },
           y: 0,
           opacity: 1,
           duration: 0.6,
           stagger: 0.08,
           ease: 'power1.out',
-          force3D: true,
+          onComplete: () => {
+            clearRevealClasses('.hero-button', ['opacity-0', 'translate-y-[11px]']);
+          },
         }
       );
 
@@ -330,12 +340,11 @@ export default function Home() {
             duration: 0.85,
             stagger: 0.09,
             ease: 'power2.out',
-            force3D: true,
             clearProps: 'transform,opacity',
             scrollTrigger: {
               trigger: group,
               start: 'top 88%',
-              toggleActions: 'play none none none',
+              once: true,
             },
           }
         );
@@ -345,28 +354,32 @@ export default function Home() {
         scrollTrigger: {
           trigger: categoriesRef.current,
           start: 'top 85%',
-          toggleActions: 'play none none none',
+          once: true,
         },
         y: 0,
         opacity: 1,
         duration: 0.6,
         stagger: 0.08,
         ease: 'power1.out',
-        force3D: true,
+        onComplete: () => {
+          clearRevealClasses('.category-card', ['opacity-0', 'translate-y-[12px]']);
+        },
       });
 
       gsap.to('.about-section-reveal', {
         scrollTrigger: {
           trigger: aboutRef.current,
           start: 'top 82%',
-          toggleActions: 'play none none none',
+          once: true,
         },
         y: 0,
         opacity: 1,
         duration: 0.7,
         stagger: 0.1,
         ease: 'power2.out',
-        force3D: true,
+        onComplete: () => {
+          clearRevealClasses('.about-section-reveal', ['opacity-0', 'translate-y-4']);
+        },
       });
 
       gsap.to(
@@ -375,14 +388,19 @@ export default function Home() {
           scrollTrigger: {
             trigger: ctaRef.current,
             start: 'top 80%',
-            toggleActions: 'play none none none',
+            once: true,
           },
           y: 0,
           opacity: 1,
           duration: 0.6,
           stagger: 0.08,
           ease: 'power1.out',
-          force3D: true,
+          onComplete: () => {
+            clearRevealClasses('.cta-item-images, .cta-item-title, .cta-item-button', [
+              'opacity-0',
+              'translate-y-[2.5px]',
+            ]);
+          },
         }
       );
 
@@ -415,14 +433,14 @@ export default function Home() {
             scrollTrigger: {
               trigger: ctaRef.current,
               start: 'top 75%',
-              toggleActions: 'play none none none',
+              once: true,
             },
             scale: 1,
             opacity: 1,
             duration: 0.5,
             delay: 0.3,
             ease: 'power1.out',
-            force3D: true,
+            clearProps: 'transform,opacity',
           }
         );
       }
@@ -434,7 +452,7 @@ export default function Home() {
           scrollTrigger: {
             trigger: ctaRef.current,
             start: 'top 75%',
-            toggleActions: 'play none none none',
+            once: true,
           },
           strokeDashoffset: 0,
           duration: 1.0,
@@ -447,14 +465,16 @@ export default function Home() {
         scrollTrigger: {
           trigger: gameRef.current,
           start: 'top 82%',
-          toggleActions: 'play none none none',
+          once: true,
         },
         y: 0,
         opacity: 1,
         duration: 0.6,
         stagger: 0.08,
         ease: 'power1.out',
-        force3D: true,
+        onComplete: () => {
+          clearRevealClasses('.game-section-reveal', ['opacity-0', 'translate-y-3']);
+        },
       });
 
       gsap.fromTo(
@@ -464,7 +484,7 @@ export default function Home() {
           scrollTrigger: {
             trigger: gameRef.current,
             start: 'top 78%',
-            toggleActions: 'play none none none',
+            once: true,
           },
           strokeDashoffset: 0,
           duration: 1.0,
@@ -540,9 +560,10 @@ export default function Home() {
         ease: 'power2.out',
         onComplete: function () {
           const elements = pageRef.current?.querySelectorAll(selector);
-          elements?.forEach((el) =>
-            el.classList.remove('opacity-0', 'translate-y-6')
-          );
+          elements?.forEach((el) => {
+            el.classList.remove('opacity-0', 'translate-y-6', 'translate-y-[12px]');
+            gsap.set(el, { clearProps: 'transform,opacity' });
+          });
         },
       });
     }, pageRef);
@@ -653,7 +674,7 @@ export default function Home() {
           <div className="max-w-4xl flex flex-col items-center text-center">
             <h1 className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-bold text-neutral-900 dark:text-white leading-[0.95] tracking-tight text-center">
               <span className="block pb-[0.22em] -mb-[0.22em] overflow-hidden">
-                <span className="hero-line-reveal inline-block will-change-transform">
+                <span className="hero-line-reveal inline-block">
                   <span style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
                     From
                   </span>{' '}
@@ -662,7 +683,7 @@ export default function Home() {
               </span>
 
               <span className="block pb-[0.22em] -mb-[0.22em] overflow-hidden whitespace-nowrap mt-2">
-                <span className="hero-line-reveal inline-block will-change-transform">
+                <span className="hero-line-reveal inline-block">
                   <span style={{ fontFamily: "'Playfair Display', Georgia, serif" }}>
                     to
                   </span>{' '}
@@ -673,7 +694,7 @@ export default function Home() {
               </span>
             </h1>
 
-            <div className="hero-button opacity-0 translate-y-[11px] transform-gpu mt-10 flex justify-center items-center w-full">
+            <div className="hero-button opacity-0 translate-y-[11px] mt-10 flex justify-center items-center w-full">
               <Link
                 to="/store"
                 className="group inline-flex items-center justify-center gap-2 px-8 py-4 bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 font-bold text-sm uppercase tracking-wider rounded-full hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-all hover:scale-105 active:scale-95"
@@ -846,7 +867,7 @@ export default function Home() {
               <Link
                 key={cat.title}
                 to={`/store?category=${cat.cat}`}
-                className="category-card group relative rounded-2xl overflow-hidden aspect-square block opacity-0 translate-y-[12px] transform-gpu"
+                className="category-card group relative rounded-2xl overflow-hidden aspect-square block opacity-0 translate-y-[12px]"
               >
                 <img
                   src={cat.img}
@@ -899,7 +920,7 @@ export default function Home() {
               {(activeSection === 'new-in' ? newIn : featured).map((p) => (
                 <div
                   key={p.id}
-                  className="home-product-card shrink-0 w-[calc(50%-0.375rem)] sm:w-[calc(50%-0.75rem)] lg:w-[calc(33.333333%-1rem)] snap-start opacity-0 translate-y-6 will-change-transform"
+                  className="home-product-card shrink-0 w-[calc(50%-0.375rem)] sm:w-[calc(50%-0.75rem)] lg:w-[calc(33.333333%-1rem)] snap-start opacity-0 translate-y-6"
                 >
                   <ProductCard
                     product={p}
@@ -961,7 +982,7 @@ export default function Home() {
               {scenes.map((p) => (
                 <div
                   key={p.id}
-                  className="home-product-card shrink-0 w-[calc(50%-0.375rem)] sm:w-[calc(50%-0.75rem)] lg:w-[calc(33.333333%-1rem)] snap-start opacity-0 translate-y-6 will-change-transform"
+                  className="home-product-card shrink-0 w-[calc(50%-0.375rem)] sm:w-[calc(50%-0.75rem)] lg:w-[calc(33.333333%-1rem)] snap-start opacity-0 translate-y-6"
                 >
                   <ProductCard product={p} isReady={isReady} />
                 </div>
@@ -1000,7 +1021,7 @@ export default function Home() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             {/* Left: Copy & Play Button */}
             <div className="lg:col-span-6 flex flex-col items-center lg:items-start text-center lg:text-left order-2 lg:order-1">
-              <h2 className="game-section-reveal opacity-0 translate-y-3 transform-gpu text-3xl sm:text-4xl lg:text-5xl font-bold text-neutral-900 dark:text-white tracking-tight mb-4 leading-tight">
+              <h2 className="game-section-reveal opacity-0 translate-y-3 text-3xl sm:text-4xl lg:text-5xl font-bold text-neutral-900 dark:text-white tracking-tight mb-4 leading-tight">
                 Play a Game,{' '}
                 <span className="relative inline-block">
                   Win a Prize.
@@ -1053,7 +1074,7 @@ export default function Home() {
                 </LineRow>
               </div>
 
-              <div className="game-section-reveal opacity-0 translate-y-3 transform-gpu">
+              <div className="game-section-reveal opacity-0 translate-y-3">
                 <Link
                   to="/eliminator"
                   className="group inline-flex items-center justify-center gap-2 px-8 py-4 bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 font-bold text-sm uppercase tracking-wider rounded-full hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-all hover:scale-105 active:scale-95"
@@ -1065,7 +1086,7 @@ export default function Home() {
             </div>
 
             {/* Right: Non-clickable Live Mini Racing Track with Sticker Cars */}
-            <div className="game-section-reveal opacity-0 translate-y-3 transform-gpu lg:col-span-6 flex justify-center order-1 lg:order-2">
+            <div className="game-section-reveal opacity-0 translate-y-3 lg:col-span-6 flex justify-center order-1 lg:order-2">
               <div
                 aria-hidden="true"
                 className="relative w-full max-w-sm h-[300px] sm:h-[340px] rounded-2xl overflow-hidden bg-neutral-100 dark:bg-[#121317] select-none pointer-events-none shadow-2xl"
@@ -1105,7 +1126,7 @@ export default function Home() {
                 </div>
 
                 {/* Rival Sticker Car 1 (Lane 1) */}
-                <div className="mini-car-rival-1 absolute left-[11%] top-[24%] w-16 sm:w-20 flex flex-col items-center will-change-transform">
+                <div className="mini-car-rival-1 absolute left-[11%] top-[24%] w-16 sm:w-20 flex flex-col items-center">
                   <img
                     src="https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/stroke_webp/0.webp"
                     alt=""
@@ -1115,7 +1136,7 @@ export default function Home() {
                 </div>
 
                 {/* Player Sticker Car with Cyan Nitro Flame (Lane 2) */}
-                <div className="mini-car-player absolute left-[33%] top-[44%] w-16 sm:w-20 flex flex-col items-center z-10 will-change-transform">
+                <div className="mini-car-player absolute left-[33%] top-[44%] w-16 sm:w-20 flex flex-col items-center z-10">
                   <span className="text-[8px] font-black uppercase tracking-widest text-sky-500 mb-0.5">
                     YOU
                   </span>
@@ -1130,7 +1151,7 @@ export default function Home() {
                 </div>
 
                 {/* Rival Sticker Car 2 (Lane 3) */}
-                <div className="mini-car-rival-2 absolute left-[55%] top-[18%] w-16 sm:w-20 flex flex-col items-center will-change-transform">
+                <div className="mini-car-rival-2 absolute left-[55%] top-[18%] w-16 sm:w-20 flex flex-col items-center">
                   <img
                     src="https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/stroke_webp/14.webp"
                     alt=""
@@ -1140,7 +1161,7 @@ export default function Home() {
                 </div>
 
                 {/* Rival Sticker Car 3 At Risk (Lane 4) */}
-                <div className="mini-car-rival-3 absolute left-[76%] top-[56%] w-16 sm:w-20 flex flex-col items-center will-change-transform">
+                <div className="mini-car-rival-3 absolute left-[76%] top-[56%] w-16 sm:w-20 flex flex-col items-center">
                   <span className="text-[8px] font-black uppercase tracking-widest text-red-500 mb-0.5">
                     AT RISK
                   </span>
@@ -1242,7 +1263,7 @@ export default function Home() {
             </div>
 
             {/* Real LCP Transparent Logo */}
-            <div className="about-section-reveal opacity-0 translate-y-4 transform-gpu">
+            <div className="about-section-reveal opacity-0 translate-y-4">
               <img
                 src="/LCP_logo_trans.png"
                 alt="LCP Works"
@@ -1253,7 +1274,7 @@ export default function Home() {
         </div>
 
         {/* Mobius Kinetic Giant Typography + 3 Vertical Videos Stage */}
-        <div className="about-section-reveal opacity-0 translate-y-4 transform-gpu relative mt-16 sm:mt-28">
+        <div className="about-section-reveal opacity-0 translate-y-4 relative mt-16 sm:mt-28">
           {/* Background Giant Dual-Direction Marquee (Peeks top & bottom on mobile, centered on PC) */}
           <div
             aria-hidden="true"
@@ -1456,9 +1477,9 @@ export default function Home() {
         <div className="relative rounded-3xl bg-white dark:bg-neutral-950 p-6 sm:p-10 md:p-16 border-0 shadow-none">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             {/* Left: Overlapping Tilted Cards */}
-            <div className="cta-item-images opacity-0 translate-y-[2.5px] transform-gpu lg:col-span-6 relative h-[260px] sm:h-[320px] lg:h-[360px] flex items-center justify-center w-full py-4">
+            <div className="cta-item-images opacity-0 translate-y-[2.5px] lg:col-span-6 relative h-[260px] sm:h-[320px] lg:h-[360px] flex items-center justify-center w-full py-4">
               {/* Background Card */}
-              <div className="cta-card-bg absolute w-40 sm:w-52 lg:w-64 aspect-[4/5] rounded-2xl overflow-hidden shadow-2xl transform -rotate-6 lg:-rotate-12 -translate-x-6 sm:-translate-x-10 lg:-translate-x-12 -translate-y-2 sm:-translate-y-4 bg-neutral-900 will-change-transform">
+              <div className="cta-card-bg absolute w-40 sm:w-52 lg:w-64 aspect-[4/5] rounded-2xl overflow-hidden shadow-2xl transform -rotate-6 lg:-rotate-12 -translate-x-6 sm:-translate-x-10 lg:-translate-x-12 -translate-y-2 sm:-translate-y-4 bg-neutral-900">
                 <img
                   src="https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/Ford/Mustang_GTD/MC00001900/0.webp?auto=compress&cs=tinysrgb&h=650&w=940"
                   alt="Custom Build 1"
@@ -1467,7 +1488,7 @@ export default function Home() {
               </div>
 
               {/* Foreground Card */}
-              <div className="cta-card-fg absolute w-40 sm:w-52 lg:w-64 aspect-[4/5] rounded-2xl overflow-hidden shadow-2xl transform rotate-3 lg:rotate-6 translate-x-6 sm:translate-x-10 lg:translate-x-12 translate-y-2 sm:translate-y-4 bg-neutral-900 z-10 will-change-transform">
+              <div className="cta-card-fg absolute w-40 sm:w-52 lg:w-64 aspect-[4/5] rounded-2xl overflow-hidden shadow-2xl transform rotate-3 lg:rotate-6 translate-x-6 sm:translate-x-10 lg:translate-x-12 translate-y-2 sm:translate-y-4 bg-neutral-900 z-10">
                 <img
                   src="https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/Chevrolet/Corvette_CX/MC00002500/0.webp?auto=compress&cs=tinysrgb&h=650&w=940"
                   alt="Custom Build 2"
@@ -1478,7 +1499,7 @@ export default function Home() {
 
             {/* Right: Text & Action */}
             <div className="lg:col-span-6 flex flex-col items-center lg:items-start text-center lg:text-left">
-              <h2 className="cta-item-title opacity-0 translate-y-[2.5px] transform-gpu text-3xl sm:text-4xl lg:text-5xl font-bold text-neutral-900 dark:text-white tracking-tight mb-4 leading-tight">
+              <h2 className="cta-item-title opacity-0 translate-y-[2.5px] text-3xl sm:text-4xl lg:text-5xl font-bold text-neutral-900 dark:text-white tracking-tight mb-4 leading-tight">
                 Want a{' '}
                 <span className="relative inline-block">
                   Custom Model?
@@ -1524,7 +1545,7 @@ export default function Home() {
                 </LineRow>
               </div>
 
-              <div className="cta-item-button opacity-0 translate-y-[2.5px] transform-gpu">
+              <div className="cta-item-button opacity-0 translate-y-[2.5px]">
                 <Link
                   ref={ctaButtonRef}
                   to="/contact"
