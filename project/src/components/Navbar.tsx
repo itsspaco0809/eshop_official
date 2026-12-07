@@ -504,36 +504,25 @@ export default function Navbar({ isIntroFinished = false }: NavbarProps) {
       );
       if (desktopElements.length === 0) return;
 
-      gsap.set(headerRef.current, { y: -50, yPercent: 0, opacity: 0 });
-      gsap.set(desktopElements, { y: -30, opacity: 0 });
+      gsap.set(headerRef.current, { y: 0, yPercent: 0, opacity: 1 });
+      gsap.set(desktopElements, { y: -42, opacity: 0 });
 
       const desktopTimeline = gsap.timeline({
         onComplete: () => {
           introAnimatedRef.current = true;
-          gsap.set([headerRef.current, ...desktopElements], {
-            clearProps: 'transform,opacity',
-          });
+          gsap.set(desktopElements, { clearProps: 'transform,opacity' });
+          gsap.set(headerRef.current, { clearProps: 'transform,opacity' });
         },
       });
 
-      desktopTimeline.to(headerRef.current, {
+      desktopTimeline.to(desktopElements, {
         y: 0,
         opacity: 1,
-        duration: 0.4,
+        duration: 0.46,
+        stagger: { each: 0.07, from: 'start' },
         ease: 'power3.out',
+        overwrite: 'auto',
       });
-
-      desktopTimeline.to(
-        desktopElements,
-        {
-          y: 0,
-          opacity: 1,
-          duration: 0.4,
-          stagger: 0.04,
-          ease: 'power2.out',
-        },
-        '-=0.2'
-      );
     }, headerRef);
 
     return () => ctx.revert();
@@ -890,21 +879,25 @@ export default function Navbar({ isIntroFinished = false }: NavbarProps) {
               {navLinks.map((link) => {
                 const active = isActive(link.to);
                 return (
-                  <Link
+                  <div
                     key={link.to}
-                    to={link.to}
-                    onClick={() => handleNavClick(link.to)}
                     data-desktop-header-item
-                    className={`relative text-sm font-semibold uppercase tracking-wider px-5 py-2.5 rounded-full whitespace-nowrap min-w-max transition-colors duration-300 shrink-0 ${
-                      active
-                        ? 'bg-neutral-950 text-white shadow-md dark:bg-white dark:text-black'
-                        : 'nav-pill-up text-neutral-400 hover:text-white dark:text-neutral-400 dark:hover:text-black'
-                    }`}
+                    className="shrink-0"
                   >
-                    <span className="relative z-10 whitespace-nowrap">
-                      {link.label}
-                    </span>
-                  </Link>
+                    <Link
+                      to={link.to}
+                      onClick={() => handleNavClick(link.to)}
+                      className={`inline-block relative text-sm font-semibold uppercase tracking-wider px-5 py-2.5 rounded-full whitespace-nowrap min-w-max transition-colors duration-300 shrink-0 ${
+                        active
+                          ? 'bg-neutral-950 text-white shadow-md dark:bg-white dark:text-black'
+                          : 'nav-pill-up text-neutral-400 hover:text-white dark:text-neutral-400 dark:hover:text-black'
+                      }`}
+                    >
+                      <span className="relative z-10 whitespace-nowrap">
+                        {link.label}
+                      </span>
+                    </Link>
+                  </div>
                 );
               })}
             </div>
