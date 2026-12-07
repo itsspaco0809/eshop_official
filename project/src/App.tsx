@@ -1,4 +1,5 @@
 import {
+  memo,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -62,7 +63,7 @@ const getBackToTopThreshold = () => {
   return Math.max(300, Math.round(window.innerHeight));
 };
 
-function Routes({
+const Routes = memo(function Routes({
   onProductLoadingChange,
 }: {
   onProductLoadingChange: (loading: boolean) => void;
@@ -103,7 +104,7 @@ function Routes({
   }
 
   return <Home />;
-}
+});
 
 const SCROLL_RESTORE_PATHS = new Set([
   '/store',
