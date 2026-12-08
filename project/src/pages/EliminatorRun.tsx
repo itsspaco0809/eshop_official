@@ -37,9 +37,7 @@ const GITHUB_STICKER_BASE_URL =
   'https://raw.githubusercontent.com/itsspaco0809/scitem-images/main/stroke_webp';
 
 const TOTAL_LEVELS = 30;
-const GUEST_MAX_GAMES = 5;
 const GUEST_MAX_LEVEL = 5;
-const GUEST_PLAYS_STORAGE_KEY = 'eliminator_run_guest_plays_v1';
 const GUEST_WINS_STORAGE_KEY = 'eliminator_run_guest_wins_v1';
 
 interface CarSpec {
@@ -899,17 +897,6 @@ export default function EliminatorRun() {
   const [selectedCarIdx, setSelectedCarIdx] = useState(0);
   const [currentLevel, setCurrentLevel] = useState(1);
 
-  const [guestPlays, setGuestPlays] = useState<number>(() => {
-    if (typeof window === 'undefined') return 0;
-    try {
-      const raw = window.localStorage.getItem(GUEST_PLAYS_STORAGE_KEY);
-      const parsed = raw ? parseInt(raw, 10) : 0;
-      return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
-    } catch {
-      return 0;
-    }
-  });
-
   const [guestWins, setGuestWins] = useState<number>(() => {
     if (typeof window === 'undefined') return 0;
     try {
@@ -926,12 +913,7 @@ export default function EliminatorRun() {
   const [guestPopupOpen, setGuestPopupOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
-  const guestPlaysRef = useRef(guestPlays);
   const guestWinsRef = useRef(guestWins);
-
-  useEffect(() => {
-    guestPlaysRef.current = guestPlays;
-  }, [guestPlays]);
 
   useEffect(() => {
     guestWinsRef.current = guestWins;
@@ -1135,21 +1117,10 @@ export default function EliminatorRun() {
     (overrideLevel?: number) => {
       const lv = overrideLevel ?? currentLevel;
 
-      // Non-logged-in / guest users can only play up to 5 games (and up to Level 5).
-      // On the 6th game or Level 6+, require login/register.
-      if (!user) {
-        if (guestPlays >= GUEST_MAX_GAMES || lv > GUEST_MAX_LEVEL) {
-          setGuestPopupOpen(true);
-          return;
-        }
-        const nextPlays = guestPlays + 1;
-        setGuestPlays(nextPlays);
-        guestPlaysRef.current = nextPlays;
-        try {
-          window.localStorage.setItem(GUEST_PLAYS_STORAGE_KEY, String(nextPlays));
-        } catch {
-          // Ignore storage errors
-        }
+      // Non-logged-in users can play Levels 1-5; Level 6+ requires login/register.
+      if (!user && lv > GUEST_MAX_LEVEL) {
+        setGuestPopupOpen(true);
+        return;
       }
 
       const cfg = getLevelConfig(lv);
@@ -1303,7 +1274,7 @@ export default function EliminatorRun() {
       statusRef.current = 'playing';
       setStatus('playing');
     },
-    [currentLevel, selectedCarIdx, maxUnlockedLevel, user, guestPlays]
+    [currentLevel, selectedCarIdx, maxUnlockedLevel, user]
   );
 
   const returnToGarage = useCallback(() => {
@@ -1620,9 +1591,6 @@ export default function EliminatorRun() {
         if (sim.eliminatingDelay <= 0) {
           statusRef.current = 'eliminated';
           setStatus('eliminated');
-          if (!userRef.current && guestPlaysRef.current >= GUEST_MAX_GAMES) {
-            setGuestPopupOpen(true);
-          }
         }
       }
 
@@ -2325,7 +2293,7 @@ export default function EliminatorRun() {
                   } catch {
                     // Ignore storage errors
                   }
-                  if (guestPlaysRef.current >= GUEST_MAX_GAMES) {
+                  if (cfg.level >= GUEST_MAX_LEVEL) {
                     setGuestPopupOpen(true);
                   }
                 }
@@ -3437,8 +3405,6 @@ export default function EliminatorRun() {
     (c) => c.unlockLevel <= maxUnlockedLevel
   ).length;
   const isPlaying = status === 'playing';
-  const guestLimitReached = !user && guestPlays >= GUEST_MAX_GAMES;
-  const guestRemainingGames = Math.max(0, GUEST_MAX_GAMES - guestPlays);
 
   return (
     <div className="bg-white dark:bg-neutral-950 min-h-screen text-neutral-900 dark:text-neutral-100 transition-colors duration-200">
@@ -3519,24 +3485,6 @@ export default function EliminatorRun() {
                         </button>
                       </div>
 
-                      {/* Guest Trial Status Bar */}
-                      {!user && (
-                        <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px]">
-                          <span className="font-mono font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
-                            {guestLimitReached
-                              ? `Guest Limit Reached (${GUEST_MAX_GAMES}/${GUEST_MAX_GAMES} Games)`
-                              : `Guest Trial: ${guestPlays}/${GUEST_MAX_GAMES} Games Used (LV 1–${GUEST_MAX_LEVEL})`}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setAuthModalOpen(true)}
-                            className="shrink-0 font-mono font-black uppercase tracking-wider text-neutral-900 dark:text-white underline hover:opacity-80"
-                          >
-                            Sign In →
-                          </button>
-                        </div>
-                      )}
-
                       {/* Segmented Pill Switcher */}
                       <div className="grid grid-cols-2 p-1 rounded-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800">
                         <button
@@ -3580,6 +3528,7 @@ export default function EliminatorRun() {
                           {Array.from({ length: TOTAL_LEVELS }, (_, idx) => {
                             const lv = idx + 1;
                             const cfg = getLevelConfig(lv);
+                            const requiresLogin = !user && lv > GUEST_MAX_LEVEL;
                             const unlocked = lv <= maxUnlockedLevel;
                             const cleared = user
                               ? lv <= paddockWins
@@ -3591,13 +3540,21 @@ export default function EliminatorRun() {
                               <button
                                 key={lv}
                                 type="button"
-                                disabled={!unlocked}
-                                onClick={() => setCurrentLevel(lv)}
+                                disabled={!unlocked && !requiresLogin}
+                                onClick={() => {
+                                  if (requiresLogin) {
+                                    setGuestPopupOpen(true);
+                                    return;
+                                  }
+                                  setCurrentLevel(lv);
+                                }}
                                 className={`group relative p-2.5 rounded-2xl border flex flex-col items-center justify-between gap-1.5 text-center transition-all ${
                                   isSelected
                                     ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 border-neutral-900 dark:border-white shadow-md -translate-y-0.5'
                                     : unlocked
                                     ? 'bg-white dark:bg-neutral-900 text-neutral-900 dark:text-white border-neutral-200 dark:border-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-600 hover:-translate-y-0.5'
+                                    : requiresLogin
+                                    ? 'bg-neutral-100/80 dark:bg-neutral-900/35 text-neutral-400 dark:text-neutral-500 border-neutral-200/70 dark:border-neutral-800/60 hover:border-neutral-400 dark:hover:border-neutral-600 cursor-pointer'
                                     : 'bg-neutral-100/80 dark:bg-neutral-900/35 text-neutral-400 dark:text-neutral-600 border-neutral-200/60 dark:border-neutral-800/40 cursor-not-allowed'
                                 }`}
                               >
@@ -3629,9 +3586,7 @@ export default function EliminatorRun() {
                                       : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400'
                                   }`}
                                 >
-                                  {!user && lv > GUEST_MAX_LEVEL
-                                    ? 'LOGIN LV 6+'
-                                    : cfg.shortTag}
+                                  {requiresLogin ? 'SIGN IN' : cfg.shortTag}
                                 </span>
                               </button>
                             );
@@ -3723,25 +3678,13 @@ export default function EliminatorRun() {
 
                     {/* Bottom Primary CTA */}
                     <div className="w-full max-w-xl mx-auto shrink-0 pt-1">
-                      {guestLimitReached ? (
-                        <button
-                          type="button"
-                          onClick={() => setAuthModalOpen(true)}
-                          className="w-full py-3.5 px-6 rounded-full bg-emerald-500 text-neutral-950 text-xs sm:text-sm font-black uppercase tracking-wider hover:bg-emerald-400 transition-all hover:scale-[1.01] active:scale-[0.99] shadow-lg flex items-center justify-center gap-2"
-                        >
-                          <UserPlus className="w-4 h-4" />
-                          <span>SIGN IN / REGISTER TO CONTINUE (5/5 FREE GAMES USED)</span>
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => startRace(currentLevel)}
-                          className="w-full py-3.5 px-6 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-xs sm:text-sm font-black uppercase tracking-wider hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-all hover:scale-[1.01] active:scale-[0.99] shadow-lg"
-                        >
-                          PLAY NOW · LV. {String(currentLevel).padStart(2, '0')} ({selectedCar.name})
-                          {!user ? ` · ${guestRemainingGames} LEFT` : ''}
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => startRace(currentLevel)}
+                        className="w-full py-3.5 px-6 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-xs sm:text-sm font-black uppercase tracking-wider hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-all hover:scale-[1.01] active:scale-[0.99] shadow-lg"
+                      >
+                        PLAY NOW · LV. {String(currentLevel).padStart(2, '0')} ({selectedCar.name})
+                      </button>
                     </div>
                   </div>
                 )}
@@ -3756,16 +3699,16 @@ export default function EliminatorRun() {
                       LV. {String(currentLevel).padStart(2, '0')} CLEARED ·{' '}
                       {user
                         ? `${paddockWins}/${TOTAL_LEVELS} LEVELS`
-                        : `GUEST ${guestPlays}/${GUEST_MAX_GAMES} GAMES`}
+                        : `GUEST · ${guestWins}/${GUEST_MAX_LEVEL} LEVELS`}
                     </p>
                     <h2 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-white mb-2">
                       Victory
                     </h2>
                     <p className="text-xs sm:text-sm text-neutral-300 max-w-sm mb-5 sm:mb-6">
                       {!user ? (
-                        guestLimitReached || currentLevel >= GUEST_MAX_LEVEL ? (
+                        currentLevel >= GUEST_MAX_LEVEL ? (
                           <>
-                            You&apos;ve reached the 5-game / Level 5 guest limit! Sign in or register to unlock Levels 6–{TOTAL_LEVELS} and earn Polybag gifts +{' '}
+                            Level {GUEST_MAX_LEVEL} cleared! Sign in or register to continue to Levels {GUEST_MAX_LEVEL + 1}–{TOTAL_LEVELS}, save your progress, and earn Polybag gifts +{' '}
                             <span className="font-mono font-bold text-white">
                               {paddockPromoCode}
                             </span>{' '}
@@ -3773,11 +3716,11 @@ export default function EliminatorRun() {
                           </>
                         ) : (
                           <>
-                            Great drive! You have{' '}
+                            Great drive! Continue up to Level {GUEST_MAX_LEVEL}, or sign in / register anytime to unlock Levels {GUEST_MAX_LEVEL + 1}–{TOTAL_LEVELS} and earn Polybag gifts +{' '}
                             <span className="font-mono font-bold text-white">
-                              {guestRemainingGames}
+                              {paddockPromoCode}
                             </span>{' '}
-                            free guest {guestRemainingGames === 1 ? 'game' : 'games'} left (up to Level {GUEST_MAX_LEVEL}). Register or sign in anytime to save progress and unlock all {TOTAL_LEVELS} levels.
+                            (10% off).
                           </>
                         )
                       ) : paddockDiscountUnlocked ? (
@@ -3786,11 +3729,11 @@ export default function EliminatorRun() {
                           <span className="font-mono font-bold text-white">
                             {paddockPromoCode}
                           </span>{' '}
-                          for 10% off + 2× free random Polybags included with your next purchase.
+                          for 10% off + 2× random Polybags included with your next purchase.
                         </>
                       ) : paddockDoublePolybagUnlocked ? (
                         <>
-                          2× free random Polybag gifts with your next purchase are unlocked! Clear Level 20 to unlock{' '}
+                          2× random Polybag gifts with your next purchase are unlocked! Clear Level 20 to unlock{' '}
                           <span className="font-mono font-bold text-white">
                             {paddockPromoCode}
                           </span>{' '}
@@ -3798,7 +3741,7 @@ export default function EliminatorRun() {
                         </>
                       ) : paddockPolybagUnlocked ? (
                         <>
-                          1× free random Polybag gift with your next purchase is unlocked! Clear Level 15 for 2× Polybags, and Level 20 for 10% off.
+                          1× random Polybag gift with your next purchase is unlocked! Clear Level 15 for 2× Polybags, and Level 20 for 10% off.
                         </>
                       ) : (
                         <>
@@ -3808,15 +3751,25 @@ export default function EliminatorRun() {
                     </p>
 
                     <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
-                      {!user && (guestLimitReached || currentLevel >= GUEST_MAX_LEVEL) ? (
-                        <button
-                          type="button"
-                          onClick={() => setAuthModalOpen(true)}
-                          className="inline-flex items-center gap-2 px-5 sm:px-6 py-3 rounded-full bg-emerald-500 text-neutral-950 text-xs font-bold uppercase tracking-wider hover:bg-emerald-400 transition-colors"
-                        >
-                          <UserPlus className="w-4 h-4" />
-                          <span>Register / Sign In to Play LV {currentLevel + 1}</span>
-                        </button>
+                      {!user && currentLevel >= GUEST_MAX_LEVEL ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setAuthModalOpen(true)}
+                            className="inline-flex items-center gap-2 px-5 sm:px-6 py-3 rounded-full bg-emerald-500 text-neutral-950 text-xs font-bold uppercase tracking-wider hover:bg-emerald-400 transition-colors"
+                          >
+                            <UserPlus className="w-4 h-4" />
+                            <span>Sign In / Register for LV {GUEST_MAX_LEVEL + 1}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => startRace(currentLevel)}
+                            className="inline-flex items-center gap-2 px-4 sm:px-5 py-3 rounded-full bg-white text-neutral-950 text-xs font-bold uppercase tracking-wider hover:bg-neutral-200 transition-colors"
+                          >
+                            <RotateCcw className="w-4 h-4" />
+                            Play Again
+                          </button>
+                        </>
                       ) : currentLevel < (user ? TOTAL_LEVELS : GUEST_MAX_LEVEL) ? (
                         <button
                           type="button"
@@ -3846,7 +3799,7 @@ export default function EliminatorRun() {
                         Garage
                       </button>
 
-                      {!user && !guestLimitReached && currentLevel < GUEST_MAX_LEVEL && (
+                      {!user && currentLevel < GUEST_MAX_LEVEL && (
                         <button
                           type="button"
                           onClick={() => setAuthModalOpen(true)}
@@ -3876,36 +3829,22 @@ export default function EliminatorRun() {
                   <div className="absolute inset-0 bg-[#14161c]/92 backdrop-blur-md flex flex-col items-center justify-center p-5 sm:p-6 text-center text-white">
                     <p className="text-xs font-mono font-bold uppercase tracking-widest text-red-500 mb-1">
                       LV. {String(currentLevel).padStart(2, '0')} · ELIMINATED
-                      {!user ? ` · GUEST ${guestPlays}/${GUEST_MAX_GAMES}` : ''}
                     </p>
                     <h2 className="text-2xl sm:text-3xl font-black uppercase tracking-tight text-white mb-2">
                       Caught By The Zone
                     </h2>
                     <p className="text-xs sm:text-sm text-neutral-400 max-w-xs mb-5 sm:mb-6">
-                      {guestLimitReached
-                        ? `You've used all ${GUEST_MAX_GAMES} free guest games. Sign in or register to continue playing and unlock all ${TOTAL_LEVELS} levels!`
-                        : 'Draft behind rivals to charge Nitro, or stay inside EMP shields & hit Boost Pads to stay ahead.'}
+                      Draft behind rivals to charge Nitro, or stay inside EMP shields & hit Boost Pads to stay ahead.
                     </p>
                     <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
-                      {guestLimitReached ? (
-                        <button
-                          type="button"
-                          onClick={() => setAuthModalOpen(true)}
-                          className="inline-flex items-center gap-2 px-6 sm:px-7 py-3 rounded-full bg-emerald-500 text-neutral-950 text-xs font-bold uppercase tracking-wider hover:bg-emerald-400 transition-colors"
-                        >
-                          <UserPlus className="w-4 h-4" />
-                          Register / Sign In
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => startRace(currentLevel)}
-                          className="inline-flex items-center gap-2 px-6 sm:px-7 py-3 rounded-full bg-white text-neutral-950 text-xs font-bold uppercase tracking-wider hover:bg-neutral-200 transition-colors"
-                        >
-                          <RotateCcw className="w-4 h-4" />
-                          Try Again{!user ? ` (${guestRemainingGames} Left)` : ''}
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => startRace(currentLevel)}
+                        className="inline-flex items-center gap-2 px-6 sm:px-7 py-3 rounded-full bg-white text-neutral-950 text-xs font-bold uppercase tracking-wider hover:bg-neutral-200 transition-colors"
+                      >
+                        <RotateCcw className="w-4 h-4" />
+                        Try Again
+                      </button>
                       <button
                         type="button"
                         onClick={returnToGarage}
@@ -3975,7 +3914,7 @@ export default function EliminatorRun() {
                 <span className="text-xs font-mono font-bold tabular-nums text-neutral-900 dark:text-white">
                   {user
                     ? `${paddockWins}/${TOTAL_LEVELS} Cleared`
-                    : `Guest: ${guestPlays}/${GUEST_MAX_GAMES} Games`}
+                    : `Guest · LV 1–${GUEST_MAX_LEVEL}`}
                 </span>
               </div>
 
@@ -4139,7 +4078,7 @@ export default function EliminatorRun() {
                   onClick={() => setAuthModalOpen(true)}
                   className="mt-4 w-full py-2.5 rounded-full bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-xs font-bold uppercase tracking-wider hover:bg-neutral-800 dark:hover:bg-neutral-200 transition-colors"
                 >
-                  Register / Sign In To Unlock All {TOTAL_LEVELS} Levels
+                  Register / Sign In To Unlock Level 6–{TOTAL_LEVELS}
                 </button>
               )}
 
@@ -4346,7 +4285,7 @@ export default function EliminatorRun() {
         </div>
       </div>
 
-      {/* GUEST LIMIT / POST-GAME POPUP MODAL */}
+      {/* GUEST LEVEL 6+ LOGIN POPUP MODAL */}
       {guestPopupOpen && !user && (
         <div
           className="fixed inset-0 z-[80] bg-black/65 backdrop-blur-sm flex items-center justify-center p-4"
@@ -4366,27 +4305,17 @@ export default function EliminatorRun() {
             </button>
 
             <div className="w-12 h-12 rounded-full bg-neutral-100 dark:bg-neutral-900 flex items-center justify-center mb-4">
-              {guestLimitReached ? (
-                <Lock className="w-6 h-6 text-amber-500" />
-              ) : (
-                <Gift className="w-6 h-6 text-neutral-900 dark:text-white" />
-              )}
+              <Lock className="w-6 h-6 text-amber-500" />
             </div>
 
             <p className="text-[11px] font-mono font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400 mb-1">
-              {guestLimitReached
-                ? `Guest Limit Reached (${guestPlays}/${GUEST_MAX_GAMES} Games)`
-                : 'Eliminator Run Rewards'}
+              Levels {GUEST_MAX_LEVEL + 1}–{TOTAL_LEVELS} Locked
             </p>
             <h3 className="text-2xl font-black uppercase tracking-tight text-neutral-900 dark:text-white mb-2">
-              {guestLimitReached
-                ? 'Sign In Or Register To Keep Playing'
-                : 'Save Your Wins & Earn Gifts'}
+              Sign In Or Register To Continue
             </h3>
             <p className="text-sm text-neutral-600 dark:text-neutral-400 leading-relaxed mb-4">
-              {guestLimitReached
-                ? `Guest players can play up to ${GUEST_MAX_GAMES} free games (Levels 1–${GUEST_MAX_LEVEL}). Register or sign in now to play Game ${guestPlays + 1}+, unlock Levels 6–${TOTAL_LEVELS} & all 20 cars, and claim rewards:`
-                : `Register or sign in to save your level progress across devices, unlock all 20 cars & ${TOTAL_LEVELS} levels, and claim rewards with your next purchase:`}
+              Levels 1–{GUEST_MAX_LEVEL} are available without an account. Sign in or register to unlock Levels {GUEST_MAX_LEVEL + 1}–{TOTAL_LEVELS}, all 20 cars, save your progress across devices, and claim rewards with your next purchase:
             </p>
 
             <div className="rounded-xl bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-3.5 space-y-2 mb-6 text-xs">
@@ -4433,7 +4362,7 @@ export default function EliminatorRun() {
                 onClick={() => setGuestPopupOpen(false)}
                 className="w-full py-3 rounded-full bg-neutral-100 dark:bg-neutral-900 text-neutral-600 dark:text-neutral-400 text-xs font-bold uppercase tracking-wider hover:text-neutral-900 dark:hover:text-white transition-colors"
               >
-                {guestLimitReached ? 'Close' : 'Continue as Guest'}
+                Continue as Guest
               </button>
             </div>
           </div>
