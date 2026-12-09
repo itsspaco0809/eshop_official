@@ -13,6 +13,7 @@ const ALLOWED_PATHS = new Set([
 const MARQUEE_ITEMS = [
   '✈️ FREE WORLDWIDE SHIPPING ON ORDERS $99+ (OR EQUIVALENT)',
   '🧱 BUY ANY 2 KITS & GET A FREE RANDOM POLYBAG!',
+  '🎄 HOLIDAY BUILD SALE: BUY 2 INSTRUCTIONS, GET 1 FREE — INSTANT PDF + BRICKLINK PARTS LIST ⚡'
 ];
 
 export function shouldShowMarquee(routePath: string): boolean {
