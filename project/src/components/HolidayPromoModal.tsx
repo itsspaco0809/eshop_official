@@ -3,12 +3,13 @@ import { X } from 'lucide-react';
 import { useRouter } from '@/lib/router';
 import { isHolidayB2G1Active } from '@/lib/cart';
 import { globalLenis } from '@/lib/lenis';
+import { supabase } from '@/lib/supabase';
 
 const SESSION_STORAGE_KEY = 'lcp_holiday_b2g1_popup_seen';
 const DELAY_AFTER_INTRO_MS = 3000;
 
-// 可換成你任何一張產品實物相或渲染圖 URL（留空會自動用預設暗黑 LCP 樣式）
-const PROMO_IMAGE_URL = '';
+// 如果想指定固定某兩張圖，可以貼 URL 入嚟；留空會自動由 Supabase 抽 2 張 Instruction 產品圖
+const CUSTOM_CARD_IMAGES: [string, string] | null = null;
 
 const BLOCKED_PATH_PREFIXES = ['/checkout', '/admin', '/order-history'];
 
@@ -17,10 +18,92 @@ function isAllowedPath(routePath: string): boolean {
   return !BLOCKED_PATH_PREFIXES.some((prefix) => clean.startsWith(prefix));
 }
 
+function PdfBadgeIcon({ className = 'w-7 h-7' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 64 64" fill="none" className={className} aria-label="PDF">
+      <path
+        d="M14 6C10.6863 6 8 8.68629 8 12V52C8 55.3137 10.6863 58 14 58H50C53.3137 58 56 55.3137 56 52V22L40 6H14Z"
+        fill="#E5252A"
+      />
+      <path d="M40 6V22H56L40 6Z" fill="#F27275" />
+      <text
+        x="32"
+        y="45"
+        textAnchor="middle"
+        fill="#FFFFFF"
+        fontSize="16"
+        fontWeight="800"
+        fontFamily="system-ui, -apple-system, sans-serif"
+        letterSpacing="0.5"
+      >
+        PDF
+      </text>
+    </svg>
+  );
+}
+
+function XmlBadgeIcon({ className = 'w-7 h-7' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 64 64" fill="none" className={className} aria-label="XML">
+      <path
+        d="M20 6C16.6863 6 14 8.68629 14 12V52C14 55.3137 16.6863 58 20 58H52C55.3137 58 58 55.3137 58 52V22L42 6H20Z"
+        fill="#FFA71A"
+      />
+      <path d="M42 6V22H58L42 6Z" fill="#C97F0D" />
+      <rect x="4" y="27" width="44" height="19" rx="4" fill="#C97F0D" />
+      <text
+        x="26"
+        y="41.5"
+        textAnchor="middle"
+        fill="#FFFFFF"
+        fontSize="13.5"
+        fontWeight="800"
+        fontFamily="system-ui, -apple-system, sans-serif"
+        letterSpacing="0.5"
+      >
+        XML
+      </text>
+    </svg>
+  );
+}
+
 export default function HolidayPromoModal() {
   const { path, navigate } = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
+  const [cardImages, setCardImages] = useState<string[]>(
+    CUSTOM_CARD_IMAGES ? [...CUSTOM_CARD_IMAGES] : []
+  );
+
+  // Auto-fetch 2 instruction product thumbnails for the floating cards
+  useEffect(() => {
+    if (CUSTOM_CARD_IMAGES || !isHolidayB2G1Active()) return;
+
+    let mounted = true;
+    const loadInstructionImages = async () => {
+      const { data } = await supabase
+        .from('products')
+        .select('image_url')
+        .ilike('section', '%instruction%')
+        .not('image_url', 'is', null)
+        .order('rating', { ascending: false })
+        .limit(4);
+
+      if (!mounted || !data) return;
+      const urls = data
+        .map((p) => p.image_url)
+        .filter((u): u is string => Boolean(u));
+
+      if (urls.length > 0) {
+        setCardImages(urls.slice(0, 2));
+      }
+    };
+
+    void loadInstructionImages();
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const closeModal = useCallback(() => {
     setIsAnimating(false);
@@ -120,6 +203,9 @@ export default function HolidayPromoModal() {
 
   if (!isOpen) return null;
 
+  const frontImage = cardImages[0] || '';
+  const backImage = cardImages[1] || cardImages[0] || '';
+
   return (
     <div
       className={`fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 transition-opacity duration-250 ${
@@ -129,6 +215,26 @@ export default function HolidayPromoModal() {
       aria-modal="true"
       aria-labelledby="holiday-promo-title"
     >
+      <style>{`
+        @keyframes lcp-card-float-front {
+          0%, 100% { transform: translate(16px, 8px) rotate(4deg); }
+          50% { transform: translate(16px, 0px) rotate(4deg); }
+        }
+        @keyframes lcp-card-float-back {
+          0%, 100% { transform: translate(-28px, -6px) rotate(-11deg); }
+          50% { transform: translate(-28px, -13px) rotate(-11deg); }
+        }
+        .lcp-float-front {
+          animation: lcp-card-float-front 4.5s ease-in-out infinite;
+        }
+        .lcp-float-back {
+          animation: lcp-card-float-back 5.2s ease-in-out infinite;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .lcp-float-front, .lcp-float-back { animation: none; }
+        }
+      `}</style>
+
       {/* Backdrop */}
       <div
         className="absolute inset-0 bg-black/75 backdrop-blur-sm"
@@ -136,9 +242,9 @@ export default function HolidayPromoModal() {
         aria-hidden="true"
       />
 
-      {/* Modal Card */}
+      {/* Modal Card (no red border / no red shadow) */}
       <div
-        className={`relative w-full max-w-[760px] rounded-2xl overflow-hidden bg-[#0a0a0a] border border-red-500/35 shadow-[0_0_60px_rgba(220,38,38,0.22)] grid grid-cols-1 md:grid-cols-2 transition-all duration-300 ${
+        className={`relative w-full max-w-[760px] rounded-2xl overflow-hidden bg-[#0a0a0a] grid grid-cols-1 md:grid-cols-2 transition-all duration-300 ${
           isAnimating
             ? 'opacity-100 scale-100 translate-y-0'
             : 'opacity-0 scale-95 translate-y-4'
@@ -154,46 +260,40 @@ export default function HolidayPromoModal() {
           <X className="w-4 h-4" />
         </button>
 
-        {/* Left Visual Panel */}
-        <div className="relative min-h-[190px] md:min-h-[420px] bg-neutral-950 overflow-hidden flex items-center justify-center">
-          {PROMO_IMAGE_URL ? (
-            <>
-              <img
-                src={PROMO_IMAGE_URL}
-                alt="LCP Works Holiday Build Sale"
-                className="absolute inset-0 w-full h-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/40" />
-            </>
-          ) : (
-            <>
-              <div
-                className="absolute inset-0 opacity-25"
-                style={{
-                  backgroundImage:
-                    'radial-gradient(circle at 50% 45%, rgba(220,38,38,0.45), transparent 65%), linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px)',
-                  backgroundSize: '100% 100%, 28px 28px, 28px 28px',
-                }}
-              />
-              <img
-                src="/LCP_logo_trans.png"
-                alt="LCP.works"
-                className="relative z-10 w-36 md:w-44 opacity-90 drop-shadow-[0_10px_30px_rgba(220,38,38,0.35)] translate-y-6 md:translate-y-8"
-              />
-            </>
-          )}
+        {/* Left Visual Panel: Floating Stacked Cards + PDF & XML Logos */}
+        <div className="relative min-h-[250px] md:min-h-[410px] bg-[#0d0d0d] overflow-hidden flex items-center justify-center p-8">
+          <div className="relative w-44 h-56 sm:w-48 sm:h-60 flex items-center justify-center">
+            {/* Back Floating Card */}
+            <div className="lcp-float-back absolute inset-0 rounded-2xl bg-white shadow-xl overflow-hidden flex items-center justify-center p-2">
+              {backImage ? (
+                <img
+                  src={backImage}
+                  alt="LCP Works Instruction Build"
+                  className="w-full h-full object-contain"
+                />
+              ) : (
+                <div className="w-full h-full bg-neutral-100 rounded-xl" />
+              )}
+            </div>
 
-          {/* Tilted Red Sale Ribbon */}
-          <div className="absolute top-7 md:top-16 -left-8 -right-8 z-20 -rotate-6 bg-red-600 text-white py-2 shadow-lg border-y border-red-400/40 overflow-hidden">
-            <div className="whitespace-nowrap text-[11px] font-black uppercase tracking-[0.18em] text-center">
-              HOLIDAY SALE • BUY 2 GET 1 FREE • INSTANT PDF • HOLIDAY SALE
+            {/* Front Floating Card */}
+            <div className="lcp-float-front absolute inset-0 rounded-2xl bg-white shadow-2xl overflow-hidden flex items-center justify-center p-2">
+              {frontImage ? (
+                <img
+                  src={frontImage}
+                  alt="LCP Works Featured Instruction"
+                  className="w-full h-full object-contain"
+                />
+              ) : (
+                <div className="w-full h-full bg-neutral-100 rounded-xl" />
+              )}
             </div>
           </div>
 
-          <div className="hidden md:block absolute bottom-4 left-4 right-4 z-20">
-            <p className="text-[11px] font-mono uppercase tracking-widest text-neutral-400">
-              LCP.WORKS // DIGITAL GARAGE
-            </p>
+          {/* Aesthetic PDF + XML Badges at Bottom Right of Container */}
+          <div className="absolute bottom-3.5 right-3.5 z-20 flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white/[0.06] backdrop-blur-md border border-white/10 shadow-lg">
+            <PdfBadgeIcon className="w-6 h-6 drop-shadow-sm" />
+            <XmlBadgeIcon className="w-6 h-6 drop-shadow-sm" />
           </div>
         </div>
 
@@ -213,23 +313,10 @@ export default function HolidayPromoModal() {
             Buy 2, Get 1 Free
           </h2>
 
-          <p className="text-sm text-neutral-400 leading-relaxed mb-5">
+          <p className="text-sm text-neutral-400 leading-relaxed mb-7">
             Instant PDF download + BrickLink XML parts list. Discount applies automatically at checkout until{' '}
-            <span className="text-white font-semibold">Dec 31</span>.
+            <span className="text-white font-semibold">Dec 31, 2026</span>.
           </p>
-
-          {/* Feature Pills */}
-          <div className="flex flex-wrap gap-2 mb-6">
-            <span className="px-3 py-1 rounded-full border border-white/15 bg-white/[0.03] text-[11px] font-medium text-neutral-200">
-              Buy 2 → 1 Free
-            </span>
-            <span className="px-3 py-1 rounded-full border border-white/15 bg-white/[0.03] text-[11px] font-medium text-neutral-200">
-              Instant PDF
-            </span>
-            <span className="px-3 py-1 rounded-full border border-white/15 bg-white/[0.03] text-[11px] font-medium text-neutral-200">
-              BrickLink XML
-            </span>
-          </div>
 
           {/* Primary CTA Button */}
           <button
