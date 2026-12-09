@@ -35,7 +35,7 @@ import {
   type Product,
 } from '@/lib/supabase';
 
-import { useCart } from '@/lib/cart';
+import { useCart, isHolidayB2G1Active } from '@/lib/cart';
 import { useCurrency } from '@/lib/currency';
 import {
   Link,
@@ -172,28 +172,8 @@ export default function ProductDetail({
   const [activeFeatureIndex, setActiveFeatureIndex] =
     useState(0);
 
-  /*
-   * =========================================================
-   * PRODUCT READY
-   * =========================================================
-   */
-
   const [isReady, setIsReady] =
     useState(false);
-
-  /*
-   * =========================================================
-   * ANIMATION STATE
-   * =========================================================
-   *
-   * IMPORTANT:
-   *
-   * main animation and background animations
-   * are completely separated.
-   *
-   * Background products will NEVER restart
-   * the main ProductDetail animation.
-   */
 
   const mainAnimationDoneRef =
     useRef(false);
@@ -222,12 +202,6 @@ export default function ProductDetail({
       ? product.stock_quantity
       : 50;
 
-  /*
-   * =========================================================
-   * VISITED FLAG
-   * =========================================================
-   */
-
   const handleSetVisitedFlag =
     () => {
       sessionStorage.setItem(
@@ -235,12 +209,6 @@ export default function ProductDetail({
         'true'
       );
     };
-
-  /*
-   * =========================================================
-   * TRUST FEATURE MOBILE CAROUSEL
-   * =========================================================
-   */
 
   const handleFeatureScroll = (
     e: React.UIEvent<HTMLDivElement>
@@ -268,12 +236,6 @@ export default function ProductDetail({
       }
     }
   };
-
-  /*
-   * =========================================================
-   * RECENTLY VIEWED
-   * =========================================================
-   */
 
   const updateAndGetRecentIds =
     (
@@ -334,25 +296,11 @@ export default function ProductDetail({
       }
     };
 
-  /*
-   * =========================================================
-   * PRODUCT DATA FETCH
-   * =========================================================
-   */
-
   useEffect(() => {
     let isMounted = true;
 
-    /*
-     * Reset page state
-     */
-
     setLoading(true);
     setIsReady(false);
-
-    /*
-     * Reset animation flags
-     */
 
     mainAnimationDoneRef.current =
       false;
@@ -382,12 +330,6 @@ export default function ProductDetail({
     );
 
     setFeaturedLoading(true);
-
-    /*
-     * =====================================================
-     * MAIN PRODUCT
-     * =====================================================
-     */
 
     const loadProduct =
       async () => {
@@ -430,17 +372,10 @@ export default function ProductDetail({
         const fetchedProduct =
           mainProduct as CustomProduct;
 
-        /*
-         * CRITICAL:
-         *
-         * Commit main product immediately.
-         */
-
         setProduct(
           fetchedProduct
         );
 
-        // KITS EXCLUSIVE has priority over NEW IN.
         const isExclusive = Boolean(
           (fetchedProduct as CustomProduct & { exclusive?: boolean })
             .exclusive
@@ -474,27 +409,12 @@ export default function ProductDetail({
           );
         }
 
-        /*
-         * Main product data ready.
-         */
-
         setLoading(false);
-
-        /*
-         * Background data NEVER blocks
-         * ProductDetail.
-         */
 
         void loadBackgroundData(
           mainProduct
         );
       };
-
-    /*
-     * =====================================================
-     * BACKGROUND DATA
-     * =====================================================
-     */
 
     const loadBackgroundData =
       async (
@@ -552,10 +472,6 @@ export default function ProductDetail({
           return;
         }
 
-        /*
-         * LATEST
-         */
-
         const latestProducts =
           latestResult.data;
 
@@ -597,7 +513,6 @@ export default function ProductDetail({
             .exclusive
         );
 
-        // KITS EXCLUSIVE always takes priority over NEW IN.
         if (mainProductIsExclusive) {
           setBadgeLabel(
             'KITS EXCLUSIVE'
@@ -613,10 +528,6 @@ export default function ProductDetail({
           setBadgeLabel(null);
         }
 
-        /*
-         * FEATURED
-         */
-
         setFeaturedTopRated(
           featuredResult.data ||
             []
@@ -625,10 +536,6 @@ export default function ProductDetail({
         setFeaturedLoading(
           false
         );
-
-        /*
-         * RECENTLY VIEWED
-         */
 
         const targetRecentIds =
           updateAndGetRecentIds(
@@ -689,12 +596,6 @@ export default function ProductDetail({
       isMounted = false;
     };
   }, [slug]);
-
-  /*
-   * =========================================================
-   * CRITICAL IMAGE PRELOAD
-   * =========================================================
-   */
 
   useEffect(() => {
     if (
@@ -797,10 +698,6 @@ export default function ProductDetail({
           )
       );
 
-    /*
-     * Keep loader for at least 350ms.
-     */
-
     const minimumDelay =
       new Promise<void>(
         (resolve) => {
@@ -810,10 +707,6 @@ export default function ProductDetail({
           );
         }
       );
-
-    /*
-     * Never block forever.
-     */
 
     const maximumWait =
       new Promise<void>(
@@ -845,12 +738,6 @@ export default function ProductDetail({
     loading,
   ]);
 
-  /*
-   * =========================================================
-   * GLOBAL PRODUCT LOADING CALLBACK
-   * =========================================================
-   */
-
   useEffect(() => {
     const isPageLoading =
       loading ||
@@ -874,12 +761,6 @@ export default function ProductDetail({
     isReady,
     onLoadingChange,
   ]);
-
-  /*
-   * =========================================================
-   * PRODUCT SCROLL LOCK
-   * =========================================================
-   */
 
   useEffect(() => {
     const shouldLock =
@@ -946,12 +827,6 @@ export default function ProductDetail({
     product,
     isReady,
   ]);
-
-  /*
-   * =========================================================
-   * MAIN PRODUCT GSAP
-   * =========================================================
-   */
 
   useLayoutEffect(() => {
     if (
@@ -1091,12 +966,6 @@ export default function ProductDetail({
     loading,
   ]);
 
-  /*
-   * =========================================================
-   * FEATURED GSAP
-   * =========================================================
-   */
-
   useLayoutEffect(() => {
     if (
       !isReady ||
@@ -1167,12 +1036,6 @@ export default function ProductDetail({
     featuredTopRated.length,
   ]);
 
-  /*
-   * =========================================================
-   * RECENTLY VIEWED GSAP
-   * =========================================================
-   */
-
   useLayoutEffect(() => {
     if (
       !isReady ||
@@ -1241,12 +1104,6 @@ export default function ProductDetail({
     recentlyViewed.length,
   ]);
 
-  /*
-   * =========================================================
-   * ADD TO CART
-   * =========================================================
-   */
-
   const handleAdd = () => {
     if (
       !product ||
@@ -1311,12 +1168,6 @@ export default function ProductDetail({
     }, 2000);
   };
 
-  /*
-   * =========================================================
-   * QUANTITY
-   * =========================================================
-   */
-
   const handleQuantityInputChange =
     (
       e: React.ChangeEvent<HTMLInputElement>
@@ -1362,12 +1213,6 @@ export default function ProductDetail({
         );
       }
     };
-
-  /*
-   * =========================================================
-   * BACK PATH
-   * =========================================================
-   */
 
   const getBackPathAndLabel =
     () => {
@@ -1468,12 +1313,6 @@ export default function ProductDetail({
       };
     };
 
-  /*
-   * =========================================================
-   * LOADING
-   * =========================================================
-   */
-
   if (loading) {
     return (
       <div className="bg-white dark:bg-neutral-950 min-h-screen flex items-center justify-center">
@@ -1481,12 +1320,6 @@ export default function ProductDetail({
       </div>
     );
   }
-
-  /*
-   * =========================================================
-   * NOT FOUND
-   * =========================================================
-   */
 
   if (!product) {
     return (
@@ -1498,19 +1331,19 @@ export default function ProductDetail({
         />
 
         <div className="bg-white dark:bg-neutral-950 min-h-screen flex flex-col justify-center items-center gap-4 py-20">
-        <p className="text-neutral-900 dark:text-white text-xl font-semibold">
-          Product not found
-        </p>
+          <p className="text-neutral-900 dark:text-white text-xl font-semibold">
+            Product not found
+          </p>
 
-        <Link
-          to="/store"
-          onClick={
-            handleSetVisitedFlag
-          }
-          className="text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white transition-colors"
-        >
-          Back to store
-        </Link>
+          <Link
+            to="/store"
+            onClick={
+              handleSetVisitedFlag
+            }
+            className="text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white transition-colors"
+          >
+            Back to store
+          </Link>
         </div>
       </>
     );
@@ -1561,12 +1394,6 @@ export default function ProductDetail({
     />
   );
 
-  /*
-   * =========================================================
-   * CRITICAL IMAGE LOADING
-   * =========================================================
-   */
-
   if (!isReady) {
     return (
       <div className="bg-white dark:bg-neutral-950 min-h-screen flex items-center justify-center">
@@ -1574,12 +1401,6 @@ export default function ProductDetail({
       </div>
     );
   }
-
-  /*
-   * =========================================================
-   * PRODUCT TYPE
-   * =========================================================
-   */
 
   const section = (
     product.section ||
@@ -1629,12 +1450,6 @@ export default function ProductDetail({
         )
     );
 
-  /*
-   * =========================================================
-   * ACTIVE GALLERY
-   * =========================================================
-   */
-
   const activeGallery =
     (() => {
       if (
@@ -1671,12 +1486,6 @@ export default function ProductDetail({
           Boolean(src)
       );
     })();
-
-  /*
-   * =========================================================
-   * GALLERY SCROLL
-   * =========================================================
-   */
 
   const scrollToImage = (
     index: number
@@ -1737,12 +1546,6 @@ export default function ProductDetail({
       }
     };
 
-  /*
-   * =========================================================
-   * COLOR
-   * =========================================================
-   */
-
   const handleColorChange =
     (
       colorObj: ColorOption
@@ -1776,952 +1579,1049 @@ export default function ProductDetail({
   const backInfo =
     getBackPathAndLabel();
 
-  /*
-   * =========================================================
-   * MAIN RENDER
-   * =========================================================
-   */
-
   return (
     <>
       {productSEO}
 
       <div
         ref={containerRef}
-      className="bg-white dark:bg-neutral-950 min-h-screen select-none [-webkit-tap-highlight-color:transparent]"
-    >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-20 md:pt-28 w-full">
+        className="bg-white dark:bg-neutral-950 min-h-screen select-none [-webkit-tap-highlight-color:transparent]"
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-24 pb-20 md:pt-28 w-full">
 
-        {/* BACK */}
-
-        <div className="animate-section-item opacity-0 translate-y-6 will-change-transform">
-          <Link
-            to={
-              backInfo.path
-            }
-            onClick={
-              handleSetVisitedFlag
-            }
-            className="inline-flex items-center gap-2 text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white transition-colors mb-6 text-sm touch-manipulation active:opacity-70"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            {
-              backInfo.label
-            }
-          </Link>
-        </div>
-
-        {/* MAIN GRID */}
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12">
-
-          {/* GALLERY */}
+          {/* BACK */}
 
           <div className="animate-section-item opacity-0 translate-y-6 will-change-transform">
-            <div className="relative">
+            <Link
+              to={
+                backInfo.path
+              }
+              onClick={
+                handleSetVisitedFlag
+              }
+              className="inline-flex items-center gap-2 text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white transition-colors mb-6 text-sm touch-manipulation active:opacity-70"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              {
+                backInfo.label
+              }
+            </Link>
+          </div>
 
-              {badgeLabel && (
-                <div className="absolute top-4 left-4 z-20 pointer-events-none">
-                  <span
-                    className={`px-3 py-1.5 text-xs font-black uppercase tracking-wider rounded-full shadow-xl inline-block ${badgeLabel === 'KITS EXCLUSIVE' ? 'text-white' : 'text-neutral-950'}`}
-                    style={{
-                      backgroundColor:
-                        badgeLabel === 'KITS EXCLUSIVE'
-                          ? '#007AFF'
-                          : '#D2FF00',
-                    }}
-                  >
-                    {badgeLabel}
-                  </span>
-                </div>
-              )}
+          {/* MAIN GRID */}
 
-              <div
-                ref={
-                  galleryRef
-                }
-                onScroll={
-                  handleScroll
-                }
-                className="relative rounded-2xl overflow-hidden aspect-square bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 mb-4 flex snap-x snap-mandatory overflow-x-auto scroll-smooth touch-pan-x touch-pan-y [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
-              >
-                {activeGallery.map(
-                  (
-                    img,
-                    i
-                  ) => (
-                    <div
-                      key={`${selectedColor?.name || 'default'}-${i}`}
-                      className="relative w-full h-full flex-shrink-0 snap-center"
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12">
+
+            {/* GALLERY */}
+
+            <div className="animate-section-item opacity-0 translate-y-6 will-change-transform">
+              <div className="relative">
+
+                {badgeLabel && (
+                  <div className="absolute top-4 left-4 z-20 pointer-events-none">
+                    <span
+                      className={`px-3 py-1.5 text-xs font-black uppercase tracking-wider rounded-full shadow-xl inline-block ${badgeLabel === 'KITS EXCLUSIVE' ? 'text-white' : 'text-neutral-950'}`}
+                      style={{
+                        backgroundColor:
+                          badgeLabel === 'KITS EXCLUSIVE'
+                            ? '#007AFF'
+                            : '#D2FF00',
+                      }}
                     >
-                      <img
-                        src={img}
-                        alt={
-                          i ===
-                          0
-                            ? product.name
-                            : `${product.name} ${i + 1}`
-                        }
-                        className="w-full h-full object-cover pointer-events-none select-none"
-                        loading={
-                          i ===
-                          0
-                            ? 'eager'
-                            : 'lazy'
-                        }
-                        draggable={
-                          false
-                        }
-                      />
-                    </div>
-                  )
+                      {badgeLabel}
+                    </span>
+                  </div>
                 )}
-              </div>
 
-              {activeGallery.length >
-                1 && (
-                <>
-                  <button
-                    onClick={() =>
-                      scrollToImage(
-                        Math.max(
-                          0,
-                          activeImage -
-                            1
-                        )
-                      )
-                    }
-                    disabled={
-                      activeImage ===
-                      0
-                    }
-                    className="hidden md:flex absolute left-3 top-1/2 -translate-y-1/2 z-10 w-9 h-9 sm:w-10 sm:h-10 items-center justify-center rounded-full bg-white/70 dark:bg-neutral-950/70 backdrop-blur-sm text-neutral-900 dark:text-white border border-neutral-300 dark:border-neutral-700 touch-manipulation active:scale-90 transition-all disabled:opacity-30 disabled:cursor-default"
-                    aria-label="Previous image"
-                  >
-                    <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6" />
-                  </button>
-
-                  <button
-                    onClick={() =>
-                      scrollToImage(
-                        Math.min(
-                          activeGallery.length -
-                            1,
-                          activeImage +
-                            1
-                        )
-                      )
-                    }
-                    disabled={
-                      activeImage ===
-                      activeGallery.length -
-                        1
-                    }
-                    className="hidden md:flex absolute right-3 top-1/2 -translate-y-1/2 z-10 w-9 h-9 sm:w-10 sm:h-10 items-center justify-center rounded-full bg-white/70 dark:bg-neutral-950/70 backdrop-blur-sm text-neutral-900 dark:text-white border border-neutral-300 dark:border-neutral-700 touch-manipulation active:scale-90 transition-all disabled:opacity-30 disabled:cursor-default"
-                    aria-label="Next image"
-                  >
-                    <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6" />
-                  </button>
-                </>
-              )}
-
-              {activeGallery.length >
-                1 && (
-                <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5 pointer-events-none z-10">
+                <div
+                  ref={
+                    galleryRef
+                  }
+                  onScroll={
+                    handleScroll
+                  }
+                  className="relative rounded-2xl overflow-hidden aspect-square bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 mb-4 flex snap-x snap-mandatory overflow-x-auto scroll-smooth touch-pan-x touch-pan-y [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+                >
                   {activeGallery.map(
                     (
-                      _,
+                      img,
                       i
                     ) => (
-                      <span
-                        key={i}
-                        className={`h-1.5 rounded-full transition-all duration-300 ${
-                          activeImage ===
-                          i
-                            ? 'w-6 bg-neutral-900 dark:bg-black/80'
-                            : 'w-1.5 bg-neutral-400 dark:bg-black/40'
-                        }`}
-                      />
+                      <div
+                        key={`${selectedColor?.name || 'default'}-${i}`}
+                        className="relative w-full h-full flex-shrink-0 snap-center"
+                      >
+                        <img
+                          src={img}
+                          alt={
+                            i ===
+                            0
+                              ? product.name
+                              : `${product.name} ${i + 1}`
+                          }
+                          className="w-full h-full object-cover pointer-events-none select-none"
+                          loading={
+                            i ===
+                            0
+                              ? 'eager'
+                              : 'lazy'
+                          }
+                          draggable={
+                            false
+                          }
+                        />
+                      </div>
                     )
                   )}
                 </div>
-              )}
-            </div>
-          </div>
 
-          {/* DETAILS */}
-
-          <div
-            ref={
-              detailsRef
-            }
-            className="flex flex-col"
-          >
-
-            {/* Rating */}
-
-            <div className="animate-detail-item opacity-0 translate-y-5 will-change-transform flex items-center gap-3 mb-2">
-              <StarRating
-                rating={
-                  product.rating
-                }
-                size="w-4 h-4"
-              />
-
-              <span className="text-neutral-600 dark:text-neutral-400 text-sm">
-                {product.rating >=
-                0
-                  ? `${Number(
-                      product.rating
-                    ).toFixed(
-                      1
-                    )} rating`
-                  : 'No rating'}
-              </span>
-            </div>
-
-            {/* Title */}
-
-            <h1 className="animate-detail-item opacity-0 translate-y-5 will-change-transform text-2xl sm:text-4xl font-bold text-neutral-900 dark:text-white tracking-tight">
-              {
-                product.name
-              }
-            </h1>
-
-            {/* Price */}
-
-            <p className="animate-detail-item opacity-0 translate-y-5 will-change-transform text-xl text-neutral-900 dark:text-white mt-3 font-semibold">
-              {formatPrice(
-                product.price
-              )}
-            </p>
-
-            {/* COLORS */}
-
-            {product.colors &&
-              product.colors.length >
-                0 && (
-                <div className="animate-detail-item opacity-0 translate-y-5 will-change-transform mt-6">
-
-                  <p className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase tracking-wider mb-2.5">
-                    Color:{' '}
-                    <span className="text-neutral-900 dark:text-white capitalize font-bold">
-                      {
-                        selectedColor?.name
+                {activeGallery.length >
+                  1 && (
+                  <>
+                    <button
+                      onClick={() =>
+                        scrollToImage(
+                          Math.max(
+                            0,
+                            activeImage -
+                              1
+                          )
+                        )
                       }
-                    </span>
-                  </p>
+                      disabled={
+                        activeImage ===
+                        0
+                      }
+                      className="hidden md:flex absolute left-3 top-1/2 -translate-y-1/2 z-10 w-9 h-9 sm:w-10 sm:h-10 items-center justify-center rounded-full bg-white/70 dark:bg-neutral-950/70 backdrop-blur-sm text-neutral-900 dark:text-white border border-neutral-300 dark:border-neutral-700 touch-manipulation active:scale-90 transition-all disabled:opacity-30 disabled:cursor-default"
+                      aria-label="Previous image"
+                    >
+                      <ChevronLeft className="w-5 h-5 sm:w-6 sm:h-6" />
+                    </button>
 
-                  <div className="flex items-center gap-2.5">
-                    {product.colors.map(
+                    <button
+                      onClick={() =>
+                        scrollToImage(
+                          Math.min(
+                            activeGallery.length -
+                              1,
+                            activeImage +
+                              1
+                          )
+                        )
+                      }
+                      disabled={
+                        activeImage ===
+                        activeGallery.length -
+                          1
+                      }
+                      className="hidden md:flex absolute right-3 top-1/2 -translate-y-1/2 z-10 w-9 h-9 sm:w-10 sm:h-10 items-center justify-center rounded-full bg-white/70 dark:bg-neutral-950/70 backdrop-blur-sm text-neutral-900 dark:text-white border border-neutral-300 dark:border-neutral-700 touch-manipulation active:scale-90 transition-all disabled:opacity-30 disabled:cursor-default"
+                      aria-label="Next image"
+                    >
+                      <ChevronRight className="w-5 h-5 sm:w-6 sm:h-6" />
+                    </button>
+                  </>
+                )}
+
+                {activeGallery.length >
+                  1 && (
+                  <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5 pointer-events-none z-10">
+                    {activeGallery.map(
                       (
-                        colorObj,
-                        idx
-                      ) => {
-                        const isSelected =
-                          selectedColor?.name ===
-                          colorObj.name;
-
-                        return (
-                          <button
-                            key={
-                              idx
-                            }
-                            type="button"
-                            onClick={() =>
-                              handleColorChange(
-                                colorObj
-                              )
-                            }
-                            title={
-                              colorObj.name
-                            }
-                            className={`relative w-6 h-6 rounded-full transition-all touch-manipulation ${
-                              isSelected
-                                ? 'ring-2 ring-neutral-100 dark:ring-white scale-110'
-                                : 'opacity-80 hover:opacity-100 hover:scale-105'
-                            }`}
-                            style={{
-                              backgroundColor:
-                                colorObj.hex,
-                            }}
-                            aria-label={`Select ${colorObj.name}`}
-                          >
-                            <span className="absolute inset-0 rounded-full border border-black/10 dark:border-white/10 pointer-events-none" />
-                          </button>
-                        );
-                      }
+                        _,
+                        i
+                      ) => (
+                        <span
+                          key={i}
+                          className={`h-1.5 rounded-full transition-all duration-300 ${
+                            activeImage ===
+                            i
+                              ? 'w-6 bg-neutral-900 dark:bg-black/80'
+                              : 'w-1.5 bg-neutral-400 dark:bg-black/40'
+                          }`}
+                        />
+                      )
                     )}
                   </div>
-                </div>
-              )}
+                )}
+              </div>
+            </div>
 
-            {/* QUANTITY */}
+            {/* DETAILS */}
 
-            <div className="animate-detail-item opacity-0 translate-y-5 will-change-transform flex items-stretch gap-4 mt-6 h-11">
+            <div
+              ref={
+                detailsRef
+              }
+              className="flex flex-col"
+            >
 
-              <div className="flex items-center h-full bg-neutral-50 border-neutral-200 dark:bg-neutral-900/50 dark:border-neutral-800 rounded-full border overflow-hidden">
+              {/* Rating */}
 
-                <button
-                  onClick={() =>
-                    setQuantity(
-                      Math.max(
-                        1,
-                        quantity -
-                          1
-                      )
-                    )
+              <div className="animate-detail-item opacity-0 translate-y-5 will-change-transform flex items-center gap-3 mb-2">
+                <StarRating
+                  rating={
+                    product.rating
                   }
-                  disabled={
-                    quantity <=
-                      1 ||
-                    !product.in_stock ||
-                    maxAvailableStock <=
-                      0
-                  }
-                  className="h-full px-3 flex items-center justify-center text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors touch-manipulation"
-                  aria-label="Decrease quantity"
-                >
-                  <Minus className="w-4 h-4" />
-                </button>
-
-                <input
-                  type="number"
-                  min={1}
-                  max={
-                    maxAvailableStock
-                  }
-                  value={
-                    quantity ===
-                    0
-                      ? ''
-                      : quantity
-                  }
-                  onChange={
-                    handleQuantityInputChange
-                  }
-                  onBlur={
-                    handleQuantityInputBlur
-                  }
-                  disabled={
-                    !product.in_stock ||
-                    maxAvailableStock <=
-                      0
-                  }
-                  className="w-10 h-full bg-transparent text-neutral-900 dark:text-white text-sm font-bold text-center focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none disabled:opacity-50"
-                  aria-label="Quantity"
+                  size="w-4 h-4"
                 />
 
-                <button
-                  onClick={() =>
-                    setQuantity(
-                      Math.min(
-                        maxAvailableStock,
-                        quantity +
-                          1
+                <span className="text-neutral-600 dark:text-neutral-400 text-sm">
+                  {product.rating >=
+                  0
+                    ? `${Number(
+                        product.rating
+                      ).toFixed(
+                        1
+                      )} rating`
+                    : 'No rating'}
+                </span>
+              </div>
+
+              {/* Title */}
+
+              <h1 className="animate-detail-item opacity-0 translate-y-5 will-change-transform text-2xl sm:text-4xl font-bold text-neutral-900 dark:text-white tracking-tight">
+                {
+                  product.name
+                }
+              </h1>
+
+              {/* Price */}
+
+              <p className="animate-detail-item opacity-0 translate-y-5 will-change-transform text-xl text-neutral-900 dark:text-white mt-3 font-semibold">
+                {formatPrice(
+                  product.price
+                )}
+              </p>
+
+              {/* COLORS */}
+
+              {product.colors &&
+                product.colors.length >
+                  0 && (
+                  <div className="animate-detail-item opacity-0 translate-y-5 will-change-transform mt-6">
+
+                    <p className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase tracking-wider mb-2.5">
+                      Color:{' '}
+                      <span className="text-neutral-900 dark:text-white capitalize font-bold">
+                        {
+                          selectedColor?.name
+                        }
+                      </span>
+                    </p>
+
+                    <div className="flex items-center gap-2.5">
+                      {product.colors.map(
+                        (
+                          colorObj,
+                          idx
+                        ) => {
+                          const isSelected =
+                            selectedColor?.name ===
+                            colorObj.name;
+
+                          return (
+                            <button
+                              key={
+                                idx
+                              }
+                              type="button"
+                              onClick={() =>
+                                handleColorChange(
+                                  colorObj
+                                )
+                              }
+                              title={
+                                colorObj.name
+                              }
+                              className={`relative w-6 h-6 rounded-full transition-all touch-manipulation ${
+                                isSelected
+                                  ? 'ring-2 ring-neutral-100 dark:ring-white scale-110'
+                                  : 'opacity-80 hover:opacity-100 hover:scale-105'
+                              }`}
+                              style={{
+                                backgroundColor:
+                                  colorObj.hex,
+                              }}
+                              aria-label={`Select ${colorObj.name}`}
+                            >
+                              <span className="absolute inset-0 rounded-full border border-black/10 dark:border-white/10 pointer-events-none" />
+                            </button>
+                          );
+                        }
+                      )}
+                    </div>
+                  </div>
+                )}
+
+              {/* QUANTITY */}
+
+              <div className="animate-detail-item opacity-0 translate-y-5 will-change-transform flex items-stretch gap-4 mt-6 h-11">
+
+                <div className="flex items-center h-full bg-neutral-50 border-neutral-200 dark:bg-neutral-900/50 dark:border-neutral-800 rounded-full border overflow-hidden">
+
+                  <button
+                    onClick={() =>
+                      setQuantity(
+                        Math.max(
+                          1,
+                          quantity -
+                            1
+                        )
                       )
-                    )
+                    }
+                    disabled={
+                      quantity <=
+                        1 ||
+                      !product.in_stock ||
+                      maxAvailableStock <=
+                        0
+                    }
+                    className="h-full px-3 flex items-center justify-center text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors touch-manipulation"
+                    aria-label="Decrease quantity"
+                  >
+                    <Minus className="w-4 h-4" />
+                  </button>
+
+                  <input
+                    type="number"
+                    min={1}
+                    max={
+                      maxAvailableStock
+                    }
+                    value={
+                      quantity ===
+                      0
+                        ? ''
+                        : quantity
+                    }
+                    onChange={
+                      handleQuantityInputChange
+                    }
+                    onBlur={
+                      handleQuantityInputBlur
+                    }
+                    disabled={
+                      !product.in_stock ||
+                      maxAvailableStock <=
+                        0
+                    }
+                    className="w-10 h-full bg-transparent text-neutral-900 dark:text-white text-sm font-bold text-center focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none disabled:opacity-50"
+                    aria-label="Quantity"
+                  />
+
+                  <button
+                    onClick={() =>
+                      setQuantity(
+                        Math.min(
+                          maxAvailableStock,
+                          quantity +
+                            1
+                        )
+                      )
+                    }
+                    disabled={
+                      quantity >=
+                        maxAvailableStock ||
+                      !product.in_stock ||
+                      maxAvailableStock <=
+                        0
+                    }
+                    className="h-full px-3 flex items-center justify-center text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors touch-manipulation"
+                    aria-label="Increase quantity"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <button
+                  onClick={
+                    handleAdd
                   }
                   disabled={
-                    quantity >=
-                      maxAvailableStock ||
                     !product.in_stock ||
                     maxAvailableStock <=
                       0
                   }
-                  className="h-full px-3 flex items-center justify-center text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors touch-manipulation"
-                  aria-label="Increase quantity"
+                  className="flex-1 h-full flex items-center justify-center gap-2 bg-neutral-900 text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-950 dark:hover:bg-neutral-200 font-bold text-sm uppercase tracking-wider rounded-full transition-all touch-manipulation active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  <Plus className="w-4 h-4" />
+                  {added ? (
+                    <>
+                      <Check className="w-4 h-4" />
+                      Added to Cart
+                    </>
+                  ) : (
+                    <>
+                      <Plus className="w-4 h-4" />
+                      Add to Cart
+                    </>
+                  )}
                 </button>
               </div>
 
-              <button
-                onClick={
-                  handleAdd
-                }
-                disabled={
-                  !product.in_stock ||
-                  maxAvailableStock <=
-                    0
-                }
-                className="flex-1 h-full flex items-center justify-center gap-2 bg-neutral-900 text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-950 dark:hover:bg-neutral-200 font-bold text-sm uppercase tracking-wider rounded-full transition-all touch-manipulation active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
+              {/* VIEW CART */}
+
+              {added && (
+                <button
+                  onClick={
+                    openCart
+                  }
+                  className="text-neutral-500 dark:text-neutral-400 text-sm mt-3 hover:text-neutral-900 dark:hover:text-white transition-colors text-center w-full touch-manipulation"
+                >
+                  View cart
+                </button>
+              )}
+
+              {/* INSTRUCTION REASSURANCE BULLETS */}
+
+              {isInstruction && (
+                <div className="animate-detail-item opacity-0 translate-y-5 will-change-transform mt-5 p-4 rounded-xl bg-neutral-50 dark:bg-neutral-900/60 border border-neutral-200 dark:border-neutral-800 space-y-3">
+                  {isHolidayB2G1Active() && (
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 text-[11px] font-bold uppercase tracking-wider">
+                      🎄 Holiday Sale: Buy 2 Get 1 Free · Ends Dec 31
+                    </div>
+                  )}
+
+                  <ul className="space-y-2.5 text-sm text-neutral-700 dark:text-neutral-300">
+                    <li className="flex items-start gap-2.5">
+                      <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                      <span>
+                        <strong className="text-neutral-900 dark:text-white">
+                          Instant Digital Download
+                        </strong>{' '}
+                        (High-res step-by-step PDF)
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                      <span>
+                        <strong className="text-neutral-900 dark:text-white">
+                          Includes BrickLink XML Parts List
+                        </strong>{' '}
+                        (1-click upload to order all bricks easily)
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                      <span>
+                        <strong className="text-neutral-900 dark:text-white">
+                          No shipping wait
+                        </strong>{' '}
+                        — start building this holiday
+                      </span>
+                    </li>
+                  </ul>
+                </div>
+              )}
+
+              {/* PRODUCT META */}
+
+              <div
+                className={`animate-detail-item opacity-0 translate-y-5 will-change-transform grid ${
+                  isInstruction
+                    ? 'grid-cols-2'
+                    : 'grid-cols-3'
+                } gap-2 sm:gap-4 lg:gap-6 mt-6 p-4 min-h-[76px] items-center bg-neutral-50 border-neutral-200 dark:bg-neutral-900/50 dark:border-neutral-800 rounded-xl border`}
               >
-                {added ? (
-                  <>
-                    <Check className="w-4 h-4" />
-                    Added to Cart
-                  </>
-                ) : (
-                  <>
-                    <Plus className="w-4 h-4" />
-                    Add to Cart
-                  </>
+                {!isInstruction && (
+                  <div className="flex flex-col justify-center min-w-0 w-full">
+                    <p className="text-neutral-500 dark:text-neutral-400 text-[10px] uppercase tracking-wider">
+                      Pieces
+                    </p>
+
+                    <p className="text-neutral-900 dark:text-white font-bold text-sm mt-0.5 truncate">
+                      {
+                        product.piece_count
+                      }
+                    </p>
+                  </div>
                 )}
-              </button>
-            </div>
 
-            {/* VIEW CART */}
-
-            {added && (
-              <button
-                onClick={
-                  openCart
-                }
-                className="text-neutral-500 dark:text-neutral-400 text-sm mt-3 hover:text-neutral-900 dark:hover:text-white transition-colors text-center w-full touch-manipulation"
-              >
-                View cart
-              </button>
-            )}
-
-            {/* PRODUCT META */}
-
-            <div
-              className={`animate-detail-item opacity-0 translate-y-5 will-change-transform grid ${
-                isInstruction
-                  ? 'grid-cols-2'
-                  : 'grid-cols-3'
-              } gap-2 sm:gap-4 lg:gap-6 mt-6 p-4 min-h-[76px] items-center bg-neutral-50 border-neutral-200 dark:bg-neutral-900/50 dark:border-neutral-800 rounded-xl border`}
-            >
-              {!isInstruction && (
                 <div className="flex flex-col justify-center min-w-0 w-full">
                   <p className="text-neutral-500 dark:text-neutral-400 text-[10px] uppercase tracking-wider">
-                    Pieces
+                    Theme
                   </p>
 
-                  <p className="text-neutral-900 dark:text-white font-bold text-sm mt-0.5 truncate">
+                  <p className="text-neutral-900 dark:text-white font-bold text-sm mt-0.5 capitalize truncate">
                     {
-                      product.piece_count
+                      product.theme
                     }
                   </p>
                 </div>
-              )}
 
-              <div className="flex flex-col justify-center min-w-0 w-full">
-                <p className="text-neutral-500 dark:text-neutral-400 text-[10px] uppercase tracking-wider">
-                  Theme
-                </p>
+                <div className="flex flex-col justify-center min-w-0 w-full">
+                  <p className="text-neutral-500 dark:text-neutral-400 text-[10px] uppercase tracking-wider">
+                    Stock
+                  </p>
 
-                <p className="text-neutral-900 dark:text-white font-bold text-sm mt-0.5 capitalize truncate">
-                  {
-                    product.theme
-                  }
-                </p>
-              </div>
-
-              <div className="flex flex-col justify-center min-w-0 w-full">
-                <p className="text-neutral-500 dark:text-neutral-400 text-[10px] uppercase tracking-wider">
-                  Stock
-                </p>
-
-                <p
-                  className={`font-bold text-sm mt-0.5 flex items-center gap-1.5 sm:gap-2 ${
-                    !product.in_stock
-                      ? 'text-red-600 dark:text-red-400'
-                      : (product.stock_quantity ?? 0) <= 5
-                        ? 'text-amber-600 dark:text-amber-400'
-                        : 'text-emerald-600 dark:text-emerald-400'
-                  }`}
-                >
-                  <span className="relative flex h-2 w-2 shrink-0">
-                    <span
-                      className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
-                        !product.in_stock
-                          ? 'bg-red-400'
-                          : (product.stock_quantity ?? 0) <= 5
-                            ? 'bg-amber-400'
-                            : 'bg-emerald-400'
-                      }`}
-                    />
-
-                    <span
-                      className={`relative inline-flex rounded-full h-2 w-2 ${
-                        !product.in_stock
-                          ? 'bg-red-500'
-                          : (product.stock_quantity ?? 0) <= 5
-                            ? 'bg-amber-500'
-                            : 'bg-emerald-500'
-                      }`}
-                    />
-                  </span>
-
-                  <span className="truncate">
-                    {!product.in_stock
-                      ? 'Out of Stock'
-                      : (product.stock_quantity ?? 0) <= 5
-                        ? 'Low Stock'
-                        : 'In Stock'}
-                  </span>
-                </p>
-              </div>
-            </div>
-
-            {/* ADD ON */}
-
-            {addOnProduct && (
-              <div className="animate-detail-item opacity-0 translate-y-5 will-change-transform mt-6">
-                <h3 className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase tracking-wider mb-3">
-                  Add On
-                </h3>
-
-                <div
-                  onClick={() =>
-                    setAddOnSelected(
-                      !addOnSelected
-                    )
-                  }
-                  className={`flex items-center justify-between p-4 min-h-[76px] rounded-xl border transition-all cursor-pointer select-none ${
-                    addOnSelected
-                      ? 'bg-neutral-100 border-neutral-900 ring-1 ring-neutral-900/20 dark:bg-neutral-900 dark:border-white/40 dark:ring-white/20'
-                      : 'bg-neutral-50 border-neutral-200 hover:border-neutral-300 dark:bg-neutral-900/50 dark:border-neutral-800 dark:hover:border-neutral-700'
-                  }`}
-                >
-                  <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-11 h-11 rounded-lg bg-neutral-200 dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 overflow-hidden shrink-0">
-                      <img
-                        src={
-                          addOnProduct.image_url
-                        }
-                        alt={
-                          addOnProduct.name
-                        }
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-
-                    <div className="min-w-0">
-                      <p className="text-neutral-900 dark:text-white text-sm font-medium truncate">
-                        {
-                          addOnProduct.name
-                        }
-                      </p>
-
-                      <p className="text-neutral-500 dark:text-neutral-400 text-xs mt-0.5">
-                        {formatPrice(
-                          addOnProduct.price
-                        )}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div
-                    className={`w-5 h-5 rounded-md border flex items-center justify-center transition-colors shrink-0 ${
-                      addOnSelected
-                        ? 'bg-neutral-900 border-neutral-900 text-white dark:bg-white dark:border-white dark:text-neutral-950'
-                        : 'border-neutral-300 bg-neutral-100 dark:border-neutral-600 dark:bg-neutral-800'
+                  <p
+                    className={`font-bold text-sm mt-0.5 flex items-center gap-1.5 sm:gap-2 ${
+                      !product.in_stock
+                        ? 'text-red-600 dark:text-red-400'
+                        : (product.stock_quantity ?? 0) <= 5
+                          ? 'text-amber-600 dark:text-amber-400'
+                          : 'text-emerald-600 dark:text-emerald-400'
                     }`}
                   >
-                    {addOnSelected && (
-                      <Check className="w-3.5 h-3.5 stroke-[3]" />
-                    )}
-                  </div>
+                    <span className="relative flex h-2 w-2 shrink-0">
+                      <span
+                        className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
+                          !product.in_stock
+                            ? 'bg-red-400'
+                            : (product.stock_quantity ?? 0) <= 5
+                              ? 'bg-amber-400'
+                              : 'bg-emerald-400'
+                        }`}
+                      />
+
+                      <span
+                        className={`relative inline-flex rounded-full h-2 w-2 ${
+                          !product.in_stock
+                            ? 'bg-red-500'
+                            : (product.stock_quantity ?? 0) <= 5
+                              ? 'bg-amber-500'
+                              : 'bg-emerald-500'
+                        }`}
+                      />
+                    </span>
+
+                    <span className="truncate">
+                      {!product.in_stock
+                        ? 'Out of Stock'
+                        : (product.stock_quantity ?? 0) <= 5
+                          ? 'Low Stock'
+                          : 'In Stock'}
+                    </span>
+                  </p>
                 </div>
               </div>
-            )}
 
-            {/* ACCORDIONS */}
+              {/* ADD ON */}
 
-            <div className="animate-detail-item opacity-0 translate-y-5 will-change-transform mt-6 border-t border-neutral-200 dark:border-neutral-800">
+              {addOnProduct && (
+                <div className="animate-detail-item opacity-0 translate-y-5 will-change-transform mt-6">
+                  <h3 className="text-xs font-semibold text-neutral-500 dark:text-neutral-400 uppercase tracking-wider mb-3">
+                    Add On
+                  </h3>
 
-              {/* PRODUCT DETAILS */}
-
-              <div className="border-b border-neutral-200 dark:border-neutral-800/60 py-4">
-                <button
-                  onClick={() =>
-                    setDetailsExpanded(
-                      !detailsExpanded
-                    )
-                  }
-                  className="w-full flex items-center justify-between text-left text-neutral-900 dark:text-white font-medium hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors"
-                >
-                  <span>
-                    Product Details
-                  </span>
-
-                  <ChevronDown
-                    className={`w-5 h-5 text-neutral-500 dark:text-neutral-400 transition-transform duration-200 ${
-                      detailsExpanded
-                        ? 'rotate-180'
-                        : ''
+                  <div
+                    onClick={() =>
+                      setAddOnSelected(
+                        !addOnSelected
+                      )
+                    }
+                    className={`flex items-center justify-between p-4 min-h-[76px] rounded-xl border transition-all cursor-pointer select-none ${
+                      addOnSelected
+                        ? 'bg-neutral-100 border-neutral-900 ring-1 ring-neutral-900/20 dark:bg-neutral-900 dark:border-white/40 dark:ring-white/20'
+                        : 'bg-neutral-50 border-neutral-200 hover:border-neutral-300 dark:bg-neutral-900/50 dark:border-neutral-800 dark:hover:border-neutral-700'
                     }`}
-                  />
-                </button>
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="w-11 h-11 rounded-lg bg-neutral-200 dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 overflow-hidden shrink-0">
+                        <img
+                          src={
+                            addOnProduct.image_url
+                          }
+                          alt={
+                            addOnProduct.name
+                          }
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
 
-                {detailsExpanded && (
-                  <div className="mt-4 text-sm text-neutral-600 dark:text-neutral-400 space-y-5 leading-relaxed">
-                    <p>
-                      {
-                        product.description
-                      }
-                    </p>
+                      <div className="min-w-0">
+                        <p className="text-neutral-900 dark:text-white text-sm font-medium truncate">
+                          {
+                            addOnProduct.name
+                          }
+                        </p>
 
-                    {isDigital ? (
-                      <div className="p-4 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center gap-3">
-                        <Download className="w-5 h-5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
-
-                        <p className="text-blue-700 dark:text-blue-400 text-sm font-medium">
-                          Digital download:{' '}
-                          <span className="font-semibold text-blue-800 dark:text-blue-300">
-                            Downloads will be available immediately in the order history after checkout
-                          </span>
+                        <p className="text-neutral-500 dark:text-neutral-400 text-xs mt-0.5">
+                          {formatPrice(
+                            addOnProduct.price
+                          )}
                         </p>
                       </div>
-                    ) : (
-                      <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 space-y-3">
-                        <div className="flex items-center gap-2">
-                          <PackageCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                    </div>
 
-                          <h3 className="text-emerald-700 dark:text-emerald-400 font-semibold text-sm uppercase tracking-wider">
-                            What's Included:
-                          </h3>
-                        </div>
-
-                        <ul className="text-neutral-700 dark:text-neutral-300 text-sm space-y-1.5 pl-7 list-disc">
-                          <li>
-                            Building Pieces
-                          </li>
-                          <li>
-                            Exclusive Custom Graphics Postcard
-                          </li>
-                          <li>
-                            Exclusive Custom Sticker Sheet
-                          </li>
-                          <li>
-                            Digital Instructions
-                          </li>
-                        </ul>
-                      </div>
-                    )}
+                    <div
+                      className={`w-5 h-5 rounded-md border flex items-center justify-center transition-colors shrink-0 ${
+                        addOnSelected
+                          ? 'bg-neutral-900 border-neutral-900 text-white dark:bg-white dark:border-white dark:text-neutral-950'
+                          : 'border-neutral-300 bg-neutral-100 dark:border-neutral-600 dark:bg-neutral-800'
+                      }`}
+                    >
+                      {addOnSelected && (
+                        <Check className="w-3.5 h-3.5 stroke-[3]" />
+                      )}
+                    </div>
                   </div>
-                )}
-              </div>
+                </div>
+              )}
 
-              {/* SHIPPING */}
+              {/* ACCORDIONS */}
 
-              <div className="border-b border-neutral-200 dark:border-neutral-800/60 py-4">
-                <button
-                  onClick={() =>
-                    setShippingExpanded(
-                      !shippingExpanded
-                    )
-                  }
-                  className="w-full flex items-center justify-between text-left text-neutral-900 dark:text-white font-medium hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors"
-                >
-                  <span>
-                    Shipping &amp; Returns
-                  </span>
+              <div className="animate-detail-item opacity-0 translate-y-5 will-change-transform mt-6 border-t border-neutral-200 dark:border-neutral-800">
 
-                  <ChevronDown
-                    className={`w-5 h-5 text-neutral-500 dark:text-neutral-400 transition-transform duration-200 ${
-                      shippingExpanded
-                        ? 'rotate-180'
-                        : ''
-                    }`}
-                  />
-                </button>
+                {/* PRODUCT DETAILS */}
 
-                {shippingExpanded && (
-                  <div className="mt-4 text-sm text-neutral-600 dark:text-neutral-400 space-y-6 leading-relaxed">
+                <div className="border-b border-neutral-200 dark:border-neutral-800/60 py-4">
+                  <button
+                    onClick={() =>
+                      setDetailsExpanded(
+                        !detailsExpanded
+                      )
+                    }
+                    className="w-full flex items-center justify-between text-left text-neutral-900 dark:text-white font-medium hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors"
+                  >
+                    <span>
+                      Product Details
+                    </span>
 
-                    {/* SHIPPING */}
+                    <ChevronDown
+                      className={`w-5 h-5 text-neutral-500 dark:text-neutral-400 transition-transform duration-200 ${
+                        detailsExpanded
+                          ? 'rotate-180'
+                          : ''
+                      }`}
+                    />
+                  </button>
 
-                    <div className="space-y-4">
-                      <h4 className="font-bold text-neutral-900 dark:text-white text-base">
-                        Shipping
-                      </h4>
-
+                  {detailsExpanded && (
+                    <div className="mt-4 text-sm text-neutral-600 dark:text-neutral-400 space-y-5 leading-relaxed">
                       <p>
-                        LCP.works is a{' '}
-                        <strong className="text-neutral-900 dark:text-white">
-                          Hong Kong-based brand
-                        </strong>
-                        , and all orders are shipped directly from Hong Kong.
+                        {
+                          product.description
+                        }
                       </p>
 
-                      <p>
-                        Please allow{' '}
-                        <strong className="text-neutral-900 dark:text-white">
-                          2–3 weeks for us to prepare your order
-                        </strong>{' '}
-                        before it is shipped. Once your order has been prepared, shipping time depends on your destination and the shipping service used.
-                      </p>
+                      {isDigital ? (
+                        <div className="p-4 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center gap-3">
+                          <Download className="w-5 h-5 text-blue-600 dark:text-blue-400 flex-shrink-0" />
 
-                      <p>
-                        For Hong Kong orders, we use{' '}
-                        <strong className="text-neutral-900 dark:text-white">
-                          Hong Kong Post or SF Express
-                        </strong>
-                        .
-                      </p>
-
-                      <p>
-                        For international orders, we use{' '}
-                        <strong className="text-neutral-900 dark:text-white">
-                          SF Express / DHL
-                        </strong>
-                        .
-                      </p>
-
-                      <div className="space-y-3">
-                        <div>
-                          <p className="font-semibold text-neutral-900 dark:text-white">
-                            Hong Kong
+                          <p className="text-blue-700 dark:text-blue-400 text-sm font-medium">
+                            Digital download:{' '}
+                            <span className="font-semibold text-blue-800 dark:text-blue-300">
+                              Downloads will be available immediately in the order history after checkout
+                            </span>
                           </p>
+                        </div>
+                      ) : (
+                        <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 space-y-3">
+                          <div className="flex items-center gap-2">
+                            <PackageCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
 
-                          <ul className="list-disc pl-5 mt-1 space-y-1">
+                            <h3 className="text-emerald-700 dark:text-emerald-400 font-semibold text-sm uppercase tracking-wider">
+                              What's Included:
+                            </h3>
+                          </div>
+
+                          <ul className="text-neutral-700 dark:text-neutral-300 text-sm space-y-1.5 pl-7 list-disc">
                             <li>
-                              Hong Kong Post: 3–7 business days
+                              Building Pieces
                             </li>
                             <li>
-                              SF Express: 2–5 business days
+                              Exclusive Custom Graphics Postcard
+                            </li>
+                            <li>
+                              Exclusive Custom Sticker Sheet
+                            </li>
+                            <li>
+                              Digital Instructions
                             </li>
                           </ul>
                         </div>
-
-                        <div>
-                          <p className="font-semibold text-neutral-900 dark:text-white">
-                            International
-                          </p>
-
-                          <p className="mt-1">
-                            International delivery times vary depending on the destination.
-                          </p>
-                        </div>
-                      </div>
-
-                      <p>
-                        Please note that delivery estimates are provided as a guide and may be affected by customs processing or local delivery conditions.
-                      </p>
-
-                      <p>
-                        <strong className="text-neutral-900 dark:text-white">
-                          Tracking is provided for all orders once your order has shipped.
-                        </strong>{' '}
-                        You will receive your tracking information so you can follow your order&apos;s journey.
-                      </p>
+                      )}
                     </div>
+                  )}
+                </div>
 
-                    {/* RETURNS & EXCHANGES */}
+                {/* SHIPPING */}
 
-                    <div className="pt-2 space-y-5">
-                      <h4 className="font-bold text-neutral-900 dark:text-white text-base">
-                        Returns &amp; Exchanges
-                      </h4>
+                <div className="border-b border-neutral-200 dark:border-neutral-800/60 py-4">
+                  <button
+                    onClick={() =>
+                      setShippingExpanded(
+                        !shippingExpanded
+                      )
+                    }
+                    className="w-full flex items-center justify-between text-left text-neutral-900 dark:text-white font-medium hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors"
+                  >
+                    <span>
+                      Shipping &amp; Returns
+                    </span>
 
-                      {/* EXCHANGES */}
+                    <ChevronDown
+                      className={`w-5 h-5 text-neutral-500 dark:text-neutral-400 transition-transform duration-200 ${
+                        shippingExpanded
+                          ? 'rotate-180'
+                          : ''
+                      }`}
+                    />
+                  </button>
 
-                      <div className="space-y-2">
-                        <h5 className="font-semibold text-neutral-900 dark:text-white">
-                          Exchanges
-                        </h5>
+                  {shippingExpanded && (
+                    <div className="mt-4 text-sm text-neutral-600 dark:text-neutral-400 space-y-6 leading-relaxed">
+
+                      <div className="space-y-4">
+                        <h4 className="font-bold text-neutral-900 dark:text-white text-base">
+                          Shipping
+                        </h4>
 
                         <p>
-                          If you ordered the wrong colour or rim specification, or simply changed your mind, we'll exchange it for you{' '}
+                          LCP.works is a{' '}
                           <strong className="text-neutral-900 dark:text-white">
-                            before your order is dispatched
+                            Hong Kong-based brand
                           </strong>
-                          . Once your order has been shipped, exchanges are no longer available.
+                          , and all orders are shipped directly from Hong Kong.
                         </p>
-                      </div>
-
-                      {/* DAMAGED IN TRANSIT */}
-
-                      <div className="space-y-2">
-                        <h5 className="font-semibold text-neutral-900 dark:text-white">
-                          Damaged in Transit
-                        </h5>
 
                         <p>
-                          If your kit arrives damaged, please contact us at{' '}
-                          <a
-                            href="mailto:cs@lcpworks.com"
-                            className="text-neutral-900 dark:text-white font-medium underline underline-offset-2 hover:opacity-70 transition-opacity"
-                          >
-                            cs@lcpworks.com
-                          </a>{' '}
-                          as soon as possible with photos of the item and packaging. We will review the issue and do our best to arrange a suitable solution.
-                        </p>
-                      </div>
-
-                      {/* MISSING PIECES */}
-
-                      <div className="space-y-2">
-                        <h5 className="font-semibold text-neutral-900 dark:text-white">
-                          Missing Pieces
-                        </h5>
-
-                        <p>
-                          Email us at{' '}
-                          <a
-                            href="mailto:sales@lcpworks.com"
-                            className="text-neutral-900 dark:text-white font-medium underline underline-offset-2 hover:opacity-70 transition-opacity"
-                          >
-                            sales@lcpworks.com
-                          </a>{' '}
-                          with a photo of the instruction page showing the missing part, your order number, and your address. We'll send the replacement once we've finished{' '}
+                          Please allow{' '}
                           <strong className="text-neutral-900 dark:text-white">
-                            confirming the issue
+                            2–3 weeks for us to prepare your order
+                          </strong>{' '}
+                          before it is shipped. Once your order has been prepared, shipping time depends on your destination and the shipping service used.
+                        </p>
+
+                        <p>
+                          For Hong Kong orders, we use{' '}
+                          <strong className="text-neutral-900 dark:text-white">
+                            Hong Kong Post or SF Express
                           </strong>
                           .
                         </p>
-                      </div>
-
-                      {/* CHANGE OF MIND */}
-
-                      <div className="space-y-2">
-                        <h5 className="font-semibold text-neutral-900 dark:text-white">
-                          Change of Mind Refunds
-                        </h5>
 
                         <p>
-                          We don't offer refunds to the original payment method for change-of-mind purchases. However,{' '}
+                          For international orders, we use{' '}
                           <strong className="text-neutral-900 dark:text-white">
-                            exchanges are available before your order is dispatched.
+                            SF Express / DHL
                           </strong>
+                          .
+                        </p>
+
+                        <div className="space-y-3">
+                          <div>
+                            <p className="font-semibold text-neutral-900 dark:text-white">
+                              Hong Kong
+                            </p>
+
+                            <ul className="list-disc pl-5 mt-1 space-y-1">
+                              <li>
+                                Hong Kong Post: 3–7 business days
+                              </li>
+                              <li>
+                                SF Express: 2–5 business days
+                              </li>
+                            </ul>
+                          </div>
+
+                          <div>
+                            <p className="font-semibold text-neutral-900 dark:text-white">
+                              International
+                            </p>
+
+                            <p className="mt-1">
+                              International delivery times vary depending on the destination.
+                            </p>
+                          </div>
+                        </div>
+
+                        <p>
+                          Please note that delivery estimates are provided as a guide and may be affected by customs processing or local delivery conditions.
+                        </p>
+
+                        <p>
+                          <strong className="text-neutral-900 dark:text-white">
+                            Tracking is provided for all orders once your order has shipped.
+                          </strong>{' '}
+                          You will receive your tracking information so you can follow your order&apos;s journey.
                         </p>
                       </div>
+
+                      <div className="pt-2 space-y-5">
+                        <h4 className="font-bold text-neutral-900 dark:text-white text-base">
+                          Returns &amp; Exchanges
+                        </h4>
+
+                        <div className="space-y-2">
+                          <h5 className="font-semibold text-neutral-900 dark:text-white">
+                            Exchanges
+                          </h5>
+
+                          <p>
+                            If you ordered the wrong colour or rim specification, or simply changed your mind, we'll exchange it for you{' '}
+                            <strong className="text-neutral-900 dark:text-white">
+                              before your order is dispatched
+                            </strong>
+                            . Once your order has been shipped, exchanges are no longer available.
+                          </p>
+                        </div>
+
+                        <div className="space-y-2">
+                          <h5 className="font-semibold text-neutral-900 dark:text-white">
+                            Damaged in Transit
+                          </h5>
+
+                          <p>
+                            If your kit arrives damaged, please contact us at{' '}
+                            <a
+                              href="mailto:cs@lcpworks.com"
+                              className="text-neutral-900 dark:text-white font-medium underline underline-offset-2 hover:opacity-70 transition-opacity"
+                            >
+                              cs@lcpworks.com
+                            </a>{' '}
+                            as soon as possible with photos of the item and packaging. We will review the issue and do our best to arrange a suitable solution.
+                          </p>
+                        </div>
+
+                        <div className="space-y-2">
+                          <h5 className="font-semibold text-neutral-900 dark:text-white">
+                            Missing Pieces
+                          </h5>
+
+                          <p>
+                            Email us at{' '}
+                            <a
+                              href="mailto:sales@lcpworks.com"
+                              className="text-neutral-900 dark:text-white font-medium underline underline-offset-2 hover:opacity-70 transition-opacity"
+                            >
+                              sales@lcpworks.com
+                            </a>{' '}
+                            with a photo of the instruction page showing the missing part, your order number, and your address. We'll send the replacement once we've finished{' '}
+                            <strong className="text-neutral-900 dark:text-white">
+                              confirming the issue
+                            </strong>
+                            .
+                          </p>
+                        </div>
+
+                        <div className="space-y-2">
+                          <h5 className="font-semibold text-neutral-900 dark:text-white">
+                            Change of Mind Refunds
+                          </h5>
+
+                          <p>
+                            We don't offer refunds to the original payment method for change-of-mind purchases. However,{' '}
+                            <strong className="text-neutral-900 dark:text-white">
+                              exchanges are available before your order is dispatched.
+                            </strong>
+                          </p>
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                )}
+                  )}
+                </div>
+
+                {/* WHEEL SETUP */}
+
+                <div className="border-b border-neutral-200 dark:border-neutral-800/60 py-4">
+                  <button
+                    onClick={() =>
+                      setWheelSetupExpanded(
+                        !wheelSetupExpanded
+                      )
+                    }
+                    className="w-full flex items-center justify-between text-left text-neutral-900 dark:text-white font-medium hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors"
+                  >
+                    <span>
+                      Want a different wheel setup?
+                    </span>
+
+                    <ChevronDown
+                      className={`w-5 h-5 text-neutral-500 dark:text-neutral-400 transition-transform duration-200 ${
+                        wheelSetupExpanded
+                          ? 'rotate-180'
+                          : ''
+                      }`}
+                    />
+                  </button>
+
+                  {wheelSetupExpanded && (
+                    <div className="mt-4 text-sm text-neutral-700 dark:text-neutral-300 leading-relaxed font-normal">
+                      Browse our Rim Collection and leave your preferred rim name in the Order Notes at checkout. We'll swap them onto your build at no extra cost.
+                    </div>
+                  )}
+                </div>
               </div>
 
-              {/* WHEEL SETUP */}
+              {/* TRUST BAR */}
 
-              <div className="border-b border-neutral-200 dark:border-neutral-800/60 py-4">
-                <button
-                  onClick={() =>
-                    setWheelSetupExpanded(
-                      !wheelSetupExpanded
+              <div className="animate-detail-item opacity-0 translate-y-5 will-change-transform py-6">
+                <div className="grid grid-cols-3 gap-3 items-center justify-center">
+                  {[
+                    {
+                      icon: Truck,
+                      label:
+                        'Free shipping over $99',
+                    },
+                    {
+                      icon: Shield,
+                      label:
+                        'Quality Guaranteed',
+                    },
+                    {
+                      icon: Wrench,
+                      label:
+                        'Maximum Details',
+                    },
+                  ].map(
+                    (
+                      item,
+                      i
+                    ) => (
+                      <div
+                        key={i}
+                        className="group flex flex-col items-center text-center gap-1.5 cursor-pointer transition-transform duration-200 ease-out hover:scale-105 active:scale-95"
+                      >
+                        <item.icon className="w-5 h-5 text-neutral-500 dark:text-neutral-400 group-hover:text-neutral-900 dark:group-hover:text-white transition-colors duration-200 shrink-0" />
+
+                        <p className="text-xs font-medium leading-snug text-neutral-500 dark:text-neutral-500 group-hover:text-neutral-700 dark:group-hover:text-neutral-300 transition-colors duration-200">
+                          {
+                            item.label
+                          }
+                        </p>
+                      </div>
                     )
-                  }
-                  className="w-full flex items-center justify-between text-left text-neutral-900 dark:text-white font-medium hover:text-neutral-600 dark:hover:text-neutral-300 transition-colors"
-                >
-                  <span>
-                    Want a different wheel setup?
-                  </span>
-
-                  <ChevronDown
-                    className={`w-5 h-5 text-neutral-500 dark:text-neutral-400 transition-transform duration-200 ${
-                      wheelSetupExpanded
-                        ? 'rotate-180'
-                        : ''
-                    }`}
-                  />
-                </button>
-
-                {wheelSetupExpanded && (
-                  <div className="mt-4 text-sm text-neutral-700 dark:text-neutral-300 leading-relaxed font-normal">
-                    Browse our Rim Collection and leave your preferred rim name in the Order Notes at checkout. We'll swap them onto your build at no extra cost.
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* TRUST BAR */}
-
-            <div className="animate-detail-item opacity-0 translate-y-5 will-change-transform py-6">
-              <div className="grid grid-cols-3 gap-3 items-center justify-center">
-                {[
-                  {
-                    icon: Truck,
-                    label:
-                      'Free shipping over $99',
-                  },
-                  {
-                    icon: Shield,
-                    label:
-                      'Quality Guaranteed',
-                  },
-                  {
-                    icon: Wrench,
-                    label:
-                      'Maximum Details',
-                  },
-                ].map(
-                  (
-                    item,
-                    i
-                  ) => (
-                    <div
-                      key={i}
-                      className="group flex flex-col items-center text-center gap-1.5 cursor-pointer transition-transform duration-200 ease-out hover:scale-105 active:scale-95"
-                    >
-                      <item.icon className="w-5 h-5 text-neutral-500 dark:text-neutral-400 group-hover:text-neutral-900 dark:group-hover:text-white transition-colors duration-200 shrink-0" />
-
-                      <p className="text-xs font-medium leading-snug text-neutral-500 dark:text-neutral-500 group-hover:text-neutral-700 dark:group-hover:text-neutral-300 transition-colors duration-200">
-                        {
-                          item.label
-                        }
-                      </p>
-                    </div>
-                  )
-                )}
+                  )}
+                </div>
               </div>
             </div>
           </div>
-        </div>
 
-        {/* FEATURED */}
+          {/* FEATURED */}
 
-        {(featuredLoading ||
-          featuredTopRated.length >
-            0) && (
-          <section
-            ref={
-              featuredRef
-            }
-            className="pt-8 border-t border-neutral-200 dark:border-neutral-900 mt-12"
-          >
-            <div className="flex items-end justify-between mb-10">
-              <div>
-                <p className="text-neutral-500 text-sm font-medium uppercase tracking-widest mb-2 flex items-center gap-2">
-                  <Star className="w-4 h-4 text-amber-500 dark:text-amber-400 fill-amber-500 dark:fill-amber-400" />
+          {(featuredLoading ||
+            featuredTopRated.length >
+              0) && (
+            <section
+              ref={
+                featuredRef
+              }
+              className="pt-8 border-t border-neutral-200 dark:border-neutral-900 mt-12"
+            >
+              <div className="flex items-end justify-between mb-10">
+                <div>
+                  <p className="text-neutral-500 text-sm font-medium uppercase tracking-widest mb-2 flex items-center gap-2">
+                    <Star className="w-4 h-4 text-amber-500 dark:text-amber-400 fill-amber-500 dark:fill-amber-400" />
 
-                  Featured Builds
-                </p>
+                    Featured Builds
+                  </p>
 
-                <h2 className="text-3xl font-bold text-neutral-900 dark:text-white tracking-tight">
-                  You Might Also Like
-                </h2>
+                  <h2 className="text-3xl font-bold text-neutral-900 dark:text-white tracking-tight">
+                    You Might Also Like
+                  </h2>
+                </div>
+
+                <Link
+                  to="/store"
+                  onClick={
+                    handleSetVisitedFlag
+                  }
+                  className="group hidden sm:flex items-center gap-2 text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white text-sm font-medium uppercase tracking-wider transition-colors touch-manipulation"
+                >
+                  View All
+
+                  <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                </Link>
               </div>
 
-              <Link
-                to="/store"
-                onClick={
-                  handleSetVisitedFlag
-                }
-                className="group hidden sm:flex items-center gap-2 text-neutral-600 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white text-sm font-medium uppercase tracking-wider transition-colors touch-manipulation"
-              >
-                View All
+              {featuredLoading ? (
+                <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
+                  {[1, 2, 3, 4].map(
+                    (i) => (
+                      <div
+                        key={i}
+                        className="bg-neutral-100 dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800 overflow-hidden animate-pulse"
+                      >
+                        <div className="aspect-square bg-neutral-200 dark:bg-neutral-800" />
 
-                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-              </Link>
-            </div>
+                        <div className="p-3 sm:p-5 space-y-3">
+                          <div className="h-5 bg-neutral-200 dark:bg-neutral-800 rounded w-3/4" />
 
-            {featuredLoading ? (
-              <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
-                {[1, 2, 3, 4].map(
-                  (i) => (
-                    <div
-                      key={i}
-                      className="bg-neutral-100 dark:bg-neutral-900 rounded-2xl border border-neutral-200 dark:border-neutral-800 overflow-hidden animate-pulse"
-                    >
-                      <div className="aspect-square bg-neutral-200 dark:bg-neutral-800" />
+                          <div className="h-4 bg-neutral-200 dark:bg-neutral-800 rounded w-1/2" />
 
-                      <div className="p-3 sm:p-5 space-y-3">
-                        <div className="h-5 bg-neutral-200 dark:bg-neutral-800 rounded w-3/4" />
-
-                        <div className="h-4 bg-neutral-200 dark:bg-neutral-800 rounded w-1/2" />
-
-                        <div className="h-10 bg-neutral-200 dark:bg-neutral-800 rounded w-1/3 mt-4" />
+                          <div className="h-10 bg-neutral-200 dark:bg-neutral-800 rounded w-1/3 mt-4" />
+                        </div>
                       </div>
-                    </div>
-                  )
-                )}
+                    )
+                  )}
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
+                  {featuredTopRated
+                    .slice(0, 4)
+                    .map(
+                      (p) => {
+                        const pSection =
+                          (
+                            p.section ||
+                            ''
+                          )
+                            .trim()
+                            .toLowerCase();
+
+                        const isNewKit =
+                          pSection ===
+                            'kits' &&
+                          latestProductIds.has(
+                            String(
+                              p.id
+                            )
+                          );
+
+                        return (
+                          <div
+                            key={
+                              p.id
+                            }
+                            onClick={
+                              handleSetVisitedFlag
+                            }
+                            className="featured-card-item opacity-0 translate-y-[45px] will-change-transform"
+                          >
+                            <ProductCard
+                              product={
+                                p
+                              }
+                              isNew={
+                                isNewKit
+                              }
+                            />
+                          </div>
+                        );
+                      }
+                    )}
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* RECENTLY VIEWED */}
+
+          {recentlyViewed.length >
+            0 && (
+            <section
+              ref={
+                recentRef
+              }
+              className="pt-16 border-t border-neutral-200 dark:border-neutral-900 mt-16"
+            >
+              <div className="flex items-end justify-between mb-8">
+                <div>
+                  <p className="text-neutral-500 text-sm font-medium uppercase tracking-widest mb-2 flex items-center gap-2">
+                    <Clock className="w-4 h-4 text-neutral-500 dark:text-neutral-400" />
+
+                    Browsing History
+                  </p>
+
+                  <h2 className="text-3xl font-bold text-neutral-900 dark:text-white tracking-tight">
+                    Recently Viewed
+                  </h2>
+                </div>
               </div>
-            ) : (
+
               <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
-                {featuredTopRated
+                {recentlyViewed
                   .slice(0, 4)
                   .map(
                     (p) => {
@@ -2750,7 +2650,7 @@ export default function ProductDetail({
                           onClick={
                             handleSetVisitedFlag
                           }
-                          className="featured-card-item opacity-0 translate-y-[45px] will-change-transform"
+                          className="recent-card-item opacity-0 translate-y-[45px] will-change-transform"
                         >
                           <ProductCard
                             product={
@@ -2765,95 +2665,81 @@ export default function ProductDetail({
                     }
                   )}
               </div>
-            )}
-          </section>
-        )}
+            </section>
+          )}
 
-        {/* RECENTLY VIEWED */}
+          {/* TRUST FEATURES */}
 
-        {recentlyViewed.length >
-          0 && (
-          <section
-            ref={
-              recentRef
-            }
-            className="pt-16 border-t border-neutral-200 dark:border-neutral-900 mt-16"
-          >
-            <div className="flex items-end justify-between mb-8">
-              <div>
-                <p className="text-neutral-500 text-sm font-medium uppercase tracking-widest mb-2 flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-neutral-500 dark:text-neutral-400" />
+          <div className="mt-16 pt-12 border-t border-neutral-200 dark:border-neutral-800">
 
-                  Browsing History
-                </p>
+            {/* MOBILE */}
 
-                <h2 className="text-3xl font-bold text-neutral-900 dark:text-white tracking-tight">
-                  Recently Viewed
-                </h2>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
-              {recentlyViewed
-                .slice(0, 4)
-                .map(
-                  (p) => {
-                    const pSection =
-                      (
-                        p.section ||
-                        ''
-                      )
-                        .trim()
-                        .toLowerCase();
-
-                    const isNewKit =
-                      pSection ===
-                        'kits' &&
-                      latestProductIds.has(
-                        String(
-                          p.id
-                        )
-                      );
+            <div className="block lg:hidden">
+              <div
+                className="flex overflow-x-auto snap-x snap-mandatory scrollbar-hide"
+                onScroll={
+                  handleFeatureScroll
+                }
+              >
+                {TRUST_FEATURES.map(
+                  (
+                    feature,
+                    idx
+                  ) => {
+                    const Icon =
+                      feature.icon;
 
                     return (
                       <div
                         key={
-                          p.id
+                          idx
                         }
-                        onClick={
-                          handleSetVisitedFlag
-                        }
-                        className="recent-card-item opacity-0 translate-y-[45px] will-change-transform"
+                        className="w-full flex-shrink-0 snap-center flex flex-col items-center text-center px-6 py-4"
                       >
-                        <ProductCard
-                          product={
-                            p
+                        <Icon className="w-8 h-8 text-neutral-900 dark:text-white mb-4 stroke-[1.5]" />
+
+                        <h3 className="text-lg font-bold text-neutral-900 dark:text-white tracking-tight">
+                          {
+                            feature.title
                           }
-                          isNew={
-                            isNewKit
+                        </h3>
+
+                        <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-2">
+                          {
+                            feature.description
                           }
-                        />
+                        </p>
                       </div>
                     );
                   }
                 )}
+              </div>
+
+              <div className="flex items-center justify-center gap-1.5 mt-6">
+                {TRUST_FEATURES.map(
+                  (
+                    _,
+                    idx
+                  ) => (
+                    <span
+                      key={
+                        idx
+                      }
+                      className={`h-1.5 rounded-full transition-all duration-300 ${
+                        activeFeatureIndex ===
+                        idx
+                          ? 'w-6 bg-neutral-900 dark:bg-white'
+                          : 'w-1.5 bg-neutral-400 dark:bg-neutral-700'
+                      }`}
+                    />
+                  )
+                )}
+              </div>
             </div>
-          </section>
-        )}
 
-        {/* TRUST FEATURES */}
+            {/* DESKTOP */}
 
-        <div className="mt-16 pt-12 border-t border-neutral-200 dark:border-neutral-800">
-
-          {/* MOBILE */}
-
-          <div className="block lg:hidden">
-            <div
-              className="flex overflow-x-auto snap-x snap-mandatory scrollbar-hide"
-              onScroll={
-                handleFeatureScroll
-              }
-            >
+            <div className="hidden lg:grid grid-cols-4 gap-8">
               {TRUST_FEATURES.map(
                 (
                   feature,
@@ -2867,96 +2753,37 @@ export default function ProductDetail({
                       key={
                         idx
                       }
-                      className="w-full flex-shrink-0 snap-center flex flex-col items-center text-center px-6 py-4"
+                      className={`flex items-start gap-4 pr-4 ${
+                        idx <
+                        TRUST_FEATURES.length -
+                          1
+                          ? 'border-r border-neutral-200 dark:border-neutral-800'
+                          : ''
+                      }`}
                     >
-                      <Icon className="w-8 h-8 text-neutral-900 dark:text-white mb-4 stroke-[1.5]" />
+                      <Icon className="w-6 h-6 text-neutral-900 dark:text-white shrink-0 mt-0.5" />
 
-                      <h3 className="text-lg font-bold text-neutral-900 dark:text-white tracking-tight">
-                        {
-                          feature.title
-                        }
-                      </h3>
+                      <div>
+                        <h3 className="text-base font-semibold text-neutral-900 dark:text-white">
+                          {
+                            feature.title
+                          }
+                        </h3>
 
-                      <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-2">
-                        {
-                          feature.description
-                        }
-                      </p>
+                        <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">
+                          {
+                            feature.description
+                          }
+                        </p>
+                      </div>
                     </div>
                   );
                 }
               )}
             </div>
-
-            <div className="flex items-center justify-center gap-1.5 mt-6">
-              {TRUST_FEATURES.map(
-                (
-                  _,
-                  idx
-                ) => (
-                  <span
-                    key={
-                      idx
-                    }
-                    className={`h-1.5 rounded-full transition-all duration-300 ${
-                      activeFeatureIndex ===
-                      idx
-                        ? 'w-6 bg-neutral-900 dark:bg-white'
-                        : 'w-1.5 bg-neutral-400 dark:bg-neutral-700'
-                    }`}
-                  />
-                )
-              )}
-            </div>
-          </div>
-
-          {/* DESKTOP */}
-
-          <div className="hidden lg:grid grid-cols-4 gap-8">
-            {TRUST_FEATURES.map(
-              (
-                feature,
-                idx
-              ) => {
-                const Icon =
-                  feature.icon;
-
-                return (
-                  <div
-                    key={
-                      idx
-                    }
-                    className={`flex items-start gap-4 pr-4 ${
-                      idx <
-                      TRUST_FEATURES.length -
-                        1
-                        ? 'border-r border-neutral-200 dark:border-neutral-800'
-                        : ''
-                    }`}
-                  >
-                    <Icon className="w-6 h-6 text-neutral-900 dark:text-white shrink-0 mt-0.5" />
-
-                    <div>
-                      <h3 className="text-base font-semibold text-neutral-900 dark:text-white">
-                        {
-                          feature.title
-                        }
-                      </h3>
-
-                      <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">
-                        {
-                          feature.description
-                        }
-                      </p>
-                    </div>
-                  </div>
-                );
-              }
-            )}
           </div>
         </div>
       </div>
-    </div>
     </>
   );
 }
