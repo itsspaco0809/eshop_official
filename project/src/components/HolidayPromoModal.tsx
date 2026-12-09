@@ -18,7 +18,7 @@ function isAllowedPath(routePath: string): boolean {
   return !BLOCKED_PATH_PREFIXES.some((prefix) => clean.startsWith(prefix));
 }
 
-function PdfBadgeIcon({ className = 'w-6 h-6' }: { className?: string }) {
+function PdfBadgeIcon({ className = 'w-8 h-8' }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" fill="none" className={className} aria-label="PDF">
       <path
@@ -42,7 +42,7 @@ function PdfBadgeIcon({ className = 'w-6 h-6' }: { className?: string }) {
   );
 }
 
-function XmlBadgeIcon({ className = 'w-6 h-6' }: { className?: string }) {
+function XmlBadgeIcon({ className = 'w-8 h-8' }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" fill="none" className={className} aria-label="XML">
       <path
@@ -259,7 +259,7 @@ export default function HolidayPromoModal() {
           <X className="w-4 h-4" />
         </button>
 
-        {/* Left Visual Panel: White Background + Bigger Floating Cards + PDF & XML Badges */}
+        {/* Left Visual Panel: White Background + Bigger Floating Cards + PDF & XML Icons */}
         <div className="relative min-h-[290px] md:min-h-[430px] bg-white overflow-hidden flex items-center justify-center p-6">
           <div className="relative w-52 h-64 sm:w-60 sm:h-[305px] flex items-center justify-center -translate-y-2">
             {/* Back Floating Card */}
@@ -289,10 +289,10 @@ export default function HolidayPromoModal() {
             </div>
           </div>
 
-          {/* Aesthetic PDF + XML Badges at Bottom Right of Container */}
-          <div className="absolute bottom-3.5 right-3.5 z-20 flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white/90 backdrop-blur-md border border-neutral-200 shadow-sm">
-            <PdfBadgeIcon className="w-6 h-6" />
-            <XmlBadgeIcon className="w-6 h-6" />
+          {/* PDF + XML Icons at Bottom Right of Container */}
+          <div className="pointer-events-none absolute bottom-4 right-4 z-20 flex items-center gap-2.5">
+            <PdfBadgeIcon className="w-8 h-8 sm:w-9 sm:h-9 drop-shadow-[0_3px_8px_rgba(0,0,0,0.16)]" />
+            <XmlBadgeIcon className="w-8 h-8 sm:w-9 sm:h-9 drop-shadow-[0_3px_8px_rgba(0,0,0,0.16)]" />
           </div>
         </div>
 
