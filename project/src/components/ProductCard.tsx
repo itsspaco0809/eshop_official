@@ -31,7 +31,7 @@ interface ProductCardProps {
   isReady?: boolean;
 }
 
-function PdfBadgeIcon({ className = 'w-5 h-5' }: { className?: string }) {
+function PdfBadgeIcon({ className = 'w-7 h-7' }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" fill="none" className={className} aria-label="PDF">
       <path
@@ -55,7 +55,7 @@ function PdfBadgeIcon({ className = 'w-5 h-5' }: { className?: string }) {
   );
 }
 
-function XmlBadgeIcon({ className = 'w-5 h-5' }: { className?: string }) {
+function XmlBadgeIcon({ className = 'w-7 h-7' }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" fill="none" className={className} aria-label="XML">
       <path
@@ -408,20 +408,10 @@ export default function ProductCard({
               items-center
               gap-1.5
               sm:gap-2
-              px-2
-              py-1
-              sm:px-2.5
-              sm:py-1.5
-              rounded-xl
-              bg-white/95
-              backdrop-blur-md
-              border
-              border-neutral-200/90
-              shadow-sm
             "
           >
-            <PdfBadgeIcon className="w-4 h-4 sm:w-5 sm:h-5" />
-            <XmlBadgeIcon className="w-4 h-4 sm:w-5 sm:h-5" />
+            <PdfBadgeIcon className="w-6 h-6 sm:w-8 sm:h-8 drop-shadow-[0_2px_6px_rgba(0,0,0,0.18)]" />
+            <XmlBadgeIcon className="w-6 h-6 sm:w-8 sm:h-8 drop-shadow-[0_2px_6px_rgba(0,0,0,0.18)]" />
           </div>
         )}
 
