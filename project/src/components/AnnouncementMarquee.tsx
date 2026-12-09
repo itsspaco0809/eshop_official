@@ -1,5 +1,6 @@
 import { useLayoutEffect } from 'react';
-import { useRouter } from '@/lib/router';
+import { Link, useRouter } from '@/lib/router';
+import { isHolidayB2G1Active } from '@/lib/cart';
 
 const ALLOWED_PATHS = new Set([
   '/',
@@ -7,14 +8,29 @@ const ALLOWED_PATHS = new Set([
   '/instructions',
   '/custom-parts',
   '/contact',
-  '/eliminator'
+  '/eliminator',
 ]);
 
-const MARQUEE_ITEMS = [
-  '✈️ FREE WORLDWIDE SHIPPING ON ORDERS $99+ (OR EQUIVALENT)',
-  '🧱 BUY ANY 2 KITS & GET A FREE RANDOM POLYBAG!',
-  '🎄 HOLIDAY BUILD SALE: BUY 2 INSTRUCTIONS, GET 1 FREE — INSTANT PDF + BRICKLINK PARTS LIST ⚡'
+type MarqueeItem = {
+  text: string;
+  to?: string;
+};
+
+const BASE_MARQUEE_ITEMS: MarqueeItem[] = [
+  {
+    text: '✈️ FREE WORLDWIDE SHIPPING ON ORDERS $99+ (OR EQUIVALENT)',
+    to: '/store',
+  },
+  {
+    text: '🧱 BUY ANY 2 KITS & GET A FREE RANDOM POLYBAG!',
+    to: '/store',
+  },
 ];
+
+const HOLIDAY_MARQUEE_ITEM: MarqueeItem = {
+  text: '🎄 HOLIDAY BUILD SALE: BUY 2 INSTRUCTIONS, GET 1 FREE — INSTANT PDF + BRICKLINK PARTS LIST ⚡',
+  to: '/instructions',
+};
 
 export function shouldShowMarquee(routePath: string): boolean {
   const clean = routePath.split('?')[0].split('#')[0];
@@ -30,6 +46,7 @@ export function shouldShowMarquee(routePath: string): boolean {
 export default function AnnouncementMarquee() {
   const { path } = useRouter();
   const visible = shouldShowMarquee(path);
+  const holidayActive = isHolidayB2G1Active();
 
   useLayoutEffect(() => {
     document.documentElement.style.setProperty(
@@ -49,11 +66,15 @@ export default function AnnouncementMarquee() {
     return null;
   }
 
+  const activeItems = holidayActive
+    ? [HOLIDAY_MARQUEE_ITEM, ...BASE_MARQUEE_ITEMS]
+    : BASE_MARQUEE_ITEMS;
+
   const repeatedItems = [
-    ...MARQUEE_ITEMS,
-    ...MARQUEE_ITEMS,
-    ...MARQUEE_ITEMS,
-    ...MARQUEE_ITEMS,
+    ...activeItems,
+    ...activeItems,
+    ...activeItems,
+    ...activeItems,
   ];
 
   return (
@@ -104,12 +125,21 @@ export default function AnnouncementMarquee() {
 
       <div className="lcp-marquee-wrapper h-9 flex items-center overflow-hidden">
         <div className="lcp-marquee-track">
-          {repeatedItems.map((text, idx) => (
+          {repeatedItems.map((item, idx) => (
             <div
               key={idx}
               className="flex items-center whitespace-nowrap text-xs sm:text-[13px] font-semibold tracking-wider uppercase"
             >
-              <span className="mx-6">{text}</span>
+              {item.to ? (
+                <Link
+                  to={item.to}
+                  className="mx-6 hover:underline underline-offset-2"
+                >
+                  {item.text}
+                </Link>
+              ) : (
+                <span className="mx-6">{item.text}</span>
+              )}
               <span
                 aria-hidden="true"
                 className="text-neutral-500 dark:text-neutral-400"
