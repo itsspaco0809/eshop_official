@@ -453,11 +453,11 @@ export default function ProductCard({
             "
           >
             <img
-              src="/kit-box.png"
-              alt="LCP.works Collector Box"
-              draggable={false}
-              className="w-9 h-6 sm:w-12 sm:h-8 object-contain drop-shadow-[0_2px_4px_rgba(0,0,0,0.2)] select-none"
-            />
+  src="/packaging_preview.png"
+  alt="LCP.works Collector Box"
+  draggable={false}
+  className="w-9 h-6 sm:w-12 sm:h-8 object-contain drop-shadow-[0_2px_4px_rgba(0,0,0,0.2)] select-none"
+/>
           </div>
         )}
       </Link>
