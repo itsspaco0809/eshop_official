@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { X } from 'lucide-react';
 import { useRouter } from '@/lib/router';
 import { isHolidayB2G1Active } from '@/lib/cart';
@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase';
 
 const SESSION_STORAGE_KEY = 'lcp_holiday_b2g1_popup_seen';
 const DELAY_AFTER_INTRO_MS = 3000;
+const FADE_DURATION_MS = 350;
 
 // 如果想指定固定某兩張圖，可以貼 URL 入嚟；留空會自動由 Supabase 抽 2 張 Instruction 產品圖
 const CUSTOM_CARD_IMAGES: [string, string] | null = null;
@@ -70,10 +71,14 @@ function XmlBadgeIcon({ className = 'w-8 h-8' }: { className?: string }) {
 export default function HolidayPromoModal() {
   const { path, navigate } = useRouter();
   const [isOpen, setIsOpen] = useState(false);
-  const [isAnimating, setIsAnimating] = useState(false);
+  const [isVisible, setIsVisible] = useState(false);
   const [cardImages, setCardImages] = useState<string[]>(
     CUSTOM_CARD_IMAGES ? [...CUSTOM_CARD_IMAGES] : []
   );
+
+  const closingRef = useRef(false);
+  const closeTimerRef = useRef<number | null>(null);
+  const enterRafRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (CUSTOM_CARD_IMAGES || !isHolidayB2G1Active()) return;
@@ -104,31 +109,53 @@ export default function HolidayPromoModal() {
     };
   }, []);
 
-  const closeModal = useCallback(() => {
-    setIsAnimating(false);
-    try {
-      sessionStorage.setItem(SESSION_STORAGE_KEY, '1');
-    } catch {
-      // Ignore storage errors
-    }
-
-    if (
-      globalLenis &&
-      !document.documentElement.classList.contains('cart-open') &&
-      !document.documentElement.classList.contains('mobile-menu-open') &&
-      !document.documentElement.classList.contains('intro-active')
-    ) {
-      globalLenis.start();
-    }
-
-    window.setTimeout(() => {
+  const finishClose = useCallback(
+    (afterClose?: () => void) => {
+      closingRef.current = false;
       setIsOpen(false);
-    }, 250);
-  }, []);
+
+      if (
+        globalLenis &&
+        !document.documentElement.classList.contains('cart-open') &&
+        !document.documentElement.classList.contains('mobile-menu-open') &&
+        !document.documentElement.classList.contains('intro-active')
+      ) {
+        globalLenis.start();
+      }
+
+      afterClose?.();
+    },
+    []
+  );
+
+  const closeModal = useCallback(
+    (afterClose?: () => void) => {
+      if (closingRef.current) return;
+      closingRef.current = true;
+      setIsVisible(false);
+
+      try {
+        sessionStorage.setItem(SESSION_STORAGE_KEY, '1');
+      } catch {
+        // Ignore storage errors
+      }
+
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+      }
+
+      closeTimerRef.current = window.setTimeout(() => {
+        closeTimerRef.current = null;
+        finishClose(afterClose);
+      }, FADE_DURATION_MS);
+    },
+    [finishClose]
+  );
 
   const handleShopNow = useCallback(() => {
-    closeModal();
-    navigate('/instructions');
+    closeModal(() => {
+      navigate('/instructions');
+    });
   }, [closeModal, navigate]);
 
   useEffect(() => {
@@ -161,9 +188,14 @@ export default function HolidayPromoModal() {
           globalLenis.stop();
         }
 
+        closingRef.current = false;
+        setIsVisible(false);
         setIsOpen(true);
-        requestAnimationFrame(() => {
-          setIsAnimating(true);
+
+        enterRafRef.current = requestAnimationFrame(() => {
+          enterRafRef.current = requestAnimationFrame(() => {
+            setIsVisible(true);
+          });
         });
       }, DELAY_AFTER_INTRO_MS);
     };
@@ -188,8 +220,17 @@ export default function HolidayPromoModal() {
     return () => {
       if (timer !== null) window.clearTimeout(timer);
       if (observer) observer.disconnect();
+      if (enterRafRef.current !== null) cancelAnimationFrame(enterRafRef.current);
     };
   }, [path]);
+
+  useEffect(() => {
+    return () => {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -207,8 +248,8 @@ export default function HolidayPromoModal() {
 
   return (
     <div
-      className={`fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 transition-opacity duration-250 ${
-        isAnimating ? 'opacity-100' : 'opacity-0'
+      className={`fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 transition-opacity duration-300 ease-out ${
+        isVisible ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
       }`}
       role="dialog"
       aria-modal="true"
@@ -234,25 +275,27 @@ export default function HolidayPromoModal() {
         }
       `}</style>
 
-      {/* Backdrop */}
+      {/* Backdrop Fade */}
       <div
-        className="absolute inset-0 bg-black/75 backdrop-blur-sm"
-        onClick={closeModal}
+        className={`absolute inset-0 bg-black/75 backdrop-blur-sm transition-opacity duration-300 ease-out ${
+          isVisible ? 'opacity-100' : 'opacity-0'
+        }`}
+        onClick={() => closeModal()}
         aria-hidden="true"
       />
 
-      {/* Modal Card */}
+      {/* Modal Card Fade + Subtle Scale */}
       <div
-        className={`relative w-full max-w-[780px] rounded-2xl overflow-hidden bg-[#0a0a0a] grid grid-cols-1 md:grid-cols-2 transition-all duration-300 ${
-          isAnimating
+        className={`relative w-full max-w-[780px] rounded-2xl overflow-hidden bg-[#0a0a0a] grid grid-cols-1 md:grid-cols-2 transition-all duration-300 ease-out ${
+          isVisible
             ? 'opacity-100 scale-100 translate-y-0'
-            : 'opacity-0 scale-95 translate-y-4'
+            : 'opacity-0 scale-95 translate-y-3'
         }`}
       >
         {/* Top-Right Close (X) Button */}
         <button
           type="button"
-          onClick={closeModal}
+          onClick={() => closeModal()}
           aria-label="Close promotion"
           className="absolute top-3.5 right-3.5 z-30 w-8 h-8 rounded-full bg-black/60 border border-white/25 text-white/80 hover:text-white hover:border-white/60 flex items-center justify-center transition-colors cursor-pointer"
         >
@@ -332,7 +375,7 @@ export default function HolidayPromoModal() {
           {/* No Thanks Dismiss */}
           <button
             type="button"
-            onClick={closeModal}
+            onClick={() => closeModal()}
             className="mt-3 text-xs text-neutral-500 hover:text-neutral-300 transition-colors self-center cursor-pointer"
           >
             No thanks
