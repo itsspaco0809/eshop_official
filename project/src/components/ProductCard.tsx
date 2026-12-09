@@ -437,27 +437,14 @@ export default function ProductCard({
               sm:bottom-2.5
               sm:right-2.5
               z-10
-              flex
-              items-center
-              justify-center
-              px-1.5
-              py-1
-              sm:px-2
-              sm:py-1.5
-              rounded-xl
-              bg-white/95
-              backdrop-blur-md
-              border
-              border-neutral-200/90
-              shadow-sm
             "
           >
             <img
-  src="/packaging_preview.png"
-  alt="LCP.works Collector Box"
-  draggable={false}
-  className="w-9 h-6 sm:w-12 sm:h-8 object-contain drop-shadow-[0_2px_4px_rgba(0,0,0,0.2)] select-none"
-/>
+              src="/packaging_preview.png"
+              alt="LCP.works Collector Box"
+              draggable={false}
+              className="w-14 h-10 sm:w-20 sm:h-14 object-contain drop-shadow-[0_4px_8px_rgba(0,0,0,0.22)] select-none"
+            />
           </div>
         )}
       </Link>
