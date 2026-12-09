@@ -22,6 +22,7 @@ import { ArrowUp } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import IntroOverlay from '@/components/IntroOverlay';
 import CartDrawer from '@/components/CartDrawer';
+import HolidayPromoModal from '@/components/HolidayPromoModal';
 import Footer from '@/components/Footer';
 import SEO from '@/components/SEO';
 
@@ -678,6 +679,7 @@ function AppContent() {
         </div>
 
         <CartDrawer />
+        {isIntroFinished && <HolidayPromoModal />}
       </div>
     </>
   );
