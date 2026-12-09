@@ -16,6 +16,85 @@ export type ExtendedCartItem = CartItem & {
   selectedImage?: string;
 };
 
+// Ends Dec 31, 2026 23:59:59 PST (covers Dec 31 worldwide)
+export const HOLIDAY_B2G1_END_ISO = '2027-01-01T07:59:59Z';
+
+export function isHolidayB2G1Active(now: Date = new Date()): boolean {
+  return now.getTime() <= new Date(HOLIDAY_B2G1_END_ISO).getTime();
+}
+
+export function isInstructionProduct(
+  product?: {
+    section?: string | string[] | null;
+    category?: string | string[] | null;
+    name?: string | string[] | null;
+  } | null
+): boolean {
+  if (!product) return false;
+  const sectionStr = Array.isArray(product.section)
+    ? product.section.join(' ')
+    : String(product.section || '');
+  const categoryStr = Array.isArray(product.category)
+    ? product.category.join(' ')
+    : String(product.category || '');
+  const nameStr = Array.isArray(product.name)
+    ? product.name.join(' ')
+    : String(product.name || '');
+
+  return (
+    sectionStr.trim().toLowerCase().includes('instruction') ||
+    categoryStr.trim().toLowerCase().includes('instruction') ||
+    nameStr.trim().toLowerCase().includes('instruction')
+  );
+}
+
+export function calculateInstructionB2G1<
+  T extends { product?: any; quantity?: number }
+>(items: T[], getUnitAmount: (item: T) => number) {
+  const active = isHolidayB2G1Active();
+  const instructionUnitAmounts: number[] = [];
+
+  for (const item of items) {
+    if (!item?.product || !isInstructionProduct(item.product)) continue;
+    const qty = Math.max(0, Math.floor(Number(item.quantity) || 0));
+    const unitAmount = Math.max(0, Number(getUnitAmount(item)) || 0);
+    for (let i = 0; i < qty; i++) {
+      instructionUnitAmounts.push(unitAmount);
+    }
+  }
+
+  const instructionCount = instructionUnitAmounts.length;
+  if (!active || instructionCount === 0) {
+    return {
+      active,
+      instructionCount,
+      freeCount: 0,
+      neededForNextFree: 3,
+      discountAmount: 0,
+    };
+  }
+
+  const freeCount = Math.floor(instructionCount / 3);
+  const remainder = instructionCount % 3;
+  const neededForNextFree = remainder === 0 ? 3 : 3 - remainder;
+
+  let discountAmount = 0;
+  if (freeCount > 0) {
+    instructionUnitAmounts.sort((a, b) => a - b);
+    discountAmount = instructionUnitAmounts
+      .slice(0, freeCount)
+      .reduce((sum, amt) => sum + amt, 0);
+  }
+
+  return {
+    active,
+    instructionCount,
+    freeCount,
+    neededForNextFree,
+    discountAmount,
+  };
+}
+
 type CartContextValue = {
   items: ExtendedCartItem[];
   isOpen: boolean;
@@ -29,6 +108,12 @@ type CartContextValue = {
   subtotal: number;
   formattedSubtotal: string;
   formatPrice: (usdAmount: number) => string;
+  holidayB2G1Active: boolean;
+  instructionCount: number;
+  holidayB2G1FreeCount: number;
+  holidayB2G1NeededForNextFree: number;
+  holidayB2G1Discount: number;
+  subtotalAfterHolidayDiscount: number;
   paddockWins: number;
   paddockPolybagClaimed: boolean;
   paddockPolybagClaimedQty: number;
@@ -80,7 +165,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    // Clear legacy localStorage claimed flag so Admin resets always take effect
     try {
       localStorage.removeItem(`lcp-paddock-claimed-${user.id}`);
     } catch {
@@ -108,8 +192,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      // First-time user without a row in paddock_rewards yet:
-      // Migrate any legacy metadata wins into DB via RPC (default claimed = false)
       const metaWins = Number(user.user_metadata?.paddock_wins ?? 0);
       const safeWins =
         Number.isFinite(metaWins) && metaWins > 0
@@ -140,7 +222,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
     refreshPaddockRewards();
   }, [refreshPaddockRewards]);
 
-  // Refresh rewards whenever tab regains focus (e.g. after Admin reset or Stripe return)
   useEffect(() => {
     if (!user) return;
 
@@ -223,7 +304,6 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [user]
   );
 
-  // Kept for backwards compatibility — claiming is now strictly handled server-side on paid orders
   const markPaddockRewardClaimed = useCallback(async () => {
     await refreshPaddockRewards();
   }, [refreshPaddockRewards]);
@@ -308,7 +388,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
     return sum + Number(i.product.price) * (Number(i.quantity) || 0);
   }, 0);
 
-  const formattedSubtotal = formatPrice(subtotalUSD);
+  const holidayB2G1 = calculateInstructionB2G1(
+    items,
+    (item) => Number(item.product?.price) || 0
+  );
+
+  const subtotalAfterHolidayDiscount = Math.max(
+    0,
+    subtotalUSD - holidayB2G1.discountAmount
+  );
+
+  const formattedSubtotal = formatPrice(subtotalAfterHolidayDiscount);
 
   const hasUser = Boolean(user);
   const paddockPolybagUnlocked = hasUser && !paddockPolybagClaimed && paddockWins >= 10;
@@ -331,6 +421,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
         subtotal: subtotalUSD,
         formattedSubtotal,
         formatPrice,
+        holidayB2G1Active: holidayB2G1.active,
+        instructionCount: holidayB2G1.instructionCount,
+        holidayB2G1FreeCount: holidayB2G1.freeCount,
+        holidayB2G1NeededForNextFree: holidayB2G1.neededForNextFree,
+        holidayB2G1Discount: holidayB2G1.discountAmount,
+        subtotalAfterHolidayDiscount,
         paddockWins,
         paddockPolybagClaimed,
         paddockPolybagClaimedQty,
