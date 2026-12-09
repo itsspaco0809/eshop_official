@@ -28,6 +28,12 @@ export default function CartDrawer() {
     subtotal,
     totalItems,
     formatPrice,
+    holidayB2G1Active,
+    instructionCount,
+    holidayB2G1FreeCount,
+    holidayB2G1NeededForNextFree,
+    holidayB2G1Discount,
+    subtotalAfterHolidayDiscount,
     paddockWins,
     paddockPolybagClaimed,
     paddockCouponClaimed,
@@ -353,6 +359,43 @@ export default function CartDrawer() {
         {validItems.length > 0 && (
           <div className="flex-shrink-0 border-t border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950">
             <div className="px-6 pt-3 min-[768px]:pt-2 min-[768px]:-translate-y-1 pb-8 min-[768px]:pb-8 space-y-4 bg-white dark:bg-neutral-950">
+              {/* HOLIDAY B2G1 INSTRUCTION BANNER */}
+              {holidayB2G1Active && instructionCount > 0 && (
+                <Link
+                  to="/instructions"
+                  onClick={closeCart}
+                  className={`group block rounded-xl p-3 border transition-colors ${
+                    holidayB2G1FreeCount > 0
+                      ? 'bg-emerald-500/10 border-emerald-500/30 hover:border-emerald-500/60'
+                      : 'bg-amber-500/10 border-amber-500/30 hover:border-amber-500/60'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p
+                        className={`text-xs font-bold uppercase tracking-wider ${
+                          holidayB2G1FreeCount > 0
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-amber-700 dark:text-amber-400'
+                        }`}
+                      >
+                        {holidayB2G1FreeCount > 0
+                          ? `🎄 Holiday Sale: ${holidayB2G1FreeCount} Free Instruction Applied!`
+                          : instructionCount === 2
+                          ? "⚡ You're 1 Away From a FREE Instruction!"
+                          : '🎄 Holiday Sale: Buy 2 Instructions, Get 1 Free'}
+                      </p>
+                      <p className="text-[11px] text-neutral-600 dark:text-neutral-300 mt-0.5">
+                        {holidayB2G1FreeCount > 0
+                          ? `Saved ${formatPrice(holidayB2G1Discount)} · Add ${holidayB2G1NeededForNextFree} more for another free PDF`
+                          : `Add ${holidayB2G1NeededForNextFree} more instruction${holidayB2G1NeededForNextFree > 1 ? 's' : ''} to unlock 1 FREE`}
+                      </p>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-neutral-500 group-hover:translate-x-0.5 transition-transform shrink-0" />
+                  </div>
+                </Link>
+              )}
+
               {/* ELIMINATOR RUN REWARD BANNER */}
               {paddockDiscountUnlocked && paddockDoublePolybagUnlocked ? (
                 <div className="rounded-xl p-3 bg-emerald-500/10 border border-emerald-500/30 space-y-1">
@@ -457,14 +500,30 @@ export default function CartDrawer() {
                 </Link>
               )}
 
-              <div className="flex items-center justify-between">
-                <span className="text-neutral-500 dark:text-neutral-400 text-sm uppercase tracking-wider">
-                  Subtotal
-                </span>
+              <div className="space-y-1.5">
+                {holidayB2G1Discount > 0 && (
+                  <div className="flex items-center justify-between text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
+                    <span>Holiday Sale (Buy 2 Get 1 Free)</span>
+                    <span>-{formatPrice(holidayB2G1Discount)}</span>
+                  </div>
+                )}
 
-                <span className="text-neutral-900 dark:text-white text-xl font-bold">
-                  {formatPrice(subtotal)}
-                </span>
+                <div className="flex items-center justify-between">
+                  <span className="text-neutral-500 dark:text-neutral-400 text-sm uppercase tracking-wider">
+                    Subtotal
+                  </span>
+
+                  <div className="flex items-baseline gap-2">
+                    {holidayB2G1Discount > 0 && (
+                      <span className="text-neutral-400 dark:text-neutral-500 text-sm line-through">
+                        {formatPrice(subtotal)}
+                      </span>
+                    )}
+                    <span className="text-neutral-900 dark:text-white text-xl font-bold">
+                      {formatPrice(subtotalAfterHolidayDiscount)}
+                    </span>
+                  </div>
+                </div>
               </div>
 
               <p className="text-neutral-500 text-xs">
