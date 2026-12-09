@@ -1,37 +1,24 @@
-import { useState } from 'react';
-import { Plus } from 'lucide-react';
-import type { Product } from '@/lib/supabase';
-import { useCart } from '@/lib/cart';
-import { useCurrency } from '@/lib/currency';
-import { Link } from '@/lib/router';
-import { recordItemClick } from '@/lib/analytics';
+import { useEffect, useState, useCallback } from 'react';
+import { X } from 'lucide-react';
+import { useRouter } from '@/lib/router';
+import { isHolidayB2G1Active } from '@/lib/cart';
+import { globalLenis } from '@/lib/lenis';
+import { supabase } from '@/lib/supabase';
 
-export interface ProductColorOption {
-  name?: string;
-  label?: string;
-  hex?: string;
-  color?: string;
-  color_hex?: string;
-  code?: string;
-  gallery?: string[];
-  image_url?: string;
-  thumbnail?: string;
+const SESSION_STORAGE_KEY = 'lcp_holiday_b2g1_popup_seen';
+const DELAY_AFTER_INTRO_MS = 3000;
+
+// 如果想指定固定某兩張圖，可以貼 URL 入嚟；留空會自動由 Supabase 抽 2 張 Instruction 產品圖
+const CUSTOM_CARD_IMAGES: [string, string] | null = null;
+
+const BLOCKED_PATH_PREFIXES = ['/checkout', '/admin', '/order-history'];
+
+function isAllowedPath(routePath: string): boolean {
+  const clean = routePath.split('?')[0].split('#')[0].toLowerCase();
+  return !BLOCKED_PATH_PREFIXES.some((prefix) => clean.startsWith(prefix));
 }
 
-type ExtendedProduct = Product & {
-  exclusive?: boolean;
-  compare_at_price?: number | null;
-  badge_text?: string | null;
-  colors?: ProductColorOption[] | string | null;
-};
-
-interface ProductCardProps {
-  product: ExtendedProduct;
-  isNew?: boolean;
-  isReady?: boolean;
-}
-
-function PdfBadgeIcon({ className = 'w-5 h-5' }: { className?: string }) {
+function PdfBadgeIcon({ className = 'w-6 h-6' }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" fill="none" className={className} aria-label="PDF">
       <path
@@ -55,7 +42,7 @@ function PdfBadgeIcon({ className = 'w-5 h-5' }: { className?: string }) {
   );
 }
 
-function XmlBadgeIcon({ className = 'w-5 h-5' }: { className?: string }) {
+function XmlBadgeIcon({ className = 'w-6 h-6' }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" fill="none" className={className} aria-label="XML">
       <path
@@ -80,623 +67,276 @@ function XmlBadgeIcon({ className = 'w-5 h-5' }: { className?: string }) {
   );
 }
 
-const FALLBACK_COLOR_NAMES: Record<string, string> = {
-  red: '#DC2626',
-  blue: '#38BDF8',
-  'light blue': '#38BDF8',
-  'dark blue': '#1D4ED8',
-  green: '#16A34A',
-  'lime green': '#65A30D',
-  lime: '#84CC16',
-  yellow: '#EAB308',
-  orange: '#F97316',
-  white: '#FFFFFF',
-  black: '#18181B',
-  grey: '#71717A',
-  gray: '#71717A',
-  'light grey': '#A1A1AA',
-  'dark grey': '#3F3F46',
-  silver: '#CBD5E1',
-  gold: '#D97706',
-  purple: '#9333EA',
-  pink: '#EC4899',
-  tan: '#D6C7A9',
-  brown: '#78350F',
-};
+export default function HolidayPromoModal() {
+  const { path, navigate } = useRouter();
+  const [isOpen, setIsOpen] = useState(false);
+  const [isAnimating, setIsAnimating] = useState(false);
+  const [cardImages, setCardImages] = useState<string[]>(
+    CUSTOM_CARD_IMAGES ? [...CUSTOM_CARD_IMAGES] : []
+  );
 
-function normalizeHexColor(raw?: string, nameFallback?: string): string {
-  if (raw && typeof raw === 'string') {
-    const trimmed = raw.trim();
-    if (trimmed.startsWith('#') || trimmed.startsWith('rgb') || trimmed.startsWith('hsl')) {
-      return trimmed;
-    }
-    if (/^[0-9A-Fa-f]{3,8}$/.test(trimmed)) {
-      return `#${trimmed}`;
-    }
-    const mappedFromRaw = FALLBACK_COLOR_NAMES[trimmed.toLowerCase()];
-    if (mappedFromRaw) return mappedFromRaw;
-  }
+  useEffect(() => {
+    if (CUSTOM_CARD_IMAGES || !isHolidayB2G1Active()) return;
 
-  if (nameFallback) {
-    const lower = nameFallback.toLowerCase();
-    if (FALLBACK_COLOR_NAMES[lower]) return FALLBACK_COLOR_NAMES[lower];
-    for (const [key, val] of Object.entries(FALLBACK_COLOR_NAMES)) {
-      if (lower.includes(key)) return val;
-    }
-  }
+    let mounted = true;
+    const loadInstructionImages = async () => {
+      const { data } = await supabase
+        .from('products')
+        .select('image_url')
+        .ilike('section', '%instruction%')
+        .not('image_url', 'is', null)
+        .order('rating', { ascending: false })
+        .limit(4);
 
-  return '#71717A';
-}
+      if (!mounted || !data) return;
+      const urls = data
+        .map((p) => p.image_url)
+        .filter((u): u is string => Boolean(u));
 
-// 確保任何顏色都優先取用 0.webp 作為 Card Thumbnail
-function resolveColorThumbnail(item: ProductColorOption): string | undefined {
-  if (item.thumbnail) return item.thumbnail;
+      if (urls.length > 0) {
+        setCardImages(urls.slice(0, 2));
+      }
+    };
 
-  if (Array.isArray(item.gallery) && item.gallery.length > 0) {
-    const zeroWebp = item.gallery.find(
-      (url) => typeof url === 'string' && /\/0\.webp(\?.*)?$/i.test(url)
-    );
-    if (zeroWebp) return zeroWebp;
+    void loadInstructionImages();
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
-    const firstUrl = item.gallery[0];
-    if (typeof firstUrl === 'string') {
-      return firstUrl.replace(/\/[^/]+\.webp(\?.*)?$/i, '/0.webp$1');
-    }
-  }
-
-  if (item.image_url) {
-    return item.image_url.replace(/\/[^/]+\.webp(\?.*)?$/i, '/0.webp$1');
-  }
-
-  return undefined;
-}
-
-function parseColorOptions(rawColors: ExtendedProduct['colors']): Array<{
-  name: string;
-  hex: string;
-  previewUrl?: string;
-}> {
-  if (!rawColors) return [];
-
-  let parsed = rawColors;
-  if (typeof rawColors === 'string') {
+  const closeModal = useCallback(() => {
+    setIsAnimating(false);
     try {
-      parsed = JSON.parse(rawColors);
+      sessionStorage.setItem(SESSION_STORAGE_KEY, '1');
     } catch {
-      return [];
+      // Ignore storage errors
     }
-  }
 
-  if (!Array.isArray(parsed)) return [];
+    if (
+      globalLenis &&
+      !document.documentElement.classList.contains('cart-open') &&
+      !document.documentElement.classList.contains('mobile-menu-open') &&
+      !document.documentElement.classList.contains('intro-active')
+    ) {
+      globalLenis.start();
+    }
 
-  return parsed
-    .filter((item): item is ProductColorOption => Boolean(item && typeof item === 'object'))
-    .map((item) => {
-      const displayName = (item.name || item.label || 'Color').trim();
-      const rawColorVal = item.hex || item.color || item.color_hex || item.code;
-      return {
-        name: displayName,
-        hex: normalizeHexColor(rawColorVal, displayName),
-        previewUrl: resolveColorThumbnail(item),
-      };
-    });
-}
+    window.setTimeout(() => {
+      setIsOpen(false);
+    }, 250);
+  }, []);
 
-export default function ProductCard({
-  product,
-  isNew,
-}: ProductCardProps) {
-  const { addItem } = useCart();
-  const { formatPrice } = useCurrency();
-  const [selectedColorIndex, setSelectedColorIndex] = useState<number>(0);
+  const handleShopNow = useCallback(() => {
+    closeModal();
+    navigate('/instructions');
+  }, [closeModal, navigate]);
 
-  const isKit =
-    product.section?.toLowerCase() === 'kits' ||
-    product.section?.toLowerCase() === 'kit';
+  useEffect(() => {
+    if (!isHolidayB2G1Active()) return;
+    if (!isAllowedPath(path)) return;
 
-  const rawIsNew =
-    isNew ??
-    (product.is_new || product.isNew || false);
+    try {
+      if (sessionStorage.getItem(SESSION_STORAGE_KEY) === '1') {
+        return;
+      }
+    } catch {
+      return;
+    }
 
-  const isExclusive = Boolean(product.exclusive);
-  const price = Number(product.price);
-  const compareAtPrice = product.compare_at_price ? Number(product.compare_at_price) : null;
-  const customBadgeText = product.badge_text?.trim() || null;
+    let timer: number | null = null;
+    let observer: MutationObserver | null = null;
 
-  const isFree = price === 0;
-  const hasDiscount = Boolean(!isFree && compareAtPrice && compareAtPrice > price);
-  const discountPercent = hasDiscount && compareAtPrice
-    ? Math.round(((compareAtPrice - price) / compareAtPrice) * 100)
-    : 0;
-
-  const promoBadgeLabel = !isFree
-    ? customBadgeText || (discountPercent > 0 ? `SAVE ${discountPercent}%` : null)
-    : null;
-
-  /* Priority: FREE > PROMO (Purple) > KITS EXCLUSIVE > NEW IN */
-  const showFreeBadge = isFree;
-  const showPromoBadge = !isFree && Boolean(promoBadgeLabel);
-  const showExclusiveBadge = !isFree && !showPromoBadge && isExclusive;
-  const showNewBadge = !isFree && !showPromoBadge && isKit && !isExclusive && rawIsNew;
-
-  const isInstruction =
-    product.section?.toLowerCase() === 'instructions' ||
-    product.section?.toLowerCase() === 'instruction';
-
-  // 解析 Supabase colors jsonb 欄位
-  const colorSwatches = parseColorOptions(product.colors);
-  const hasMultipleColors = colorSwatches.length > 1;
-  const MAX_VISIBLE_SWATCHES = 4;
-  const visibleSwatches = colorSwatches.slice(0, MAX_VISIBLE_SWATCHES);
-  const remainingColorCount = Math.max(0, colorSwatches.length - MAX_VISIBLE_SWATCHES);
-
-  const activeSwatch = colorSwatches[selectedColorIndex];
-  const displayImage =
-    hasMultipleColors && activeSwatch?.previewUrl
-      ? activeSwatch.previewUrl
-      : product.image_url;
-
-  const productUrl =
-    hasMultipleColors && activeSwatch && selectedColorIndex > 0
-      ? `/product/${product.slug}?color=${encodeURIComponent(activeSwatch.name)}`
-      : `/product/${product.slug}`;
-
-  // 快速加入購物車（連同目前選中嘅顏色與該色縮圖一齊傳入）
-  const handleQuickAdd = () => {
-    const chosenColorName = activeSwatch?.name;
-    const chosenImage = displayImage;
-
-    const itemPayload = chosenColorName
-      ? {
-          ...product,
-          image_url: chosenImage,
-          selectedColor: chosenColorName,
-          selected_color: chosenColorName,
-          color: chosenColorName,
+    const scheduleOpen = () => {
+      if (timer !== null) return;
+      timer = window.setTimeout(() => {
+        if (!isAllowedPath(window.location.pathname)) return;
+        try {
+          if (sessionStorage.getItem(SESSION_STORAGE_KEY) === '1') return;
+          sessionStorage.setItem(SESSION_STORAGE_KEY, '1');
+        } catch {
+          // Ignore storage errors
         }
-      : product;
 
-    // 兼容 addItem(product, { color }) 或 addItem(product) 兩種簽名
-    (addItem as (item: unknown, options?: { color?: string }) => void)(
-      itemPayload,
-      chosenColorName ? { color: chosenColorName } : undefined
-    );
-  };
+        if (globalLenis) {
+          globalLenis.stop();
+        }
+
+        setIsOpen(true);
+        requestAnimationFrame(() => {
+          setIsAnimating(true);
+        });
+      }, DELAY_AFTER_INTRO_MS);
+    };
+
+    const html = document.documentElement;
+    if (!html.classList.contains('intro-active')) {
+      scheduleOpen();
+    } else {
+      observer = new MutationObserver(() => {
+        if (!html.classList.contains('intro-active')) {
+          observer?.disconnect();
+          observer = null;
+          scheduleOpen();
+        }
+      });
+      observer.observe(html, {
+        attributes: true,
+        attributeFilter: ['class'],
+      });
+    }
+
+    return () => {
+      if (timer !== null) window.clearTimeout(timer);
+      if (observer) observer.disconnect();
+    };
+  }, [path]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeModal();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, closeModal]);
+
+  if (!isOpen) return null;
+
+  const frontImage = cardImages[0] || '';
+  const backImage = cardImages[1] || cardImages[0] || '';
 
   return (
     <div
-      className="
-        group
-        relative
-        bg-neutral-100
-        dark:bg-[#111112]
-        rounded-2xl
-        overflow-hidden
-        border
-        border-neutral-200
-        dark:border-neutral-800
-        transition-all
-        duration-400
-        [@media(hover:hover)]:hover:border-neutral-300
-        dark:[@media(hover:hover)]:hover:border-neutral-700
-        [@media(hover:hover)]:hover:-translate-y-1
-        shadow-none
-        select-none
-        flex
-        flex-col
-        h-full
-      "
+      className={`fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 transition-opacity duration-250 ${
+        isAnimating ? 'opacity-100' : 'opacity-0'
+      }`}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="holiday-promo-title"
     >
-      {/* IMAGE */}
-      <Link
-        to={productUrl}
-        onClick={() =>
-          void recordItemClick({
-            itemId: product.id,
-            itemName: product.name,
-            itemSlug: product.slug,
-            section: product.section,
-          })
+      <style>{`
+        @keyframes lcp-card-float-front {
+          0%, 100% { transform: translate(18px, 6px) rotate(4deg); }
+          50% { transform: translate(18px, -2px) rotate(4deg); }
         }
-        className="
-          block
-          relative
-          overflow-hidden
-          aspect-square
-          bg-neutral-200
-          dark:bg-neutral-800
-          [-webkit-touch-callout:none]
-          [-webkit-tap-highlight-color:transparent]
-        "
-      >
-        <img
-          src={displayImage}
-          alt={product.name}
-          onError={(e) => {
-            if (e.currentTarget.src !== product.image_url) {
-              e.currentTarget.src = product.image_url;
-            }
-          }}
-          draggable={false}
-          className="
-            w-full
-            h-full
-            object-cover
-            transition-transform
-            duration-700
-            [@media(hover:hover)]:[.group:hover_&]:scale-110
-            pointer-events-none
-            select-none
-          "
-        />
+        @keyframes lcp-card-float-back {
+          0%, 100% { transform: translate(-26px, -6px) rotate(-10deg); }
+          50% { transform: translate(-26px, -14px) rotate(-10deg); }
+        }
+        .lcp-float-front {
+          animation: lcp-card-float-front 4.5s ease-in-out infinite;
+        }
+        .lcp-float-back {
+          animation: lcp-card-float-back 5.2s ease-in-out infinite;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .lcp-float-front, .lcp-float-back { animation: none; }
+        }
+      `}</style>
 
-        {(showFreeBadge || showPromoBadge || showExclusiveBadge || showNewBadge) && (
-          <div className="absolute top-2 left-2 sm:top-3 sm:left-3">
-            <span
-              className={`
-                relative
-                overflow-hidden
-                inline-flex
-                items-center
-                px-2
-                py-0.5
-                sm:px-3
-                sm:py-1
-                ${showFreeBadge || showPromoBadge || showExclusiveBadge ? 'text-white' : 'text-neutral-950'}
-                text-[10px]
-                sm:text-xs
-                font-black
-                uppercase
-                tracking-wider
-                rounded-full
-                shadow-md
-              `}
-              style={{
-                backgroundColor: showFreeBadge
-                  ? '#F97316'
-                  : showPromoBadge
-                    ? '#9333EA'
-                    : showExclusiveBadge
-                      ? '#007AFF'
-                      : '#D2FF00',
-              }}
-            >
-              <span className="relative z-10">
-                {showFreeBadge
-                  ? 'FREE'
-                  : showPromoBadge
-                    ? promoBadgeLabel
-                    : showExclusiveBadge
-                      ? 'KITS EXCLUSIVE'
-                      : 'NEW IN'}
-              </span>
-
-              {showExclusiveBadge && (
-                <span
-                  aria-hidden="true"
-                  className="
-                    kits-exclusive-sweep
-                    pointer-events-none
-                    absolute
-                    z-20
-                    top-[-70%]
-                    bottom-[-70%]
-                    left-[-20%]
-                    w-[8px]
-                    rotate-[22deg]
-                    bg-white
-                  "
-                />
-              )}
-            </span>
-          </div>
-        )}
-
-        {/* PDF + XML BADGE FOR INSTRUCTIONS */}
-        {isInstruction && (
-          <div
-            aria-label="Includes PDF and BrickLink XML"
-            className="
-              pointer-events-none
-              absolute
-              bottom-2
-              right-2
-              sm:bottom-3
-              sm:right-3
-              z-10
-              flex
-              items-center
-              gap-1.5
-              sm:gap-2
-              px-2
-              py-1
-              sm:px-2.5
-              sm:py-1.5
-              rounded-xl
-              bg-white/95
-              backdrop-blur-md
-              border
-              border-neutral-200/90
-              shadow-sm
-            "
-          >
-            <PdfBadgeIcon className="w-4 h-4 sm:w-5 sm:h-5" />
-            <XmlBadgeIcon className="w-4 h-4 sm:w-5 sm:h-5" />
-          </div>
-        )}
-      </Link>
-
-      {/* CONTENT */}
+      {/* Backdrop */}
       <div
-        className="
-          p-3
-          sm:p-5
-          flex
-          flex-col
-          flex-1
-        "
+        className="absolute inset-0 bg-black/75 backdrop-blur-sm"
+        onClick={closeModal}
+        aria-hidden="true"
+      />
+
+      {/* Modal Card */}
+      <div
+        className={`relative w-full max-w-[780px] rounded-2xl overflow-hidden bg-[#0a0a0a] grid grid-cols-1 md:grid-cols-2 transition-all duration-300 ${
+          isAnimating
+            ? 'opacity-100 scale-100 translate-y-0'
+            : 'opacity-0 scale-95 translate-y-4'
+        }`}
       >
-        <div>
-          <Link
-            to={productUrl}
-            onClick={() =>
-              void recordItemClick({
-                itemId: product.id,
-                itemName: product.name,
-                itemSlug: product.slug,
-                section: product.section,
-              })
-            }
-            className="
-              block
-              [-webkit-tap-highlight-color:transparent]
-            "
-          >
-            <div
-              className="
-                h-12
-                sm:h-16
-                flex
-                items-start
-              "
-            >
-              <h3
-                className="
-                  text-neutral-900
-                  dark:text-white
-                  font-bold
-                  text-base
-                  sm:text-xl
-                  leading-tight
-                  line-clamp-2
-                "
-              >
-                {product.name}
-              </h3>
+        {/* Top-Right Close (X) Button */}
+        <button
+          type="button"
+          onClick={closeModal}
+          aria-label="Close promotion"
+          className="absolute top-3.5 right-3.5 z-30 w-8 h-8 rounded-full bg-black/60 border border-white/25 text-white/80 hover:text-white hover:border-white/60 flex items-center justify-center transition-colors cursor-pointer"
+        >
+          <X className="w-4 h-4" />
+        </button>
+
+        {/* Left Visual Panel: White Background + Bigger Floating Cards + PDF & XML Badges */}
+        <div className="relative min-h-[290px] md:min-h-[430px] bg-white overflow-hidden flex items-center justify-center p-6">
+          <div className="relative w-52 h-64 sm:w-60 sm:h-[305px] flex items-center justify-center -translate-y-2">
+            {/* Back Floating Card */}
+            <div className="lcp-float-back absolute inset-0 rounded-2xl bg-white border border-neutral-200/90 shadow-[0_14px_35px_rgba(0,0,0,0.12)] overflow-hidden flex items-center justify-center p-2">
+              {backImage ? (
+                <img
+                  src={backImage}
+                  alt="LCP Works Instruction Build"
+                  className="w-full h-full object-contain"
+                />
+              ) : (
+                <div className="w-full h-full bg-neutral-100 rounded-xl" />
+              )}
             </div>
-          </Link>
 
-          <p
-            className="
-              hidden
-              sm:block
-              text-neutral-500
-              dark:text-neutral-400
-              text-xs
-              sm:text-sm
-              mt-1
-              truncate
-            "
-          >
-            {isInstruction
-              ? product.theme
-              : `${product.piece_count} Pieces · ${product.theme}`}
-          </p>
+            {/* Front Floating Card */}
+            <div className="lcp-float-front absolute inset-0 rounded-2xl bg-white border border-neutral-200/90 shadow-[0_22px_50px_rgba(0,0,0,0.16)] overflow-hidden flex items-center justify-center p-2">
+              {frontImage ? (
+                <img
+                  src={frontImage}
+                  alt="LCP Works Featured Instruction"
+                  className="w-full h-full object-contain"
+                />
+              ) : (
+                <div className="w-full h-full bg-neutral-100 rounded-xl" />
+              )}
+            </div>
+          </div>
 
-          {/* 固定高度嘅色點區：確保無論有冇色點，成排卡片高度完全對齊 */}
-          <div
-            className="h-5 sm:h-6 flex items-center gap-2 mt-1.5 sm:mt-2"
-            aria-label={
-              hasMultipleColors
-                ? `${colorSwatches.length} color options available`
-                : undefined
-            }
-          >
-            {hasMultipleColors && (
-              <>
-                {visibleSwatches.map((swatch, idx) => {
-                  const isSelected = selectedColorIndex === idx;
-                  return (
-                    <button
-                      key={`${swatch.name}-${idx}`}
-                      type="button"
-                      title={swatch.name}
-                      aria-label={`Select ${swatch.name}`}
-                      aria-pressed={isSelected}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        setSelectedColorIndex(idx);
-                      }}
-                      className={`
-                        inline-flex
-                        items-center
-                        justify-center
-                        rounded-full
-                        transition-all
-                        duration-200
-                        cursor-pointer
-                        [@media(hover:hover)]:hover:scale-110
-                        active:scale-95
-                        focus:outline-none
-                        flex-shrink-0
-                        [-webkit-tap-highlight-color:transparent]
-                        ${
-                          isSelected
-                            ? 'ring-2 ring-neutral-900 dark:ring-white ring-offset-1 ring-offset-neutral-100 dark:ring-offset-[#111112]'
-                            : 'opacity-80 hover:opacity-100'
-                        }
-                      `}
-                    >
-                      <span
-                        className="
-                          block
-                          w-3.5
-                          h-3.5
-                          sm:w-4
-                          sm:h-4
-                          rounded-full
-                          border
-                          border-black/25
-                          dark:border-white/35
-                          shadow-sm
-                        "
-                        style={{ backgroundColor: swatch.hex }}
-                      />
-                    </button>
-                  );
-                })}
-
-                {remainingColorCount > 0 && (
-                  <Link
-                    to={`/product/${product.slug}`}
-                    title={`+${remainingColorCount} more colors`}
-                    className="
-                      inline-flex
-                      items-center
-                      justify-center
-                      h-3.5
-                      sm:h-4
-                      px-1.5
-                      rounded-full
-                      bg-neutral-200
-                      dark:bg-neutral-800
-                      border
-                      border-neutral-300
-                      dark:border-neutral-700
-                      text-[9px]
-                      sm:text-[10px]
-                      font-bold
-                      text-neutral-700
-                      dark:text-neutral-300
-                      leading-none
-                      transition-transform
-                      duration-200
-                      [@media(hover:hover)]:hover:scale-110
-                    "
-                  >
-                    +{remainingColorCount}
-                  </Link>
-                )}
-              </>
-            )}
+          {/* Aesthetic PDF + XML Badges at Bottom Right of Container */}
+          <div className="absolute bottom-3.5 right-3.5 z-20 flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white/90 backdrop-blur-md border border-neutral-200 shadow-sm">
+            <PdfBadgeIcon className="w-6 h-6" />
+            <XmlBadgeIcon className="w-6 h-6" />
           </div>
         </div>
 
-        {/* PRICE + BUTTON */}
-        <div
-          className="
-            flex
-            items-center
-            justify-between
-            pt-2
-            sm:pt-3
-            gap-1.5
-            sm:gap-2
-            mt-auto
-            min-h-[42px]
-          "
-        >
-          <div className="relative min-w-0 flex items-baseline sm:gap-1.5">
-            <span
-              className="
-                text-neutral-900
-                dark:text-white
-                text-sm
-                sm:text-lg
-                font-bold
-                whitespace-nowrap
-              "
-            >
-              {formatPrice(product.price)}
-            </span>
-
-            {hasDiscount && compareAtPrice && (
-              <span
-                className="
-                  absolute
-                  left-0
-                  top-full
-                  mt-0.5
-                  sm:static
-                  sm:mt-0
-                  text-neutral-400
-                  dark:text-neutral-500
-                  text-[10px]
-                  sm:text-sm
-                  leading-none
-                  line-through
-                  font-medium
-                  whitespace-nowrap
-                "
-              >
-                {formatPrice(compareAtPrice)}
-              </span>
-            )}
-          </div>
-
+        {/* Right Content Panel */}
+        <div className="p-6 sm:p-8 flex flex-col justify-center bg-[#0a0a0a] text-white">
           <div
-            className="
-              w-[68px]
-              h-[40px]
-              flex
-              items-center
-              justify-center
-              flex-shrink-0
-            "
+            className="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full text-neutral-950 text-[11px] font-black uppercase tracking-wider mb-4"
+            style={{ backgroundColor: '#D2FF00' }}
           >
-            {product.in_stock && (
-              <button
-                onClick={handleQuickAdd}
-                className="
-                  flex
-                  items-center
-                  justify-center
-                  gap-1.5
-                  px-3
-                  py-2
-                  sm:px-4
-                  sm:py-2.5
-                  bg-neutral-900
-                  text-white
-                  dark:bg-white
-                  dark:text-neutral-950
-                  text-xs
-                  sm:text-sm
-                  font-bold
-                  rounded-lg
-                  [@media(hover:hover)]:hover:bg-neutral-800
-                  dark:[@media(hover:hover)]:hover:bg-neutral-200
-                  transition-all
-                  [@media(hover:hover)]:hover:scale-105
-                  active:scale-95
-                  whitespace-nowrap
-                  [-webkit-tap-highlight-color:transparent]
-                "
-              >
-                <Plus
-                  className="
-                    w-3.5
-                    h-3.5
-                    sm:w-4
-                    sm:h-4
-                    flex-shrink-0
-                  "
-                />
-                Add
-              </button>
-            )}
+            <span className="w-1.5 h-1.5 rounded-full bg-neutral-950 animate-pulse" />
+            Holiday Sale Is Live
           </div>
+
+          <h2
+            id="holiday-promo-title"
+            className="text-3xl sm:text-[34px] font-extrabold tracking-tight leading-[1.1] text-white mb-3"
+          >
+            Instructions:
+            <br />
+            Buy 2, Get 1 Free
+          </h2>
+
+          <p className="text-sm text-neutral-400 leading-relaxed mb-7">
+            Instant PDF download + BrickLink XML parts list. Discount applies automatically at checkout until{' '}
+            <span className="text-white font-semibold">Dec 31, 2026</span>.
+          </p>
+
+          {/* Primary CTA Button */}
+          <button
+            type="button"
+            onClick={handleShopNow}
+            className="w-full py-3.5 px-6 rounded-full bg-white text-neutral-950 font-bold text-xs sm:text-sm uppercase tracking-wider hover:bg-neutral-200 transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+          >
+            Shop Now
+          </button>
+
+          {/* No Thanks Dismiss */}
+          <button
+            type="button"
+            onClick={closeModal}
+            className="mt-3 text-xs text-neutral-500 hover:text-neutral-300 transition-colors self-center cursor-pointer"
+          >
+            No thanks
+          </button>
         </div>
       </div>
     </div>
