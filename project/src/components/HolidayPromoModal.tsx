@@ -18,7 +18,7 @@ function isAllowedPath(routePath: string): boolean {
   return !BLOCKED_PATH_PREFIXES.some((prefix) => clean.startsWith(prefix));
 }
 
-function PdfBadgeIcon({ className = 'w-7 h-7' }: { className?: string }) {
+function PdfBadgeIcon({ className = 'w-6 h-6' }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" fill="none" className={className} aria-label="PDF">
       <path
@@ -42,7 +42,7 @@ function PdfBadgeIcon({ className = 'w-7 h-7' }: { className?: string }) {
   );
 }
 
-function XmlBadgeIcon({ className = 'w-7 h-7' }: { className?: string }) {
+function XmlBadgeIcon({ className = 'w-6 h-6' }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" fill="none" className={className} aria-label="XML">
       <path
@@ -75,7 +75,6 @@ export default function HolidayPromoModal() {
     CUSTOM_CARD_IMAGES ? [...CUSTOM_CARD_IMAGES] : []
   );
 
-  // Auto-fetch 2 instruction product thumbnails for the floating cards
   useEffect(() => {
     if (CUSTOM_CARD_IMAGES || !isHolidayB2G1Active()) return;
 
@@ -217,12 +216,12 @@ export default function HolidayPromoModal() {
     >
       <style>{`
         @keyframes lcp-card-float-front {
-          0%, 100% { transform: translate(16px, 8px) rotate(4deg); }
-          50% { transform: translate(16px, 0px) rotate(4deg); }
+          0%, 100% { transform: translate(18px, 6px) rotate(4deg); }
+          50% { transform: translate(18px, -2px) rotate(4deg); }
         }
         @keyframes lcp-card-float-back {
-          0%, 100% { transform: translate(-28px, -6px) rotate(-11deg); }
-          50% { transform: translate(-28px, -13px) rotate(-11deg); }
+          0%, 100% { transform: translate(-26px, -6px) rotate(-10deg); }
+          50% { transform: translate(-26px, -14px) rotate(-10deg); }
         }
         .lcp-float-front {
           animation: lcp-card-float-front 4.5s ease-in-out infinite;
@@ -242,9 +241,9 @@ export default function HolidayPromoModal() {
         aria-hidden="true"
       />
 
-      {/* Modal Card (no red border / no red shadow) */}
+      {/* Modal Card */}
       <div
-        className={`relative w-full max-w-[760px] rounded-2xl overflow-hidden bg-[#0a0a0a] grid grid-cols-1 md:grid-cols-2 transition-all duration-300 ${
+        className={`relative w-full max-w-[780px] rounded-2xl overflow-hidden bg-[#0a0a0a] grid grid-cols-1 md:grid-cols-2 transition-all duration-300 ${
           isAnimating
             ? 'opacity-100 scale-100 translate-y-0'
             : 'opacity-0 scale-95 translate-y-4'
@@ -260,11 +259,11 @@ export default function HolidayPromoModal() {
           <X className="w-4 h-4" />
         </button>
 
-        {/* Left Visual Panel: Floating Stacked Cards + PDF & XML Logos */}
-        <div className="relative min-h-[250px] md:min-h-[410px] bg-[#0d0d0d] overflow-hidden flex items-center justify-center p-8">
-          <div className="relative w-44 h-56 sm:w-48 sm:h-60 flex items-center justify-center">
+        {/* Left Visual Panel: White Background + Bigger Floating Cards + PDF & XML Badges */}
+        <div className="relative min-h-[290px] md:min-h-[430px] bg-white overflow-hidden flex items-center justify-center p-6">
+          <div className="relative w-52 h-64 sm:w-60 sm:h-[305px] flex items-center justify-center -translate-y-2">
             {/* Back Floating Card */}
-            <div className="lcp-float-back absolute inset-0 rounded-2xl bg-white shadow-xl overflow-hidden flex items-center justify-center p-2">
+            <div className="lcp-float-back absolute inset-0 rounded-2xl bg-white border border-neutral-200/90 shadow-[0_14px_35px_rgba(0,0,0,0.12)] overflow-hidden flex items-center justify-center p-2">
               {backImage ? (
                 <img
                   src={backImage}
@@ -277,7 +276,7 @@ export default function HolidayPromoModal() {
             </div>
 
             {/* Front Floating Card */}
-            <div className="lcp-float-front absolute inset-0 rounded-2xl bg-white shadow-2xl overflow-hidden flex items-center justify-center p-2">
+            <div className="lcp-float-front absolute inset-0 rounded-2xl bg-white border border-neutral-200/90 shadow-[0_22px_50px_rgba(0,0,0,0.16)] overflow-hidden flex items-center justify-center p-2">
               {frontImage ? (
                 <img
                   src={frontImage}
@@ -291,16 +290,19 @@ export default function HolidayPromoModal() {
           </div>
 
           {/* Aesthetic PDF + XML Badges at Bottom Right of Container */}
-          <div className="absolute bottom-3.5 right-3.5 z-20 flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white/[0.06] backdrop-blur-md border border-white/10 shadow-lg">
-            <PdfBadgeIcon className="w-6 h-6 drop-shadow-sm" />
-            <XmlBadgeIcon className="w-6 h-6 drop-shadow-sm" />
+          <div className="absolute bottom-3.5 right-3.5 z-20 flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-white/90 backdrop-blur-md border border-neutral-200 shadow-sm">
+            <PdfBadgeIcon className="w-6 h-6" />
+            <XmlBadgeIcon className="w-6 h-6" />
           </div>
         </div>
 
         {/* Right Content Panel */}
         <div className="p-6 sm:p-8 flex flex-col justify-center bg-[#0a0a0a] text-white">
-          <div className="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-red-600 text-white text-[11px] font-bold uppercase tracking-wider mb-4">
-            <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+          <div
+            className="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full text-neutral-950 text-[11px] font-black uppercase tracking-wider mb-4"
+            style={{ backgroundColor: '#D2FF00' }}
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-neutral-950 animate-pulse" />
             Holiday Sale Is Live
           </div>
 
