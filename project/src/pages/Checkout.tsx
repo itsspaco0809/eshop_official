@@ -20,7 +20,7 @@ import {
   Gift,
 } from 'lucide-react';
 
-import { useCart } from '@/lib/cart';
+import { useCart, calculateInstructionB2G1 } from '@/lib/cart';
 import { useAuth } from '@/lib/auth';
 import { Link, useRouter } from '@/lib/router';
 import { supabase } from '@/lib/supabase';
@@ -240,7 +240,6 @@ export default function Checkout() {
     );
   });
 
-  // Always pull fresh reward status from DB when entering Checkout
   useEffect(() => {
     refreshPaddockRewards();
   }, [refreshPaddockRewards]);
@@ -549,7 +548,6 @@ export default function Checkout() {
     return acc + Math.round(unitLocal * 100) * (item.quantity || 1);
   }, 0);
 
-  // Polybag gift is physical — only attached to orders with physical kits/parts
   const eligiblePolybagQty = !user
     ? 0
     : paddockDoublePolybagUnlocked
@@ -696,20 +694,30 @@ export default function Checkout() {
     };
   }, [orderId]);
 
-  let localDiscountMinor = 0;
+  const holidayB2G1 = calculateInstructionB2G1(items, (item) =>
+    Math.round(calculateLocalAmount(getProductPriceUSD(item.product?.price)) * 100)
+  );
+  const holidayB2G1DiscountMinor = holidayB2G1.discountAmount;
+  const localSubtotalAfterHolidayMinor = Math.max(
+    0,
+    localSubtotalMinor - holidayB2G1DiscountMinor
+  );
+
+  let localCouponDiscountMinor = 0;
   if (appliedCoupon) {
     if (appliedCoupon.discountType === 'percentage') {
-      localDiscountMinor = Math.round(
-        localSubtotalMinor * (appliedCoupon.discountValue / 100)
+      localCouponDiscountMinor = Math.round(
+        localSubtotalAfterHolidayMinor * (appliedCoupon.discountValue / 100)
       );
     } else {
-      localDiscountMinor = Math.min(
+      localCouponDiscountMinor = Math.min(
         Math.round(appliedCoupon.discountValue * 100),
-        localSubtotalMinor
+        localSubtotalAfterHolidayMinor
       );
     }
   }
 
+  const localDiscountMinor = holidayB2G1DiscountMinor + localCouponDiscountMinor;
   const localTaxableMinor = Math.max(0, localSubtotalMinor - localDiscountMinor);
 
   const basePhysicalSubtotalUSD = items.reduce((acc, item) => {
@@ -911,6 +919,7 @@ export default function Checkout() {
         notes: form.notes,
         coupon_code: appliedCoupon ? appliedCoupon.code : null,
         discount_amount: localDiscountMinor,
+        holiday_b2g1_discount: holidayB2G1DiscountMinor,
         paddock_polybag_gifts: polybagGiftQty,
         shipping: localShippingMinor,
         total_amount: localTotalMinor,
@@ -966,7 +975,6 @@ export default function Checkout() {
         throw new Error(data?.error || data?.message || 'Order creation failed.');
       }
 
-      // Cash or $0 Free orders settle immediately on the server — refresh rewards now
       if (isCashPayment || localTotalMinor === 0) {
         if (!data.order_id) {
           throw new Error('Order was created but no order reference was returned.');
@@ -981,7 +989,6 @@ export default function Checkout() {
         return;
       }
 
-      // Stripe orders: DO NOT mark rewards claimed yet — stripe-webhook claims them once payment succeeds
       if (typeof data.checkout_url !== 'string' || !data.checkout_url) {
         throw new Error('Stripe checkout URL was not returned.');
       }
@@ -1497,7 +1504,7 @@ export default function Checkout() {
                         (
                         {appliedCoupon.discountType === 'percentage'
                           ? `${appliedCoupon.discountValue}% OFF`
-                          : `-${formatLocalDirect(localDiscountMinor / 100)}`}
+                          : `-${formatLocalDirect(localCouponDiscountMinor / 100)}`}
                         )
                       </span>
                     </div>
@@ -1567,10 +1574,20 @@ export default function Checkout() {
                   </span>
                 </div>
 
+                {holidayB2G1DiscountMinor > 0 && (
+                  <div className="flex justify-between text-sm text-emerald-600 dark:text-emerald-400">
+                    <span>
+                      Holiday Sale ({holidayB2G1.freeCount} Free Instruction
+                      {holidayB2G1.freeCount > 1 ? 's' : ''})
+                    </span>
+                    <span>-{formatLocalDirect(holidayB2G1DiscountMinor / 100)}</span>
+                  </div>
+                )}
+
                 {appliedCoupon && (
                   <div className="flex justify-between text-sm text-emerald-600 dark:text-emerald-400">
                     <span>Discount ({appliedCoupon.code})</span>
-                    <span>-{formatLocalDirect(localDiscountMinor / 100)}</span>
+                    <span>-{formatLocalDirect(localCouponDiscountMinor / 100)}</span>
                   </div>
                 )}
 
