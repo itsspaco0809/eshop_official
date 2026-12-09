@@ -31,6 +31,55 @@ interface ProductCardProps {
   isReady?: boolean;
 }
 
+function PdfBadgeIcon({ className = 'w-5 h-5' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 64 64" fill="none" className={className} aria-label="PDF">
+      <path
+        d="M14 6C10.6863 6 8 8.68629 8 12V52C8 55.3137 10.6863 58 14 58H50C53.3137 58 56 55.3137 56 52V22L40 6H14Z"
+        fill="#E5252A"
+      />
+      <path d="M40 6V22H56L40 6Z" fill="#F27275" />
+      <text
+        x="32"
+        y="45"
+        textAnchor="middle"
+        fill="#FFFFFF"
+        fontSize="16"
+        fontWeight="800"
+        fontFamily="system-ui, -apple-system, sans-serif"
+        letterSpacing="0.5"
+      >
+        PDF
+      </text>
+    </svg>
+  );
+}
+
+function XmlBadgeIcon({ className = 'w-5 h-5' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 64 64" fill="none" className={className} aria-label="XML">
+      <path
+        d="M20 6C16.6863 6 14 8.68629 14 12V52C14 55.3137 16.6863 58 20 58H52C55.3137 58 58 55.3137 58 52V22L42 6H20Z"
+        fill="#FFA71A"
+      />
+      <path d="M42 6V22H58L42 6Z" fill="#C97F0D" />
+      <rect x="4" y="27" width="44" height="19" rx="4" fill="#C97F0D" />
+      <text
+        x="26"
+        y="41.5"
+        textAnchor="middle"
+        fill="#FFFFFF"
+        fontSize="13.5"
+        fontWeight="800"
+        fontFamily="system-ui, -apple-system, sans-serif"
+        letterSpacing="0.5"
+      >
+        XML
+      </text>
+    </svg>
+  );
+}
+
 const FALLBACK_COLOR_NAMES: Record<string, string> = {
   red: '#DC2626',
   blue: '#38BDF8',
@@ -340,6 +389,39 @@ export default function ProductCard({
                 />
               )}
             </span>
+          </div>
+        )}
+
+        {/* PDF + XML BADGE FOR INSTRUCTIONS */}
+        {isInstruction && (
+          <div
+            aria-label="Includes PDF and BrickLink XML"
+            className="
+              pointer-events-none
+              absolute
+              bottom-2
+              right-2
+              sm:bottom-3
+              sm:right-3
+              z-10
+              flex
+              items-center
+              gap-1.5
+              sm:gap-2
+              px-2
+              py-1
+              sm:px-2.5
+              sm:py-1.5
+              rounded-xl
+              bg-white/95
+              backdrop-blur-md
+              border
+              border-neutral-200/90
+              shadow-sm
+            "
+          >
+            <PdfBadgeIcon className="w-4 h-4 sm:w-5 sm:h-5" />
+            <XmlBadgeIcon className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
         )}
       </Link>
