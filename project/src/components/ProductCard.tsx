@@ -424,6 +424,42 @@ export default function ProductCard({
             <XmlBadgeIcon className="w-4 h-4 sm:w-5 sm:h-5" />
           </div>
         )}
+
+        {/* BOX MOCKUP BADGE FOR KITS */}
+        {isKit && (
+          <div
+            aria-label="Includes physical collector box"
+            className="
+              pointer-events-none
+              absolute
+              bottom-1.5
+              right-1.5
+              sm:bottom-2.5
+              sm:right-2.5
+              z-10
+              flex
+              items-center
+              justify-center
+              px-1.5
+              py-1
+              sm:px-2
+              sm:py-1.5
+              rounded-xl
+              bg-white/95
+              backdrop-blur-md
+              border
+              border-neutral-200/90
+              shadow-sm
+            "
+          >
+            <img
+              src="/kit-box.png"
+              alt="LCP.works Collector Box"
+              draggable={false}
+              className="w-9 h-6 sm:w-12 sm:h-8 object-contain drop-shadow-[0_2px_4px_rgba(0,0,0,0.2)] select-none"
+            />
+          </div>
+        )}
       </Link>
 
       {/* CONTENT */}
