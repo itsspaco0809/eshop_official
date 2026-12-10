@@ -18,17 +18,17 @@ type MarqueeItem = {
 
 const BASE_MARQUEE_ITEMS: MarqueeItem[] = [
   {
-    text: '✈️ FREE WORLDWIDE SHIPPING ON ORDERS $99+ (OR EQUIVALENT)',
+    text: 'FREE WORLDWIDE SHIPPING ON ORDERS $99+ (OR EQUIVALENT)',
     to: '/store',
   },
   {
-    text: '🧱 BUY ANY 2 KITS & GET A FREE RANDOM POLYBAG!',
+    text: 'BUY ANY 2 KITS & GET A FREE RANDOM POLYBAG!',
     to: '/store',
   },
 ];
 
 const HOLIDAY_MARQUEE_ITEM: MarqueeItem = {
-  text: '🎄 HOLIDAY BUILD SALE: BUY 2 INSTRUCTIONS, GET 1 FREE — INSTANT PDF + BRICKLINK PARTS LIST ⚡',
+  text: 'HOLIDAY BUILD SALE: BUY 2 INSTRUCTIONS, GET 1 FREE — INSTANT PDF + BRICKLINK PARTS LIST',
   to: '/instructions',
 };
 
