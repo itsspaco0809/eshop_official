@@ -9,8 +9,8 @@ const SESSION_STORAGE_KEY = 'lcp_holiday_b2g1_popup_seen';
 const DELAY_AFTER_INTRO_MS = 3000;
 const FADE_DURATION_MS = 350;
 
-// 如果想指定固定某兩張圖，可以貼 URL 入嚟；留空會自動由 Supabase 抽 2 張 Instruction 產品圖
-const CUSTOM_CARD_IMAGES: [string, string] | null = null;
+// 如果想指定固定某四張圖，可以貼 URL 入嚟；留空會自動由 Supabase 抽 4 張 Instruction 產品圖
+const CUSTOM_CARD_IMAGES: [string, string, string, string] | null = null;
 
 const BLOCKED_PATH_PREFIXES = ['/checkout', '/admin', '/order-history'];
 
@@ -99,7 +99,7 @@ export default function HolidayPromoModal() {
         .filter((u): u is string => Boolean(u));
 
       if (urls.length > 0) {
-        setCardImages(urls.slice(0, 2));
+        setCardImages(urls.slice(0, 4));
       }
     };
 
@@ -109,24 +109,61 @@ export default function HolidayPromoModal() {
     };
   }, []);
 
-  const finishClose = useCallback(
-    (afterClose?: () => void) => {
-      closingRef.current = false;
-      setIsOpen(false);
+  // Lock background scroll completely on mobile (iOS Safari + Android) & Lenis
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const scrollY = window.scrollY;
+    const html = document.documentElement;
+    const body = document.body;
+
+    const prevHtmlOverflow = html.style.overflow;
+    const prevBodyPosition = body.style.position;
+    const prevBodyTop = body.style.top;
+    const prevBodyLeft = body.style.left;
+    const prevBodyRight = body.style.right;
+    const prevBodyWidth = body.style.width;
+    const prevBodyOverflow = body.style.overflow;
+
+    html.style.overflow = 'hidden';
+    body.style.position = 'fixed';
+    body.style.top = `-${scrollY}px`;
+    body.style.left = '0';
+    body.style.right = '0';
+    body.style.width = '100%';
+    body.style.overflow = 'hidden';
+
+    if (globalLenis) {
+      globalLenis.stop();
+    }
+
+    return () => {
+      html.style.overflow = prevHtmlOverflow;
+      body.style.position = prevBodyPosition;
+      body.style.top = prevBodyTop;
+      body.style.left = prevBodyLeft;
+      body.style.right = prevBodyRight;
+      body.style.width = prevBodyWidth;
+      body.style.overflow = prevBodyOverflow;
+
+      window.scrollTo(0, scrollY);
 
       if (
         globalLenis &&
-        !document.documentElement.classList.contains('cart-open') &&
-        !document.documentElement.classList.contains('mobile-menu-open') &&
-        !document.documentElement.classList.contains('intro-active')
+        !html.classList.contains('cart-open') &&
+        !html.classList.contains('mobile-menu-open') &&
+        !html.classList.contains('intro-active')
       ) {
         globalLenis.start();
       }
+    };
+  }, [isOpen]);
 
-      afterClose?.();
-    },
-    []
-  );
+  const finishClose = useCallback((afterClose?: () => void) => {
+    closingRef.current = false;
+    setIsOpen(false);
+    afterClose?.();
+  }, []);
 
   const closeModal = useCallback(
     (afterClose?: () => void) => {
@@ -184,10 +221,6 @@ export default function HolidayPromoModal() {
           // Ignore storage errors
         }
 
-        if (globalLenis) {
-          globalLenis.stop();
-        }
-
         closingRef.current = false;
         setIsVisible(false);
         setIsOpen(true);
@@ -243,12 +276,14 @@ export default function HolidayPromoModal() {
 
   if (!isOpen) return null;
 
-  const frontImage = cardImages[0] || '';
-  const backImage = cardImages[1] || cardImages[0] || '';
+  const img1 = cardImages[0] || '';
+  const img2 = cardImages[1] || img1;
+  const img3 = cardImages[2] || img2;
+  const img4 = cardImages[3] || img3;
 
   return (
     <div
-      className={`fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 transition-opacity duration-300 ease-out ${
+      className={`fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 touch-none overscroll-none transition-opacity duration-300 ease-out ${
         isVisible ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
       }`}
       role="dialog"
@@ -256,28 +291,42 @@ export default function HolidayPromoModal() {
       aria-labelledby="holiday-promo-title"
     >
       <style>{`
-        @keyframes lcp-card-float-front {
-          0%, 100% { transform: translate(18px, 6px) rotate(4deg); }
-          50% { transform: translate(18px, -2px) rotate(4deg); }
+        @keyframes lcp-card-float-1 {
+          0%, 100% { transform: translate(16px, 12px) rotate(4deg) scale(1); }
+          50% { transform: translate(16px, 5px) rotate(4deg) scale(1); }
         }
-        @keyframes lcp-card-float-back {
-          0%, 100% { transform: translate(-26px, -6px) rotate(-10deg); }
-          50% { transform: translate(-26px, -14px) rotate(-10deg); }
+        @keyframes lcp-card-float-2 {
+          0%, 100% { transform: translate(-18px, 4px) rotate(-6deg) scale(0.96); }
+          50% { transform: translate(-18px, -3px) rotate(-6deg) scale(0.96); }
         }
-        .lcp-float-front {
-          animation: lcp-card-float-front 4.5s ease-in-out infinite;
+        @keyframes lcp-card-float-3 {
+          0%, 100% { transform: translate(28px, -14px) rotate(11deg) scale(0.92); }
+          50% { transform: translate(28px, -21px) rotate(11deg) scale(0.92); }
         }
-        .lcp-float-back {
-          animation: lcp-card-float-back 5.2s ease-in-out infinite;
+        @keyframes lcp-card-float-4 {
+          0%, 100% { transform: translate(-34px, -18px) rotate(-14deg) scale(0.88); }
+          50% { transform: translate(-34px, -25px) rotate(-14deg) scale(0.88); }
+        }
+        .lcp-float-1 {
+          animation: lcp-card-float-1 4.4s ease-in-out infinite;
+        }
+        .lcp-float-2 {
+          animation: lcp-card-float-2 4.9s ease-in-out infinite;
+        }
+        .lcp-float-3 {
+          animation: lcp-card-float-3 5.3s ease-in-out infinite;
+        }
+        .lcp-float-4 {
+          animation: lcp-card-float-4 5.8s ease-in-out infinite;
         }
         @media (prefers-reduced-motion: reduce) {
-          .lcp-float-front, .lcp-float-back { animation: none; }
+          .lcp-float-1, .lcp-float-2, .lcp-float-3, .lcp-float-4 { animation: none; }
         }
       `}</style>
 
       {/* Backdrop Fade */}
       <div
-        className={`absolute inset-0 bg-black/75 backdrop-blur-sm transition-opacity duration-300 ease-out ${
+        className={`absolute inset-0 bg-black/75 backdrop-blur-sm touch-none overscroll-none transition-opacity duration-300 ease-out ${
           isVisible ? 'opacity-100' : 'opacity-0'
         }`}
         onClick={() => closeModal()}
@@ -286,7 +335,7 @@ export default function HolidayPromoModal() {
 
       {/* Modal Card Fade + Subtle Scale */}
       <div
-        className={`relative w-full max-w-[780px] rounded-2xl overflow-hidden bg-[#0a0a0a] grid grid-cols-1 md:grid-cols-2 transition-all duration-300 ease-out ${
+        className={`relative w-full max-w-[780px] max-h-[92dvh] rounded-2xl overflow-hidden bg-[#0a0a0a] grid grid-cols-1 md:grid-cols-2 transition-all duration-300 ease-out ${
           isVisible
             ? 'opacity-100 scale-100 translate-y-0'
             : 'opacity-0 scale-95 translate-y-3'
@@ -302,15 +351,15 @@ export default function HolidayPromoModal() {
           <X className="w-4 h-4" />
         </button>
 
-        {/* Left Visual Panel: White Background + Bigger Floating Cards + PDF & XML Icons */}
-        <div className="relative min-h-[290px] md:min-h-[430px] bg-white overflow-hidden flex items-center justify-center p-6">
-          <div className="relative w-52 h-64 sm:w-60 sm:h-[305px] flex items-center justify-center -translate-y-2">
-            {/* Back Floating Card */}
-            <div className="lcp-float-back absolute inset-0 rounded-2xl bg-white border border-neutral-200/90 shadow-[0_14px_35px_rgba(0,0,0,0.12)] overflow-hidden flex items-center justify-center p-2">
-              {backImage ? (
+        {/* Left Visual Panel: White Background + 4 Fanned Floating Cards + PDF & XML Icons */}
+        <div className="relative min-h-[270px] sm:min-h-[300px] md:min-h-[430px] bg-white overflow-hidden flex items-center justify-center p-6">
+          <div className="relative w-44 h-56 sm:w-52 sm:h-[268px] flex items-center justify-center -translate-y-1">
+            {/* Card 4 (Backmost - Left) */}
+            <div className="lcp-float-4 z-[1] absolute inset-0 rounded-2xl bg-white border border-neutral-200/90 shadow-[0_10px_24px_rgba(0,0,0,0.09)] overflow-hidden flex items-center justify-center p-2">
+              {img4 ? (
                 <img
-                  src={backImage}
-                  alt="LCP Works Instruction Build"
+                  src={img4}
+                  alt="LCP Works Instruction Build 4"
                   className="w-full h-full object-contain"
                 />
               ) : (
@@ -318,11 +367,37 @@ export default function HolidayPromoModal() {
               )}
             </div>
 
-            {/* Front Floating Card */}
-            <div className="lcp-float-front absolute inset-0 rounded-2xl bg-white border border-neutral-200/90 shadow-[0_22px_50px_rgba(0,0,0,0.16)] overflow-hidden flex items-center justify-center p-2">
-              {frontImage ? (
+            {/* Card 3 (Mid-Back - Right) */}
+            <div className="lcp-float-3 z-[2] absolute inset-0 rounded-2xl bg-white border border-neutral-200/90 shadow-[0_13px_30px_rgba(0,0,0,0.11)] overflow-hidden flex items-center justify-center p-2">
+              {img3 ? (
                 <img
-                  src={frontImage}
+                  src={img3}
+                  alt="LCP Works Instruction Build 3"
+                  className="w-full h-full object-contain"
+                />
+              ) : (
+                <div className="w-full h-full bg-neutral-100 rounded-xl" />
+              )}
+            </div>
+
+            {/* Card 2 (Mid-Front - Left) */}
+            <div className="lcp-float-2 z-[3] absolute inset-0 rounded-2xl bg-white border border-neutral-200/90 shadow-[0_16px_38px_rgba(0,0,0,0.13)] overflow-hidden flex items-center justify-center p-2">
+              {img2 ? (
+                <img
+                  src={img2}
+                  alt="LCP Works Instruction Build 2"
+                  className="w-full h-full object-contain"
+                />
+              ) : (
+                <div className="w-full h-full bg-neutral-100 rounded-xl" />
+              )}
+            </div>
+
+            {/* Card 1 (Front Hero) */}
+            <div className="lcp-float-1 z-[4] absolute inset-0 rounded-2xl bg-white border border-neutral-200/90 shadow-[0_22px_50px_rgba(0,0,0,0.17)] overflow-hidden flex items-center justify-center p-2">
+              {img1 ? (
+                <img
+                  src={img1}
                   alt="LCP Works Featured Instruction"
                   className="w-full h-full object-contain"
                 />
