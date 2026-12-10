@@ -109,7 +109,7 @@ export default function HolidayPromoModal() {
     };
   }, []);
 
-  // Lock background scroll completely on mobile (iOS Safari + Android) & Lenis
+  // 手機（iOS Safari / Android）及 Lenis 徹底鎖死背景捲動
   useEffect(() => {
     if (!isOpen) return;
 
@@ -291,36 +291,41 @@ export default function HolidayPromoModal() {
       aria-labelledby="holiday-promo-title"
     >
       <style>{`
-        @keyframes lcp-card-float-1 {
-          0%, 100% { transform: translate(16px, 12px) rotate(4deg) scale(1); }
-          50% { transform: translate(16px, 5px) rotate(4deg) scale(1); }
+        /* 撲克牌扇形展開：以底部正中為軸心由左至右弧形排開，4 架車都會清晰露出 */
+        @keyframes lcp-poker-fan-1 {
+          0%, 100% { transform: translate(-46px, 8px) rotate(-22deg); }
+          50% { transform: translate(-46px, 3px) rotate(-22deg); }
         }
-        @keyframes lcp-card-float-2 {
-          0%, 100% { transform: translate(-18px, 4px) rotate(-6deg) scale(0.96); }
-          50% { transform: translate(-18px, -3px) rotate(-6deg) scale(0.96); }
+        @keyframes lcp-poker-fan-2 {
+          0%, 100% { transform: translate(-16px, -2px) rotate(-7deg); }
+          50% { transform: translate(-16px, -7px) rotate(-7deg); }
         }
-        @keyframes lcp-card-float-3 {
-          0%, 100% { transform: translate(28px, -14px) rotate(11deg) scale(0.92); }
-          50% { transform: translate(28px, -21px) rotate(11deg) scale(0.92); }
+        @keyframes lcp-poker-fan-3 {
+          0%, 100% { transform: translate(16px, -2px) rotate(7deg); }
+          50% { transform: translate(16px, -7px) rotate(7deg); }
         }
-        @keyframes lcp-card-float-4 {
-          0%, 100% { transform: translate(-34px, -18px) rotate(-14deg) scale(0.88); }
-          50% { transform: translate(-34px, -25px) rotate(-14deg) scale(0.88); }
+        @keyframes lcp-poker-fan-4 {
+          0%, 100% { transform: translate(46px, 8px) rotate(22deg); }
+          50% { transform: translate(46px, 3px) rotate(22deg); }
         }
-        .lcp-float-1 {
-          animation: lcp-card-float-1 4.4s ease-in-out infinite;
+        .lcp-poker-1 {
+          transform-origin: 50% 92%;
+          animation: lcp-poker-fan-1 4.6s ease-in-out infinite;
         }
-        .lcp-float-2 {
-          animation: lcp-card-float-2 4.9s ease-in-out infinite;
+        .lcp-poker-2 {
+          transform-origin: 50% 92%;
+          animation: lcp-poker-fan-2 5.0s ease-in-out infinite;
         }
-        .lcp-float-3 {
-          animation: lcp-card-float-3 5.3s ease-in-out infinite;
+        .lcp-poker-3 {
+          transform-origin: 50% 92%;
+          animation: lcp-poker-fan-3 5.4s ease-in-out infinite;
         }
-        .lcp-float-4 {
-          animation: lcp-card-float-4 5.8s ease-in-out infinite;
+        .lcp-poker-4 {
+          transform-origin: 50% 92%;
+          animation: lcp-poker-fan-4 5.8s ease-in-out infinite;
         }
         @media (prefers-reduced-motion: reduce) {
-          .lcp-float-1, .lcp-float-2, .lcp-float-3, .lcp-float-4 { animation: none; }
+          .lcp-poker-1, .lcp-poker-2, .lcp-poker-3, .lcp-poker-4 { animation: none; }
         }
       `}</style>
 
@@ -351,11 +356,11 @@ export default function HolidayPromoModal() {
           <X className="w-4 h-4" />
         </button>
 
-        {/* Left Visual Panel: White Background + 4 Fanned Floating Cards + PDF & XML Icons */}
+        {/* Left Visual Panel: White Background + Poker-Hand Fan Cards + PDF & XML Icons */}
         <div className="relative min-h-[270px] sm:min-h-[300px] md:min-h-[430px] bg-white overflow-hidden flex items-center justify-center p-6">
-          <div className="relative w-44 h-56 sm:w-52 sm:h-[268px] flex items-center justify-center -translate-y-1">
-            {/* Card 4 (Backmost - Left) */}
-            <div className="lcp-float-4 z-[1] absolute inset-0 rounded-2xl bg-white border border-neutral-200/90 shadow-[0_10px_24px_rgba(0,0,0,0.09)] overflow-hidden flex items-center justify-center p-2">
+          <div className="relative w-36 h-48 sm:w-44 sm:h-56 flex items-center justify-center translate-y-1">
+            {/* 第 1 張牌（最左） */}
+            <div className="lcp-poker-1 z-[1] absolute inset-0 rounded-2xl bg-white border border-neutral-200/95 shadow-[0_12px_28px_rgba(0,0,0,0.12)] overflow-hidden flex items-center justify-center p-2">
               {img4 ? (
                 <img
                   src={img4}
@@ -367,8 +372,8 @@ export default function HolidayPromoModal() {
               )}
             </div>
 
-            {/* Card 3 (Mid-Back - Right) */}
-            <div className="lcp-float-3 z-[2] absolute inset-0 rounded-2xl bg-white border border-neutral-200/90 shadow-[0_13px_30px_rgba(0,0,0,0.11)] overflow-hidden flex items-center justify-center p-2">
+            {/* 第 2 張牌（中左） */}
+            <div className="lcp-poker-2 z-[2] absolute inset-0 rounded-2xl bg-white border border-neutral-200/95 shadow-[0_14px_32px_rgba(0,0,0,0.14)] overflow-hidden flex items-center justify-center p-2">
               {img3 ? (
                 <img
                   src={img3}
@@ -380,8 +385,8 @@ export default function HolidayPromoModal() {
               )}
             </div>
 
-            {/* Card 2 (Mid-Front - Left) */}
-            <div className="lcp-float-2 z-[3] absolute inset-0 rounded-2xl bg-white border border-neutral-200/90 shadow-[0_16px_38px_rgba(0,0,0,0.13)] overflow-hidden flex items-center justify-center p-2">
+            {/* 第 3 張牌（中右） */}
+            <div className="lcp-poker-3 z-[3] absolute inset-0 rounded-2xl bg-white border border-neutral-200/95 shadow-[0_16px_36px_rgba(0,0,0,0.15)] overflow-hidden flex items-center justify-center p-2">
               {img2 ? (
                 <img
                   src={img2}
@@ -393,8 +398,8 @@ export default function HolidayPromoModal() {
               )}
             </div>
 
-            {/* Card 1 (Front Hero) */}
-            <div className="lcp-float-1 z-[4] absolute inset-0 rounded-2xl bg-white border border-neutral-200/90 shadow-[0_22px_50px_rgba(0,0,0,0.17)] overflow-hidden flex items-center justify-center p-2">
+            {/* 第 4 張牌（最右 / 最前主角） */}
+            <div className="lcp-poker-4 z-[4] absolute inset-0 rounded-2xl bg-white border border-neutral-200/95 shadow-[0_20px_45px_rgba(0,0,0,0.18)] overflow-hidden flex items-center justify-center p-2">
               {img1 ? (
                 <img
                   src={img1}
