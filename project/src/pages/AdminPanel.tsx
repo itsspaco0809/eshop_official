@@ -158,7 +158,34 @@ export type AdminTab =
   | 'rewards'
   | 'messages';
 
-export type TimeRange = 'realtime' | 'yesterday' | '7days' | '30days' | 'year';
+export type TimeRange =
+  | 'realtime'
+  | '1h'
+  | '12h'
+  | '24h'
+  | '1d'
+  | '7d'
+  | '14d'
+  | '30d'
+  | '1m'
+  | '3m'
+  | '6m'
+  | '1y';
+
+const TIME_RANGE_OPTIONS: { id: TimeRange; label: string }[] = [
+  { id: 'realtime', label: 'Realtime' },
+  { id: '1h', label: '1 Hour' },
+  { id: '12h', label: '12 Hours' },
+  { id: '24h', label: '24 Hours' },
+  { id: '1d', label: '1 Day' },
+  { id: '7d', label: '7 Days' },
+  { id: '14d', label: '14 Days' },
+  { id: '30d', label: '30 Days' },
+  { id: '1m', label: '1 Month' },
+  { id: '3m', label: '3 Months' },
+  { id: '6m', label: '6 Months' },
+  { id: '1y', label: '1 Year' },
+];
 
 interface AnalyticsData {
   visitors: number;
@@ -867,11 +894,44 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
 
   const getStartDateISO = (range: TimeRange): string => {
     const now = new Date();
-    if (range === 'realtime') now.setHours(now.getHours() - 1);
-    else if (range === 'yesterday') now.setDate(now.getDate() - 1);
-    else if (range === '7days') now.setDate(now.getDate() - 7);
-    else if (range === '30days') now.setDate(now.getDate() - 30);
-    else if (range === 'year') now.setFullYear(now.getFullYear() - 1);
+    switch (range) {
+      case 'realtime':
+        now.setMinutes(now.getMinutes() - 5);
+        break;
+      case '1h':
+        now.setHours(now.getHours() - 1);
+        break;
+      case '12h':
+        now.setHours(now.getHours() - 12);
+        break;
+      case '24h':
+        now.setHours(now.getHours() - 24);
+        break;
+      case '1d':
+        now.setHours(0, 0, 0, 0);
+        break;
+      case '7d':
+        now.setDate(now.getDate() - 7);
+        break;
+      case '14d':
+        now.setDate(now.getDate() - 14);
+        break;
+      case '30d':
+        now.setDate(now.getDate() - 30);
+        break;
+      case '1m':
+        now.setMonth(now.getMonth() - 1);
+        break;
+      case '3m':
+        now.setMonth(now.getMonth() - 3);
+        break;
+      case '6m':
+        now.setMonth(now.getMonth() - 6);
+        break;
+      case '1y':
+        now.setFullYear(now.getFullYear() - 1);
+        break;
+    }
     return now.toISOString();
   };
 
@@ -2030,25 +2090,17 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
         {/* ANALYTICS TAB */}
         {activeTab === 'analytics' && (
           <div className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-4 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-4 rounded-2xl shadow-sm">
-              <div className="flex items-center gap-2 text-neutral-700 dark:text-neutral-300 text-sm font-medium">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 p-4 rounded-2xl shadow-sm">
+              <div className="flex items-center gap-2 text-neutral-700 dark:text-neutral-300 text-sm font-medium shrink-0">
                 <Calendar className="w-4 h-4 text-neutral-500 dark:text-neutral-400" />
                 <span>Time Period:</span>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {(
-                  [
-                    { id: 'realtime', label: 'Realtime' },
-                    { id: 'yesterday', label: 'Yesterday' },
-                    { id: '7days', label: 'Last 7 Days' },
-                    { id: '30days', label: 'Last 30 Days' },
-                    { id: 'year', label: 'Last Year' },
-                  ] as const
-                ).map((item) => (
+              <div className="flex flex-wrap items-center gap-1.5 lg:justify-end">
+                {TIME_RANGE_OPTIONS.map((item) => (
                   <button
                     key={item.id}
                     onClick={() => setTimeRange(item.id)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                       timeRange === item.id
                         ? 'bg-neutral-900 dark:bg-white text-white dark:text-neutral-950'
                         : 'bg-neutral-100 dark:bg-neutral-950 text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white border border-neutral-200 dark:border-neutral-800'
