@@ -77,7 +77,7 @@ const ABOUT_REELS: AboutReel[] = [
   {
     id: 'reel-2',
     index: '02',
-    title: 'A4 DTM',
+    title: 'Mission S',
     cdnUrl:
       'https://cdn.jsdelivr.net/gh/itsspaco0809/scitem-images@main/VIDEO/1.mp4',
     fallbackUrl:
