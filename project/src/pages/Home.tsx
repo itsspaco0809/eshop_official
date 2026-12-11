@@ -1209,7 +1209,7 @@ export default function Home() {
                   >
                     Hong Kong
                   </span>
-                  . Every model begins with
+                  Designed by LCP
                 </span>
               </LineRow>
               <LineRow>
