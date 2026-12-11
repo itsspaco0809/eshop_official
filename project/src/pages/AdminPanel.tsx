@@ -178,6 +178,18 @@ interface ItemClickRate {
   clickRate: number;
 }
 
+interface CartAddStatRow {
+  productId: string;
+  name: string;
+  slug: string;
+  section: string;
+  imageUrl: string | null;
+  uniqueUsers: number;
+  addClicks: number;
+  totalQuantity: number;
+  variantsSummary: string;
+}
+
 interface ConfirmState {
   isOpen: boolean;
   title: string;
@@ -422,6 +434,7 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
   });
   const [loadingAnalytics, setLoadingAnalytics] = useState(false);
   const [itemClickRates, setItemClickRates] = useState<ItemClickRate[]>([]);
+  const [cartAddStats, setCartAddStats] = useState<CartAddStatRow[]>([]);
 
   // Products State
   const [products, setProducts] = useState<Product[]>([]);
@@ -955,6 +968,31 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
         clickFrom += batchSize;
       }
 
+      const cartAddRows: {
+        product_id: string;
+        product_title: string;
+        variant: string | null;
+        quantity: number;
+        actor_key: string;
+      }[] = [];
+      let cartAddFrom = 0;
+
+      while (true) {
+        const { data, error } = await supabase
+          .from('cart_add_events')
+          .select('product_id, product_title, variant, quantity, actor_key')
+          .gte('created_at', startDate)
+          .order('created_at', { ascending: true })
+          .range(cartAddFrom, cartAddFrom + batchSize - 1);
+
+        if (error) throw error;
+        if (!data || data.length === 0) break;
+
+        cartAddRows.push(...data);
+        if (data.length < batchSize) break;
+        cartAddFrom += batchSize;
+      }
+
       const { data: productRows, error: productsError } = await supabase
         .from('products')
         .select('id, name, slug, image_url, section');
@@ -998,6 +1036,78 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
           return a.name.localeCompare(b.name);
         });
 
+      const groupedCartAdds = new Map<
+        string,
+        {
+          productId: string;
+          name: string;
+          slug: string;
+          section: string;
+          imageUrl: string | null;
+          actors: Set<string>;
+          addClicks: number;
+          totalQuantity: number;
+          variantCounts: Map<string, number>;
+        }
+      >();
+
+      cartAddRows.forEach((row) => {
+        const product = productMap.get(String(row.product_id));
+        const name = product?.name || row.product_title || 'Unknown item';
+        const key = `${String(row.product_id || '')}::${name}`;
+
+        if (!groupedCartAdds.has(key)) {
+          groupedCartAdds.set(key, {
+            productId: String(row.product_id || ''),
+            name,
+            slug: product?.slug || '',
+            section: product?.section || 'store',
+            imageUrl: product?.image_url || null,
+            actors: new Set<string>(),
+            addClicks: 0,
+            totalQuantity: 0,
+            variantCounts: new Map<string, number>(),
+          });
+        }
+
+        const entry = groupedCartAdds.get(key)!;
+        if (row.actor_key) {
+          entry.actors.add(row.actor_key);
+        }
+        entry.addClicks += 1;
+        entry.totalQuantity += Number(row.quantity) || 1;
+
+        if (row.variant) {
+          const vKey = String(row.variant);
+          entry.variantCounts.set(
+            vKey,
+            (entry.variantCounts.get(vKey) ?? 0) + (Number(row.quantity) || 1)
+          );
+        }
+      });
+
+      const calculatedCartAddStats: CartAddStatRow[] = Array.from(groupedCartAdds.values())
+        .map((entry) => ({
+          productId: entry.productId,
+          name: entry.name,
+          slug: entry.slug,
+          section: entry.section,
+          imageUrl: entry.imageUrl,
+          uniqueUsers: entry.actors.size,
+          addClicks: entry.addClicks,
+          totalQuantity: entry.totalQuantity,
+          variantsSummary:
+            Array.from(entry.variantCounts.entries())
+              .sort((a, b) => b[1] - a[1])
+              .map(([vName, count]) => `${vName} (${count})`)
+              .join(', ') || '—',
+        }))
+        .sort((a, b) => {
+          if (b.uniqueUsers !== a.uniqueUsers) return b.uniqueUsers - a.uniqueUsers;
+          if (b.addClicks !== a.addClicks) return b.addClicks - a.addClicks;
+          return a.name.localeCompare(b.name);
+        });
+
       setAnalytics({
         visitors: uniqueVisitors,
         pageViews: totalPageViews,
@@ -1006,8 +1116,10 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
         payingBuyers: uniqueBuyers,
       });
       setItemClickRates(calculatedClickRates);
+      setCartAddStats(calculatedCartAddStats);
     } catch (error: any) {
       setItemClickRates([]);
+      setCartAddStats([]);
       setActionError(`Analytics Fetch Error: ${error.message}`);
     } finally {
       setLoadingAnalytics(false);
@@ -2008,6 +2120,93 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
                     </div>
                     <div className="text-3xl font-bold">{analytics.payingBuyers.toLocaleString()}</div>
                     <p className="text-xs text-neutral-500 dark:text-neutral-400">Distinct customer accounts/visitors</p>
+                  </div>
+                </div>
+
+                {/* CART ADD-TO-CART BY MODEL */}
+                <div className="mt-6 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl shadow-sm overflow-hidden">
+                  <div className="px-5 py-5 border-b border-neutral-200 dark:border-neutral-800">
+                    <div className="flex items-center justify-between gap-4">
+                      <div>
+                        <h2 className="text-xl font-bold text-neutral-900 dark:text-white flex items-center gap-2">
+                          <ShoppingCart className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                          <span>Cart Add-to-Cart by Model</span>
+                        </h2>
+                        <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">
+                          Unique users/visitors who added each model vs. total add clicks in the selected period
+                        </p>
+                      </div>
+                      <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400 whitespace-nowrap">
+                        {cartAddStats.length.toLocaleString()} models
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[820px] text-left">
+                      <thead className="bg-neutral-50 dark:bg-neutral-950/60 border-b border-neutral-200 dark:border-neutral-800">
+                        <tr>
+                          <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">Model / Product</th>
+                          <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">Color / Variant</th>
+                          <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400 text-right">Users Added</th>
+                          <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400 text-right">Add Clicks</th>
+                          <th className="px-5 py-3 text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400 text-right">Total Qty</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
+                        {cartAddStats.length === 0 ? (
+                          <tr>
+                            <td colSpan={5} className="px-5 py-12 text-center text-sm text-neutral-500 dark:text-neutral-400">
+                              No add-to-cart events recorded in this period.
+                            </td>
+                          </tr>
+                        ) : (
+                          cartAddStats.map((item) => (
+                            <tr
+                              key={`${item.productId}::${item.name}`}
+                              className="hover:bg-neutral-50 dark:hover:bg-neutral-950/50 transition-colors"
+                            >
+                              <td className="px-5 py-4">
+                                <div className="flex items-center gap-3 min-w-0">
+                                  <div className="w-12 h-12 rounded-lg overflow-hidden bg-neutral-100 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 shrink-0">
+                                    {item.imageUrl ? (
+                                      <img
+                                        src={item.imageUrl}
+                                        alt={item.name}
+                                        className="w-full h-full object-cover"
+                                        draggable={false}
+                                      />
+                                    ) : (
+                                      <div className="w-full h-full flex items-center justify-center text-neutral-400 dark:text-neutral-500">
+                                        <ImageIcon className="w-5 h-5" />
+                                      </div>
+                                    )}
+                                  </div>
+                                  <div className="min-w-0">
+                                    <div className="font-semibold text-neutral-900 dark:text-white truncate">{item.name}</div>
+                                    {item.slug && (
+                                      <div className="text-xs text-neutral-500 dark:text-neutral-400 truncate">/{item.slug}</div>
+                                    )}
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="px-5 py-4 text-xs text-neutral-600 dark:text-neutral-300">
+                                {item.variantsSummary}
+                              </td>
+                              <td className="px-5 py-4 text-right font-bold text-emerald-600 dark:text-emerald-400">
+                                {item.uniqueUsers.toLocaleString()}
+                              </td>
+                              <td className="px-5 py-4 text-right font-semibold text-neutral-900 dark:text-white">
+                                {item.addClicks.toLocaleString()}
+                              </td>
+                              <td className="px-5 py-4 text-right font-semibold text-neutral-900 dark:text-white">
+                                {item.totalQuantity.toLocaleString()}
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
                   </div>
                 </div>
 
