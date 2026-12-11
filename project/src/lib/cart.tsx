@@ -9,6 +9,7 @@ import {
 import { supabase, type Product, type CartItem } from './supabase';
 import { useCurrency } from './currency';
 import { useAuth } from './auth';
+import { trackAddToCart } from './cartAnalytics';
 
 export type ExtendedCartItem = CartItem & {
   cartItemId: string;
@@ -308,52 +309,65 @@ export function CartProvider({ children }: { children: ReactNode }) {
     await refreshPaddockRewards();
   }, [refreshPaddockRewards]);
 
-  const addItem = useCallback((product: Product, quantity = 1, customColor?: string) => {
-    if (!product || !product.id) return;
+  const addItem = useCallback(
+    (product: Product, quantity = 1, customColor?: string) => {
+      if (!product || !product.id) return;
 
-    const safeQty = typeof quantity === 'number' && quantity > 0 ? quantity : 1;
-    const rawColor =
-      customColor ??
-      (product as Product & { selectedColor?: unknown; color?: unknown }).selectedColor ??
-      (product as Product & { selectedColor?: unknown; color?: unknown }).color;
+      const safeQty =
+        typeof quantity === 'number' && quantity > 0 ? Math.floor(quantity) : 1;
+      const rawColor =
+        customColor ??
+        (product as Product & { selectedColor?: unknown; color?: unknown })
+          .selectedColor ??
+        (product as Product & { selectedColor?: unknown; color?: unknown }).color;
 
-    const color = sanitizeColorString(rawColor);
-    const colorSlug = color.toLowerCase().replace(/\s+/g, '-');
-    const cartItemId = `${product.id}-${colorSlug}`;
+      const color = sanitizeColorString(rawColor);
+      const colorSlug = color.toLowerCase().replace(/\s+/g, '-');
+      const cartItemId = `${product.id}-${colorSlug}`;
 
-    setItems((prev) => {
-      const existingIndex = prev.findIndex(
-        (i) =>
-          i.cartItemId === cartItemId ||
-          (i.product?.id === product.id && i.selectedColor === color)
-      );
-
-      if (existingIndex > -1) {
-        return prev.map((item, idx) =>
-          idx === existingIndex
-            ? {
-                ...item,
-                quantity: item.quantity + safeQty,
-                selectedImage: product.image_url || item.selectedImage,
-              }
-            : item
+      setItems((prev) => {
+        const existingIndex = prev.findIndex(
+          (i) =>
+            i.cartItemId === cartItemId ||
+            (i.product?.id === product.id && i.selectedColor === color)
         );
-      }
 
-      return [
-        ...prev,
-        {
-          product: { ...product },
-          quantity: safeQty,
-          selectedColor: color,
-          selectedImage: product.image_url,
-          cartItemId,
-        } as ExtendedCartItem,
-      ];
-    });
+        if (existingIndex > -1) {
+          return prev.map((item, idx) =>
+            idx === existingIndex
+              ? {
+                  ...item,
+                  quantity: item.quantity + safeQty,
+                  selectedImage: product.image_url || item.selectedImage,
+                }
+              : item
+          );
+        }
 
-    setIsOpen(true);
-  }, []);
+        return [
+          ...prev,
+          {
+            product: { ...product },
+            quantity: safeQty,
+            selectedColor: color,
+            selectedImage: product.image_url,
+            cartItemId,
+          } as ExtendedCartItem,
+        ];
+      });
+
+      setIsOpen(true);
+
+      void trackAddToCart({
+        productId: product.id,
+        productTitle: product.name || String(product.id),
+        variant: color !== 'standard' ? color : null,
+        quantity: safeQty,
+        userId: user?.id ?? null,
+      });
+    },
+    [user]
+  );
 
   const removeItem = useCallback((targetId: string) => {
     setItems((prev) =>
