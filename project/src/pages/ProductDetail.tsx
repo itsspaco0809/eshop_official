@@ -89,6 +89,8 @@ export interface CustomProduct
   extends Product {
   colors?: ColorOption[];
   stock_quantity?: number;
+  badge_text?: string | null;
+  exclusive?: boolean;
 }
 
 interface ProductDetailProps {
@@ -197,10 +199,22 @@ export default function ProductDetail({
     useRef<HTMLElement>(null);
 
   const maxAvailableStock =
-    product?.stock_quantity !==
-    undefined
-      ? product.stock_quantity
+    typeof product?.stock_quantity === 'number'
+      ? Math.max(0, product.stock_quantity)
       : 50;
+
+  const isPreOrder = Boolean(
+    product?.name?.toLowerCase().includes('pre-order') ||
+    product?.name?.toLowerCase().includes('preorder') ||
+    product?.slug?.toLowerCase().includes('pre-order') ||
+    product?.slug?.toLowerCase().includes('preorder') ||
+    product?.badge_text?.toLowerCase().includes('pre-order') ||
+    product?.badge_text?.toLowerCase().includes('preorder')
+  );
+
+  const isSoldOut = Boolean(
+    product && (!product.in_stock || maxAvailableStock <= 0)
+  );
 
   const handleSetVisitedFlag =
     () => {
@@ -376,14 +390,38 @@ export default function ProductDetail({
           fetchedProduct
         );
 
-        const isExclusive = Boolean(
-          (fetchedProduct as CustomProduct & { exclusive?: boolean })
-            .exclusive
+        const isExclusive = Boolean(fetchedProduct.exclusive);
+        const customBadge = fetchedProduct.badge_text?.trim() || null;
+        const productIsPreOrder = Boolean(
+          fetchedProduct.name?.toLowerCase().includes('pre-order') ||
+          fetchedProduct.name?.toLowerCase().includes('preorder') ||
+          fetchedProduct.slug?.toLowerCase().includes('pre-order') ||
+          fetchedProduct.slug?.toLowerCase().includes('preorder') ||
+          customBadge?.toLowerCase().includes('pre-order') ||
+          customBadge?.toLowerCase().includes('preorder')
         );
+        const productStock =
+          typeof fetchedProduct.stock_quantity === 'number'
+            ? fetchedProduct.stock_quantity
+            : undefined;
+        const productIsSoldOut =
+          !fetchedProduct.in_stock || (productStock !== undefined && productStock <= 0);
 
-        setBadgeLabel(
-          isExclusive ? 'KITS EXCLUSIVE' : null
-        );
+        if (productIsSoldOut) {
+          setBadgeLabel(productIsPreOrder ? 'PRE-ORDER FULL' : 'SOLD OUT');
+        } else if (customBadge) {
+          setBadgeLabel(customBadge);
+        } else if (productIsPreOrder) {
+          setBadgeLabel(
+            productStock !== undefined && productStock <= 3
+              ? `PRE-ORDER · ${productStock} LEFT`
+              : 'PRE-ORDER'
+          );
+        } else {
+          setBadgeLabel(
+            isExclusive ? 'KITS EXCLUSIVE' : null
+          );
+        }
 
         const initialAddOn =
           addOnResult.data;
@@ -412,13 +450,13 @@ export default function ProductDetail({
         setLoading(false);
 
         void loadBackgroundData(
-          mainProduct
+          fetchedProduct
         );
       };
 
     const loadBackgroundData =
       async (
-        mainProduct: Product
+        mainProduct: CustomProduct
       ) => {
         const [
           latestResult,
@@ -508,12 +546,34 @@ export default function ProductDetail({
             )
           );
 
-        const mainProductIsExclusive = Boolean(
-          (mainProduct as Product & { exclusive?: boolean })
-            .exclusive
+        const mainProductIsExclusive = Boolean(mainProduct.exclusive);
+        const customBadge = mainProduct.badge_text?.trim() || null;
+        const productIsPreOrder = Boolean(
+          mainProduct.name?.toLowerCase().includes('pre-order') ||
+          mainProduct.name?.toLowerCase().includes('preorder') ||
+          mainProduct.slug?.toLowerCase().includes('pre-order') ||
+          mainProduct.slug?.toLowerCase().includes('preorder') ||
+          customBadge?.toLowerCase().includes('pre-order') ||
+          customBadge?.toLowerCase().includes('preorder')
         );
+        const productStock =
+          typeof mainProduct.stock_quantity === 'number'
+            ? mainProduct.stock_quantity
+            : undefined;
+        const productIsSoldOut =
+          !mainProduct.in_stock || (productStock !== undefined && productStock <= 0);
 
-        if (mainProductIsExclusive) {
+        if (productIsSoldOut) {
+          setBadgeLabel(productIsPreOrder ? 'PRE-ORDER FULL' : 'SOLD OUT');
+        } else if (customBadge) {
+          setBadgeLabel(customBadge);
+        } else if (productIsPreOrder) {
+          setBadgeLabel(
+            productStock !== undefined && productStock <= 3
+              ? `PRE-ORDER · ${productStock} LEFT`
+              : 'PRE-ORDER'
+          );
+        } else if (mainProductIsExclusive) {
           setBadgeLabel(
             'KITS EXCLUSIVE'
           );
@@ -1107,8 +1167,7 @@ export default function ProductDetail({
   const handleAdd = () => {
     if (
       !product ||
-      !product.in_stock ||
-      maxAvailableStock <= 0
+      isSoldOut
     ) {
       return;
     }
@@ -1209,7 +1268,7 @@ export default function ProductDetail({
         maxAvailableStock
       ) {
         setQuantity(
-          maxAvailableStock
+          Math.max(1, maxAvailableStock)
         );
       }
     };
@@ -1376,8 +1435,10 @@ export default function ProductDetail({
           : `/product/${encodeURIComponent(product.slug)}`,
       priceCurrency: 'USD',
       price: (product.price / 100).toFixed(2),
-      availability: product.in_stock
-        ? 'https://schema.org/InStock'
+      availability: !isSoldOut
+        ? isPreOrder
+          ? 'https://schema.org/PreOrder'
+          : 'https://schema.org/InStock'
         : 'https://schema.org/OutOfStock',
       itemCondition: 'https://schema.org/NewCondition',
     },
@@ -1620,12 +1681,21 @@ export default function ProductDetail({
                 {badgeLabel && (
                   <div className="absolute top-4 left-4 z-20 pointer-events-none">
                     <span
-                      className={`px-3 py-1.5 text-xs font-black uppercase tracking-wider rounded-full shadow-xl inline-block ${badgeLabel === 'KITS EXCLUSIVE' ? 'text-white' : 'text-neutral-950'}`}
+                      className={`px-3 py-1.5 text-xs font-black uppercase tracking-wider rounded-full shadow-xl inline-block ${
+                        isSoldOut ||
+                        badgeLabel === 'KITS EXCLUSIVE' ||
+                        isPreOrder
+                          ? 'text-white'
+                          : 'text-neutral-950'
+                      }`}
                       style={{
-                        backgroundColor:
-                          badgeLabel === 'KITS EXCLUSIVE'
-                            ? '#007AFF'
-                            : '#D2FF00',
+                        backgroundColor: isSoldOut
+                          ? '#52525B'
+                          : isPreOrder
+                            ? '#9333EA'
+                            : badgeLabel === 'KITS EXCLUSIVE'
+                              ? '#007AFF'
+                              : '#D2FF00',
                       }}
                     >
                       {badgeLabel}
@@ -1872,9 +1942,7 @@ export default function ProductDetail({
                     disabled={
                       quantity <=
                         1 ||
-                      !product.in_stock ||
-                      maxAvailableStock <=
-                        0
+                      isSoldOut
                     }
                     className="h-full px-3 flex items-center justify-center text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors touch-manipulation"
                     aria-label="Decrease quantity"
@@ -1901,9 +1969,7 @@ export default function ProductDetail({
                       handleQuantityInputBlur
                     }
                     disabled={
-                      !product.in_stock ||
-                      maxAvailableStock <=
-                        0
+                      isSoldOut
                     }
                     className="w-10 h-full bg-transparent text-neutral-900 dark:text-white text-sm font-bold text-center focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none disabled:opacity-50"
                     aria-label="Quantity"
@@ -1922,9 +1988,7 @@ export default function ProductDetail({
                     disabled={
                       quantity >=
                         maxAvailableStock ||
-                      !product.in_stock ||
-                      maxAvailableStock <=
-                        0
+                      isSoldOut
                     }
                     className="h-full px-3 flex items-center justify-center text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors touch-manipulation"
                     aria-label="Increase quantity"
@@ -1938,13 +2002,13 @@ export default function ProductDetail({
                     handleAdd
                   }
                   disabled={
-                    !product.in_stock ||
-                    maxAvailableStock <=
-                      0
+                    isSoldOut
                   }
                   className="flex-1 h-full flex items-center justify-center gap-2 bg-neutral-900 text-white hover:bg-neutral-800 dark:bg-white dark:text-neutral-950 dark:hover:bg-neutral-200 font-bold text-sm uppercase tracking-wider rounded-full transition-all touch-manipulation active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  {added ? (
+                  {isSoldOut ? (
+                    isPreOrder ? 'Pre-Order Full' : 'Sold Out'
+                  ) : added ? (
                     <>
                       <Check className="w-4 h-4" />
                       Added to Cart
@@ -1952,7 +2016,7 @@ export default function ProductDetail({
                   ) : (
                     <>
                       <Plus className="w-4 h-4" />
-                      Add to Cart
+                      {isPreOrder ? 'Pre-Order Now' : 'Add to Cart'}
                     </>
                   )}
                 </button>
@@ -1969,6 +2033,23 @@ export default function ProductDetail({
                 >
                   View cart
                 </button>
+              )}
+
+              {/* PRE-ORDER NOTICE */}
+
+              {isPreOrder && (
+                <div className="animate-detail-item opacity-0 translate-y-5 will-change-transform mt-5 p-4 rounded-xl bg-purple-500/10 border border-purple-500/25 space-y-1.5">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-purple-500/15 border border-purple-500/30 text-purple-700 dark:text-purple-300 text-[11px] font-bold uppercase tracking-wider">
+                    {isSoldOut
+                      ? 'Batch 1 Pre-Order Closed'
+                      : `First Batch Pre-Order · ${maxAvailableStock} of 3 Slots Left`}
+                  </div>
+                  <p className="text-sm text-neutral-700 dark:text-neutral-300 leading-relaxed">
+                    {isSoldOut
+                      ? 'All 3 initial pre-order slots have been claimed. Stay tuned for the next production batch.'
+                      : 'Strictly limited to the first 3 customers. Estimated dispatch in 3–4 weeks once custom livery decals and bricks are finalized.'}
+                  </p>
+                </div>
               )}
 
               {/* INSTRUCTION REASSURANCE BULLETS */}
@@ -2050,46 +2131,56 @@ export default function ProductDetail({
 
                 <div className="flex flex-col justify-center min-w-0 w-full">
                   <p className="text-neutral-500 dark:text-neutral-400 text-[10px] uppercase tracking-wider">
-                    Stock
+                    {isPreOrder ? 'Availability' : 'Stock'}
                   </p>
 
                   <p
                     className={`font-bold text-sm mt-0.5 flex items-center gap-1.5 sm:gap-2 ${
-                      !product.in_stock
+                      isSoldOut
                         ? 'text-red-600 dark:text-red-400'
-                        : (product.stock_quantity ?? 0) <= 5
-                          ? 'text-amber-600 dark:text-amber-400'
-                          : 'text-emerald-600 dark:text-emerald-400'
+                        : isPreOrder
+                          ? 'text-purple-600 dark:text-purple-400'
+                          : maxAvailableStock <= 5
+                            ? 'text-amber-600 dark:text-amber-400'
+                            : 'text-emerald-600 dark:text-emerald-400'
                     }`}
                   >
                     <span className="relative flex h-2 w-2 shrink-0">
                       <span
                         className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
-                          !product.in_stock
+                          isSoldOut
                             ? 'bg-red-400'
-                            : (product.stock_quantity ?? 0) <= 5
-                              ? 'bg-amber-400'
-                              : 'bg-emerald-400'
+                            : isPreOrder
+                              ? 'bg-purple-400'
+                              : maxAvailableStock <= 5
+                                ? 'bg-amber-400'
+                                : 'bg-emerald-400'
                         }`}
                       />
 
                       <span
                         className={`relative inline-flex rounded-full h-2 w-2 ${
-                          !product.in_stock
+                          isSoldOut
                             ? 'bg-red-500'
-                            : (product.stock_quantity ?? 0) <= 5
-                              ? 'bg-amber-500'
-                              : 'bg-emerald-500'
+                            : isPreOrder
+                              ? 'bg-purple-500'
+                              : maxAvailableStock <= 5
+                                ? 'bg-amber-500'
+                                : 'bg-emerald-500'
                         }`}
                       />
                     </span>
 
                     <span className="truncate">
-                      {!product.in_stock
-                        ? 'Out of Stock'
-                        : (product.stock_quantity ?? 0) <= 5
-                          ? 'Low Stock'
-                          : 'In Stock'}
+                      {isSoldOut
+                        ? isPreOrder
+                          ? 'Pre-Order Full'
+                          : 'Out of Stock'
+                        : isPreOrder
+                          ? `${maxAvailableStock} / 3 Slots Left`
+                          : maxAvailableStock <= 5
+                            ? 'Low Stock'
+                            : 'In Stock'}
                     </span>
                   </p>
                 </div>
