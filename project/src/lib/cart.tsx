@@ -145,6 +145,15 @@ function sanitizeColorString(raw: unknown): string {
   return 'standard';
 }
 
+function resolveProductMaxStock(product?: unknown): number {
+  if (!product || typeof product !== 'object') return 50;
+  const stock = (product as { stock_quantity?: unknown }).stock_quantity;
+  if (typeof stock === 'number' && Number.isFinite(stock)) {
+    return Math.max(0, Math.floor(stock));
+  }
+  return 50;
+}
+
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ExtendedCartItem[]>([]);
   const [isOpen, setIsOpen] = useState(false);
@@ -251,8 +260,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
             .map((item) => {
               const safeColor = sanitizeColorString(item.selectedColor);
               const colorSlug = safeColor.toLowerCase().replace(/\s+/g, '-');
+              const maxStock = resolveProductMaxStock(item.product);
               return {
                 ...item,
+                quantity: maxStock > 0 ? Math.min(maxStock, item.quantity) : item.quantity,
                 selectedColor: safeColor,
                 cartItemId: item.cartItemId || `${item.product.id}-${colorSlug}`,
               };
@@ -312,9 +323,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const addItem = useCallback(
     (product: Product, quantity = 1, customColor?: string) => {
       if (!product || !product.id) return;
+      if (product.in_stock === false) return;
+
+      const maxStock = resolveProductMaxStock(product);
+      if (maxStock <= 0) return;
 
       const safeQty =
         typeof quantity === 'number' && quantity > 0 ? Math.floor(quantity) : 1;
+      const clampedQty = Math.min(maxStock, safeQty);
+
       const rawColor =
         customColor ??
         (product as Product & { selectedColor?: unknown; color?: unknown })
@@ -326,6 +343,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const cartItemId = `${product.id}-${colorSlug}`;
 
       setItems((prev) => {
+        const totalForProduct = prev.reduce(
+          (sum, item) =>
+            item.product?.id === product.id ? sum + item.quantity : sum,
+          0
+        );
+        const remainingAllowance = Math.max(0, maxStock - totalForProduct);
+
         const existingIndex = prev.findIndex(
           (i) =>
             i.cartItemId === cartItemId ||
@@ -333,22 +357,27 @@ export function CartProvider({ children }: { children: ReactNode }) {
         );
 
         if (existingIndex > -1) {
+          if (remainingAllowance <= 0) return prev;
+          const addable = Math.min(remainingAllowance, clampedQty);
           return prev.map((item, idx) =>
             idx === existingIndex
               ? {
                   ...item,
-                  quantity: item.quantity + safeQty,
+                  product: { ...product },
+                  quantity: item.quantity + addable,
                   selectedImage: product.image_url || item.selectedImage,
                 }
               : item
           );
         }
 
+        if (remainingAllowance <= 0) return prev;
+
         return [
           ...prev,
           {
             product: { ...product },
-            quantity: safeQty,
+            quantity: Math.min(remainingAllowance, clampedQty),
             selectedColor: color,
             selectedImage: product.image_url,
             cartItemId,
@@ -362,7 +391,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         productId: product.id,
         productTitle: product.name || String(product.id),
         variant: color !== 'standard' ? color : null,
-        quantity: safeQty,
+        quantity: clampedQty,
         userId: user?.id ?? null,
       });
     },
@@ -383,11 +412,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
       return;
     }
     setItems((prev) =>
-      prev.map((i) =>
-        i.cartItemId === targetId || i.product?.id === targetId
-          ? { ...i, quantity }
-          : i
-      )
+      prev.map((i) => {
+        if (i.cartItemId === targetId || i.product?.id === targetId) {
+          const maxStock = Math.max(1, resolveProductMaxStock(i.product));
+          return { ...i, quantity: Math.min(maxStock, quantity) };
+        }
+        return i;
+      })
     );
   }, []);
 
