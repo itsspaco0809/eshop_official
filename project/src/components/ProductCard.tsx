@@ -22,6 +22,7 @@ type ExtendedProduct = Product & {
   exclusive?: boolean;
   compare_at_price?: number | null;
   badge_text?: string | null;
+  stock_quantity?: number | null;
   colors?: ProductColorOption[] | string | null;
 };
 
@@ -203,21 +204,46 @@ export default function ProductCard({
   const compareAtPrice = product.compare_at_price ? Number(product.compare_at_price) : null;
   const customBadgeText = product.badge_text?.trim() || null;
 
+  const stockQty =
+    typeof product.stock_quantity === 'number'
+      ? product.stock_quantity
+      : undefined;
+
+  const isPreOrder = Boolean(
+    product.name?.toLowerCase().includes('pre-order') ||
+    product.name?.toLowerCase().includes('preorder') ||
+    product.slug?.toLowerCase().includes('pre-order') ||
+    product.slug?.toLowerCase().includes('preorder') ||
+    customBadgeText?.toLowerCase().includes('pre-order') ||
+    customBadgeText?.toLowerCase().includes('preorder')
+  );
+
+  const isSoldOut =
+    !product.in_stock || (stockQty !== undefined && stockQty <= 0);
+
   const isFree = price === 0;
   const hasDiscount = Boolean(!isFree && compareAtPrice && compareAtPrice > price);
   const discountPercent = hasDiscount && compareAtPrice
     ? Math.round(((compareAtPrice - price) / compareAtPrice) * 100)
     : 0;
 
+  const dynamicPreOrderLabel =
+    isPreOrder && !isSoldOut && stockQty !== undefined && stockQty <= 3
+      ? `PRE-ORDER · ${stockQty} LEFT`
+      : null;
+
   const promoBadgeLabel = !isFree
-    ? customBadgeText || (discountPercent > 0 ? `SAVE ${discountPercent}%` : null)
+    ? customBadgeText ||
+      dynamicPreOrderLabel ||
+      (discountPercent > 0 ? `SAVE ${discountPercent}%` : null)
     : null;
 
-  /* Priority: FREE > PROMO (Purple) > KITS EXCLUSIVE > NEW IN */
-  const showFreeBadge = isFree;
-  const showPromoBadge = !isFree && Boolean(promoBadgeLabel);
-  const showExclusiveBadge = !isFree && !showPromoBadge && isExclusive;
-  const showNewBadge = !isFree && !showPromoBadge && isKit && !isExclusive && rawIsNew;
+  /* Priority: SOLD OUT > FREE > PRE-ORDER / PROMO (Purple) > KITS EXCLUSIVE > NEW IN */
+  const showSoldOutBadge = isSoldOut;
+  const showFreeBadge = !showSoldOutBadge && isFree;
+  const showPromoBadge = !showSoldOutBadge && !isFree && Boolean(promoBadgeLabel);
+  const showExclusiveBadge = !showSoldOutBadge && !isFree && !showPromoBadge && isExclusive;
+  const showNewBadge = !showSoldOutBadge && !isFree && !showPromoBadge && isKit && !isExclusive && rawIsNew;
 
   const isInstruction =
     product.section?.toLowerCase() === 'instructions' ||
@@ -243,6 +269,8 @@ export default function ProductCard({
 
   // 快速加入購物車（連同目前選中嘅顏色與該色縮圖一齊傳入）
   const handleQuickAdd = () => {
+    if (isSoldOut) return;
+
     const chosenColorName = activeSwatch?.name;
     const chosenImage = displayImage;
 
@@ -256,10 +284,10 @@ export default function ProductCard({
         }
       : product;
 
-    // 兼容 addItem(product, { color }) 或 addItem(product) 兩種簽名
-    (addItem as (item: unknown, options?: { color?: string }) => void)(
+    (addItem as (item: unknown, quantity?: number, color?: string) => void)(
       itemPayload,
-      chosenColorName ? { color: chosenColorName } : undefined
+      1,
+      chosenColorName
     );
   };
 
@@ -318,7 +346,7 @@ export default function ProductCard({
             }
           }}
           draggable={false}
-          className="
+          className={`
             w-full
             h-full
             object-cover
@@ -327,10 +355,11 @@ export default function ProductCard({
             [@media(hover:hover)]:[.group:hover_&]:scale-110
             pointer-events-none
             select-none
-          "
+            ${isSoldOut ? 'opacity-70' : ''}
+          `}
         />
 
-        {(showFreeBadge || showPromoBadge || showExclusiveBadge || showNewBadge) && (
+        {(showSoldOutBadge || showFreeBadge || showPromoBadge || showExclusiveBadge || showNewBadge) && (
           <div className="absolute top-2 left-2 sm:top-3 sm:left-3">
             <span
               className={`
@@ -342,7 +371,7 @@ export default function ProductCard({
                 py-0.5
                 sm:px-3
                 sm:py-1
-                ${showFreeBadge || showPromoBadge || showExclusiveBadge ? 'text-white' : 'text-neutral-950'}
+                ${showSoldOutBadge || showFreeBadge || showPromoBadge || showExclusiveBadge ? 'text-white' : 'text-neutral-950'}
                 text-[10px]
                 sm:text-xs
                 font-black
@@ -352,23 +381,29 @@ export default function ProductCard({
                 shadow-md
               `}
               style={{
-                backgroundColor: showFreeBadge
-                  ? '#F97316'
-                  : showPromoBadge
-                    ? '#9333EA'
-                    : showExclusiveBadge
-                      ? '#007AFF'
-                      : '#D2FF00',
+                backgroundColor: showSoldOutBadge
+                  ? '#52525B'
+                  : showFreeBadge
+                    ? '#F97316'
+                    : showPromoBadge
+                      ? '#9333EA'
+                      : showExclusiveBadge
+                        ? '#007AFF'
+                        : '#D2FF00',
               }}
             >
               <span className="relative z-10">
-                {showFreeBadge
-                  ? 'FREE'
-                  : showPromoBadge
-                    ? promoBadgeLabel
-                    : showExclusiveBadge
-                      ? 'KITS EXCLUSIVE'
-                      : 'NEW IN'}
+                {showSoldOutBadge
+                  ? isPreOrder
+                    ? 'PRE-ORDER FULL'
+                    : 'SOLD OUT'
+                  : showFreeBadge
+                    ? 'FREE'
+                    : showPromoBadge
+                      ? promoBadgeLabel
+                      : showExclusiveBadge
+                        ? 'KITS EXCLUSIVE'
+                        : 'NEW IN'}
               </span>
 
               {showExclusiveBadge && (
@@ -660,25 +695,26 @@ export default function ProductCard({
 
           <div
             className="
-              w-[68px]
+              min-w-[68px]
               h-[40px]
               flex
               items-center
-              justify-center
+              justify-end
               flex-shrink-0
             "
           >
-            {product.in_stock && (
+            {!isSoldOut ? (
               <button
                 onClick={handleQuickAdd}
                 className="
                   flex
                   items-center
                   justify-center
-                  gap-1.5
-                  px-3
+                  gap-1
+                  sm:gap-1.5
+                  px-2.5
                   py-2
-                  sm:px-4
+                  sm:px-3.5
                   sm:py-2.5
                   bg-neutral-900
                   text-white
@@ -706,8 +742,12 @@ export default function ProductCard({
                     flex-shrink-0
                   "
                 />
-                Add
+                {isPreOrder ? 'Pre-Order' : 'Add'}
               </button>
+            ) : (
+              <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-500 whitespace-nowrap">
+                Sold Out
+              </span>
             )}
           </div>
         </div>
