@@ -797,7 +797,7 @@ export default function Checkout() {
 
     try {
       if (funcError?.context?.headers?.get) {
-        retryAfter = funcError.context.headers.get('Retry-After');
+        retryAfter = funcError?.context.headers.get('Retry-After');
       }
     } catch {}
 
@@ -893,6 +893,54 @@ export default function Checkout() {
         : 'pending';
 
     try {
+      // Real-time stock & pre-order slot verification before creating order
+      const productIds = Array.from(
+        new Set(
+          items
+            .map((i) => i.product?.id)
+            .filter((id): id is string => Boolean(id))
+        )
+      );
+
+      if (productIds.length > 0) {
+        const { data: latestStockRows, error: stockCheckError } = await supabase
+          .from('products')
+          .select('id, name, in_stock, stock_quantity')
+          .in('id', productIds);
+
+        if (!stockCheckError && Array.isArray(latestStockRows)) {
+          const requestedByProduct = new Map<string, number>();
+          for (const cartItem of items) {
+            const pid = String(cartItem.product?.id || '');
+            if (!pid) continue;
+            requestedByProduct.set(
+              pid,
+              (requestedByProduct.get(pid) || 0) + (cartItem.quantity || 1)
+            );
+          }
+
+          for (const [pid, totalRequestedQty] of requestedByProduct.entries()) {
+            const dbProd = latestStockRows.find(
+              (r) => String(r.id) === pid
+            );
+            if (dbProd) {
+              const available =
+                typeof dbProd.stock_quantity === 'number'
+                  ? Math.max(0, dbProd.stock_quantity)
+                  : 50;
+
+              if (!dbProd.in_stock || available < totalRequestedQty) {
+                throw new Error(
+                  available <= 0
+                    ? `Sorry, "${dbProd.name}" is now sold out.`
+                    : `Only ${available} slot${available === 1 ? '' : 's'} left for "${dbProd.name}". Please reduce your cart quantity.`
+                );
+              }
+            }
+          }
+        }
+      }
+
       let activeSession = await getCheckoutSession();
       if (user && !activeSession) {
         await clearBrokenAuthSession();
