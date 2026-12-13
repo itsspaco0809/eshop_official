@@ -1196,70 +1196,46 @@ export default function Home() {
         {/* Top Editorial Manifesto + Story */}
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="line-reveal-group">
-            <h2 className="text-3xl sm:text-5xl lg:text-[3.5rem] font-medium text-neutral-900 dark:text-white tracking-[-0.025em] leading-[1.16]">
-              <LineRow>
-                <span>I’m an independent designer crafting 8-stud automotive icons</span>
-              </LineRow>
+            <h2 className="text-3xl sm:text-5xl lg:text-[3.25rem] font-medium text-neutral-900 dark:text-white tracking-[-0.025em] leading-[1.18]">
               <LineRow>
                 <span>
-                  from scratch in{' '}
+                  Founded in{' '}
                   <span
                     className="italic font-normal underline decoration-1 underline-offset-[6px] decoration-neutral-400 dark:decoration-white/40 transition-colors duration-300 hover:text-[#D2FF00] hover:decoration-[#D2FF00] cursor-default"
                     style={{ fontFamily: "'Instrument Serif', Georgia, serif" }}
                   >
                     Hong Kong
-                  </span>
-                  Designed by LCP
+                  </span>{' '}
+                  in 2025,
                 </span>
               </LineRow>
               <LineRow>
-                <span>real-world proportions—refined brick by brick</span>
+                <span>LCP Works is my independent studio</span>
               </LineRow>
               <LineRow>
-                <span>until the stance feels unmistakable.</span>
+                <span>crafting 8-stud wide cars, display scenes,</span>
+              </LineRow>
+              <LineRow>
+                <span>and original MOCs built to stand apart.</span>
               </LineRow>
             </h2>
           </div>
 
           <div className="line-reveal-group mt-10 sm:mt-12 max-w-2xl">
-            <p className="text-base sm:text-lg text-neutral-700 dark:text-neutral-300 leading-relaxed">
-              <LineRow>
-                <span>Started in 2025 with a simple urge: to build the cars no brick brand was making.</span>
-              </LineRow>
-              <LineRow>
-                <span>Using what I knew about structure and parts, I turned to 8-stud scale for the</span>
-              </LineRow>
-              <LineRow>
-                <span>sweet spot between real-world detail and shelf-friendly size. At first, it was</span>
-              </LineRow>
-              <LineRow>
-                <span>just about instructions. Over time, diecast models kept inspiring my eye for lines</span>
-              </LineRow>
-              <LineRow>
-                <span>and stance—and my builds grew past cars alone into display scenes that give</span>
-              </LineRow>
-              <LineRow>
-                <span>every model a stage.</span>
-              </LineRow>
-            </p>
+            <LineRow>
+              <p className="text-base sm:text-lg text-neutral-700 dark:text-neutral-300 leading-relaxed">
+                It started with a simple frustration: the cars I wanted to build didn’t exist in brick form. Instead of waiting for major brands to make them, I began designing my own from scratch. What started as a personal push to experiment with new parts and techniques has grown into an independent label, working alongside GoBricks to bring each design to life.
+              </p>
+            </LineRow>
           </div>
 
-          <div className="mt-8 sm:mt-10 max-w-md space-y-8">
+          <div className="mt-8 sm:mt-10 max-w-xl space-y-8">
             <div className="line-reveal-group">
-              <p className="text-sm sm:text-base text-neutral-600 dark:text-neutral-400 leading-relaxed">
-                <LineRow>
-                  <span>No factory team, no mass-produced templates. Just me,</span>
-                </LineRow>
-                <LineRow>
-                  <span>BrickLink Studio, and an obsession with getting the roofline</span>
-                </LineRow>
-                <LineRow>
-                  <span>right—whether it’s a JDM legend, a German touring wagon,</span>
-                </LineRow>
-                <LineRow>
-                  <span>or a Le Mans hypercar.</span>
-                </LineRow>
-              </p>
+              <LineRow>
+                <p className="text-sm sm:text-base text-neutral-600 dark:text-neutral-400 leading-relaxed">
+                  Beyond 8-stud scale vehicles, I enjoy stepping out of my comfort zone to create display scenes and unexpected builds. My goal is to share a distinct design language and building style, so every model feels unmistakable the moment it hits your shelf.
+                </p>
+              </LineRow>
             </div>
 
             {/* Real LCP Transparent Logo */}
