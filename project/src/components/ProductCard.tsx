@@ -649,20 +649,23 @@ export default function ProductCard({
             justify-between
             pt-2
             sm:pt-3
-            gap-1.5
+            gap-1
             sm:gap-2
             mt-auto
             min-h-[42px]
           "
         >
-          <div className="relative min-w-0 flex items-baseline sm:gap-1.5">
+          <div className="relative flex-shrink-0 flex items-baseline sm:gap-1.5">
             <span
               className="
                 text-neutral-900
                 dark:text-white
-                text-sm
+                text-[13px]
                 sm:text-lg
                 font-bold
+                tabular-nums
+                tracking-tight
+                sm:tracking-normal
                 whitespace-nowrap
               "
             >
@@ -685,6 +688,7 @@ export default function ProductCard({
                   leading-none
                   line-through
                   font-medium
+                  tabular-nums
                   whitespace-nowrap
                 "
               >
@@ -695,8 +699,8 @@ export default function ProductCard({
 
           <div
             className="
-              min-w-[68px]
-              h-[40px]
+              h-[36px]
+              sm:h-[40px]
               flex
               items-center
               justify-end
@@ -706,22 +710,19 @@ export default function ProductCard({
             {!isSoldOut ? (
               <button
                 onClick={handleQuickAdd}
-                className="
+                className={`
                   flex
                   items-center
                   justify-center
-                  gap-1
+                  ${isPreOrder ? 'gap-0.5 px-2 py-1.5 text-[11px]' : 'gap-1 px-2.5 py-2 text-xs'}
                   sm:gap-1.5
-                  px-2.5
-                  py-2
                   sm:px-3.5
                   sm:py-2.5
+                  sm:text-sm
                   bg-neutral-900
                   text-white
                   dark:bg-white
                   dark:text-neutral-950
-                  text-xs
-                  sm:text-sm
                   font-bold
                   rounded-lg
                   [@media(hover:hover)]:hover:bg-neutral-800
@@ -731,16 +732,15 @@ export default function ProductCard({
                   active:scale-95
                   whitespace-nowrap
                   [-webkit-tap-highlight-color:transparent]
-                "
+                `}
               >
                 <Plus
-                  className="
-                    w-3.5
-                    h-3.5
+                  className={`
+                    ${isPreOrder ? 'w-3 h-3' : 'w-3.5 h-3.5'}
                     sm:w-4
                     sm:h-4
                     flex-shrink-0
-                  "
+                  `}
                 />
                 {isPreOrder ? 'Pre-Order' : 'Add'}
               </button>
