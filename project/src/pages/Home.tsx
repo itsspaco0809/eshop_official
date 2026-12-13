@@ -1196,6 +1196,13 @@ export default function Home() {
         {/* Top Editorial Manifesto + Story */}
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="line-reveal-group">
+            <LineRow>
+              <p className="text-neutral-500 dark:text-neutral-500 text-xs sm:text-sm font-medium uppercase tracking-widest mb-4 flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-[#D2FF00]" />
+                About Me
+              </p>
+            </LineRow>
+
             <h2 className="text-3xl sm:text-5xl lg:text-[3.25rem] font-medium text-neutral-900 dark:text-white tracking-[-0.025em] leading-[1.18]">
               <LineRow>
                 <span>
