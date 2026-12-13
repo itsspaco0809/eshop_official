@@ -663,9 +663,6 @@ export default function ProductCard({
                 text-base
                 sm:text-xl
                 font-bold
-                tabular-nums
-                tracking-tight
-                sm:tracking-normal
                 whitespace-nowrap
               "
             >
@@ -688,7 +685,6 @@ export default function ProductCard({
                   leading-none
                   line-through
                   font-medium
-                  tabular-nums
                   whitespace-nowrap
                 "
               >
