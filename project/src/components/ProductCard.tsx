@@ -660,8 +660,8 @@ export default function ProductCard({
               className="
                 text-neutral-900
                 dark:text-white
-                text-[13px]
-                sm:text-lg
+                text-base
+                sm:text-xl
                 font-bold
                 tabular-nums
                 tracking-tight
@@ -683,7 +683,7 @@ export default function ProductCard({
                   sm:mt-0
                   text-neutral-400
                   dark:text-neutral-500
-                  text-[10px]
+                  text-[11px]
                   sm:text-sm
                   leading-none
                   line-through
