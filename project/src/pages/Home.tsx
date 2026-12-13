@@ -1224,7 +1224,7 @@ export default function Home() {
           <div className="line-reveal-group mt-10 sm:mt-12 max-w-2xl">
             <LineRow>
               <p className="text-base sm:text-lg text-neutral-700 dark:text-neutral-300 leading-relaxed">
-                It started with a simple frustration: the cars I wanted to build didn’t exist in brick form. Instead of waiting for major brands to make them, I began designing my own from scratch. What started as a personal push to experiment with new parts and techniques has grown into an independent label, working alongside GoBricks to bring each design to life.
+                It started with a simple frustration: the cars I wanted to build didn’t exist in brick form. Instead of waiting for major brands to make them, I began designing my own from scratch. What started as a personal push to experiment with new parts and building techniques has grown into an independent label, working alongside GoBricks to bring each design to life.
               </p>
             </LineRow>
           </div>
@@ -1233,7 +1233,7 @@ export default function Home() {
             <div className="line-reveal-group">
               <LineRow>
                 <p className="text-sm sm:text-base text-neutral-600 dark:text-neutral-400 leading-relaxed">
-                  Beyond 8-stud scale vehicles, I enjoy stepping out of my comfort zone to create display scenes and unexpected builds. My goal is to share a distinct design language and building style, so every model feels unmistakable the moment it hits your shelf.
+                  Every part of the brand is built hands-on by me, from sketching the logo and custom decal sheets to designing the packaging and promo visuals. Beyond 8-stud cars, I enjoy stepping outside my comfort zone into display scenes and new concepts, sharing a distinct design language so every model feels unmistakable on your shelf.
                 </p>
               </LineRow>
             </div>
