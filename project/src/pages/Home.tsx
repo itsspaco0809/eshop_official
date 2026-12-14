@@ -1230,7 +1230,6 @@ export default function Home() {
                   />
                 </svg>
               </span>
-              .
             </h2>
           </div>
 
