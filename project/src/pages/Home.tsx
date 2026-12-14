@@ -1506,7 +1506,7 @@ export default function Home() {
               <div className="line-reveal-group max-w-xl mb-8">
                 <LineRow>
                   <p className="text-neutral-600 dark:text-neutral-400 text-sm sm:text-base leading-relaxed">
-                    Share reference photos of your own vehicle, and we'll bring it to life.
+                    Share reference photos of your own vehicle, and I'll bring it to life.
                   </p>
                 </LineRow>
                 <LineRow>
