@@ -56,7 +56,7 @@ const TRUST_FEATURES = [
     icon: MessageSquare,
     title: 'Free Replacement Parts',
     description:
-      "Lost a building piece? We'll replace them",
+      "Lost a building piece? I'll replace them",
   },
   {
     icon: Package,
