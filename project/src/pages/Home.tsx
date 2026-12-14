@@ -378,9 +378,25 @@ export default function Home() {
         stagger: 0.1,
         ease: 'power2.out',
         onComplete: () => {
-          clearRevealClasses('.about-section-reveal', ['opacity-0', 'translate-y-4']);
+          clearRevealClasses('.about-section-reveal', ['opacity-0', 'translate-y-4', 'translate-y-3']);
         },
       });
+
+      gsap.fromTo(
+        '.about-underline-path',
+        { strokeDashoffset: 200, strokeDasharray: 200 },
+        {
+          scrollTrigger: {
+            trigger: aboutRef.current,
+            start: 'top 78%',
+            once: true,
+          },
+          strokeDashoffset: 0,
+          duration: 1.0,
+          delay: 0.2,
+          ease: 'power1.inOut',
+        }
+      );
 
       gsap.to(
         ['.cta-item-images', '.cta-item-title', '.cta-item-desc', '.cta-item-button'],
@@ -1195,15 +1211,31 @@ export default function Home() {
       >
         {/* Top Editorial Manifesto + Story */}
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="line-reveal-group">
-            <LineRow>
-              <p className="text-neutral-500 dark:text-neutral-500 text-xs sm:text-sm font-medium uppercase tracking-widest mb-4 flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-[#D2FF00]" />
-                About Me
-              </p>
-            </LineRow>
+          <div className="mb-8 sm:mb-10">
+            <h2 className="about-section-reveal opacity-0 translate-y-3 text-3xl sm:text-4xl lg:text-5xl font-bold text-neutral-900 dark:text-white tracking-tight leading-tight">
+              About{' '}
+              <span className="relative inline-block">
+                Me.
+                <svg
+                  className="absolute -bottom-2 left-0 w-full h-3 overflow-visible"
+                  viewBox="0 0 100 20"
+                  preserveAspectRatio="none"
+                  fill="none"
+                >
+                  <path
+                    className="about-underline-path"
+                    d="M 5 15 Q 50 2 95 15"
+                    stroke="#D2FF00"
+                    strokeWidth="6"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </span>
+            </h2>
+          </div>
 
-            <h2 className="text-3xl sm:text-5xl lg:text-[3.25rem] font-medium text-neutral-900 dark:text-white tracking-[-0.025em] leading-[1.18]">
+          <div className="line-reveal-group">
+            <h3 className="text-3xl sm:text-5xl lg:text-[3.25rem] font-medium text-neutral-900 dark:text-white tracking-[-0.025em] leading-[1.18]">
               <LineRow>
                 <span>
                   Founded in{' '}
@@ -1225,7 +1257,7 @@ export default function Home() {
               <LineRow>
                 <span>and original MOCs built to stand apart.</span>
               </LineRow>
-            </h2>
+            </h3>
           </div>
 
           <div className="line-reveal-group mt-10 sm:mt-12 max-w-2xl">
@@ -1523,7 +1555,7 @@ export default function Home() {
                 </LineRow>
                 <LineRow>
                   <p className="text-neutral-600 dark:text-neutral-400 text-sm sm:text-base leading-relaxed">
-                    and specific aero details — we design every detail to match your exact vision.
+                    and specific aero details — I design every detail to match your exact vision.
                   </p>
                 </LineRow>
               </div>
