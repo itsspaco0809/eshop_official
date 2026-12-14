@@ -1211,11 +1211,10 @@ export default function Home() {
       >
         {/* Top Editorial Manifesto + Story */}
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="mb-8 sm:mb-10">
+          <div className="mb-8 sm:mb-10 text-center">
             <h2 className="about-section-reveal opacity-0 translate-y-3 text-3xl sm:text-4xl lg:text-5xl font-bold text-neutral-900 dark:text-white tracking-tight leading-tight">
-              About{' '}
               <span className="relative inline-block">
-                Me.
+                About Me
                 <svg
                   className="absolute -bottom-2 left-0 w-full h-3 overflow-visible"
                   viewBox="0 0 100 20"
@@ -1231,6 +1230,7 @@ export default function Home() {
                   />
                 </svg>
               </span>
+              .
             </h2>
           </div>
 
