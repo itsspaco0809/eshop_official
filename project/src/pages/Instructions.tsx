@@ -49,7 +49,7 @@ const FEATURES = [
   {
     icon: MessageSquare,
     title: 'Free Replacement Parts',
-    description: "Lost a building piece? We'll replace them",
+    description: "Lost a building piece? I'll replace them",
   },
   {
     icon: Box,
