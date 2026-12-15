@@ -12,6 +12,7 @@ import {
   DollarSign,
   ShoppingBag,
   UserCheck,
+  UserX,
   Plus,
   PencilLine,
   Trash2,
@@ -95,8 +96,8 @@ export interface Order {
   amount?: number;
   currency?: string;
   download_count?: number;
-  user_id?: string;
-  visitor_id?: string;
+  user_id?: string | null;
+  visitor_id?: string | null;
   stripe_session_id?: string;
   notes?: string;
   coupon_code?: string;
@@ -802,11 +803,14 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
       }
 
       if (!query) return true;
+      const accountLabel = order.user_id ? 'logged in' : 'guest';
       return (
         order.id.toLowerCase().includes(query) ||
         (order.email || '').toLowerCase().includes(query) ||
         (order.full_name || '').toLowerCase().includes(query) ||
-        (order.coupon_code || '').toLowerCase().includes(query)
+        (order.coupon_code || '').toLowerCase().includes(query) ||
+        (order.user_id || '').toLowerCase().includes(query) ||
+        accountLabel.includes(query)
       );
     });
   }, [orders, orderSearch, giftOrdersOnly, giftQtyByOrderId]);
@@ -3457,7 +3461,7 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
                     type="search"
                     value={orderSearch}
                     onChange={(e) => setOrderSearch(e.target.value)}
-                    placeholder="Search ID, email, name, coupon..."
+                    placeholder="Search ID, email, user ID, login/guest..."
                     className="w-full bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg pl-9 pr-3 py-2 text-base sm:text-sm text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:outline-none focus:border-neutral-400 dark:focus:border-neutral-700"
                   />
                 </div>
@@ -3572,15 +3576,18 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
             ) : (
               <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-2xl overflow-hidden shadow-sm">
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[1080px] text-left text-sm">
+                  <table className="w-full min-w-[1140px] text-left text-sm">
                     <thead className="bg-neutral-50 dark:bg-neutral-950 border-b border-neutral-200 dark:border-neutral-800 text-neutral-500 dark:text-neutral-400">
                       <tr>
                         <th className="p-4 w-14 whitespace-nowrap"></th>
-                        <th className="p-4 font-medium cursor-pointer whitespace-nowrap min-w-[160px]" onClick={() => handleOrderSort('id')}>
+                        <th className="p-4 font-medium cursor-pointer whitespace-nowrap min-w-[150px]" onClick={() => handleOrderSort('id')}>
                           <div className="flex items-center gap-2 whitespace-nowrap">Order ID <ArrowUpDown className="w-4 h-4 shrink-0" /></div>
                         </th>
                         <th className="p-4 font-medium cursor-pointer whitespace-nowrap min-w-[230px]" onClick={() => handleOrderSort('email')}>
                           <div className="flex items-center gap-2 whitespace-nowrap">Customer <ArrowUpDown className="w-4 h-4 shrink-0" /></div>
+                        </th>
+                        <th className="p-4 font-medium cursor-pointer whitespace-nowrap min-w-[160px]" onClick={() => handleOrderSort('user_id')}>
+                          <div className="flex items-center gap-2 whitespace-nowrap">Account <ArrowUpDown className="w-4 h-4 shrink-0" /></div>
                         </th>
                         <th className="p-4 font-medium whitespace-nowrap min-w-[170px]">Gifts / Promo</th>
                         <th className="p-4 font-medium cursor-pointer whitespace-nowrap min-w-[120px]" onClick={() => handleOrderSort('status')}>
@@ -3598,7 +3605,7 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
                     <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                       {sortedOrders.length === 0 ? (
                         <tr>
-                          <td colSpan={8} className="p-10 text-center text-sm text-neutral-500 dark:text-neutral-400">
+                          <td colSpan={9} className="p-10 text-center text-sm text-neutral-500 dark:text-neutral-400">
                             {orderSearch.trim() || giftOrdersOnly ? 'No orders match your filter.' : 'No orders found.'}
                           </td>
                         </tr>
@@ -3625,6 +3632,7 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
                               ]
                             : rawItems;
                         const isExpanded = !!expandedOrders[order.id];
+                        const isLoggedInOrder = Boolean(order.user_id && order.user_id.trim());
 
                         return (
                           <React.Fragment key={order.id}>
@@ -3657,6 +3665,25 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
                               <td className="p-4 min-w-[230px]">
                                 <div className="font-semibold text-neutral-900 dark:text-white whitespace-nowrap">{order.full_name || 'Guest'}</div>
                                 <div className="text-xs text-neutral-500 dark:text-neutral-400">{order.email || 'No email'}</div>
+                              </td>
+
+                              <td className="p-4 whitespace-nowrap">
+                                {isLoggedInOrder ? (
+                                  <div className="space-y-1">
+                                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                                      <UserCheck className="w-3.5 h-3.5" />
+                                      LOGGED IN
+                                    </span>
+                                    <div className="text-[11px] font-mono text-neutral-500 dark:text-neutral-400">
+                                      {order.user_id!.slice(0, 8)}…
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-neutral-200/80 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400 border border-neutral-300/60 dark:border-neutral-700">
+                                    <UserX className="w-3.5 h-3.5" />
+                                    GUEST
+                                  </span>
+                                )}
                               </td>
 
                               <td className="p-4 whitespace-nowrap">
@@ -3721,7 +3748,7 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
                             {/* Expanded Order Details */}
                             {isExpanded && (
                               <tr className="bg-neutral-50 dark:bg-neutral-950/60">
-                                <td colSpan={8} className="p-4 sm:p-5 border-b border-neutral-200 dark:border-neutral-800">
+                                <td colSpan={9} className="p-4 sm:p-5 border-b border-neutral-200 dark:border-neutral-800">
                                   <div className="pl-0 sm:pl-14 space-y-5">
                                     {giftQty > 0 && (
                                       <div className="rounded-xl p-3.5 bg-emerald-500/15 border border-emerald-500/40 flex flex-wrap items-center justify-between gap-2">
@@ -3761,6 +3788,30 @@ export default function AdminPanel({ initialTab = 'analytics' }: { initialTab?: 
                                       <div className="bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800 p-4">
                                         <div className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500 mb-3">Customer</div>
                                         <div className="space-y-2 text-sm">
+                                          <div>
+                                            <div className="text-xs text-neutral-500 dark:text-neutral-400">Account</div>
+                                            <div className="mt-0.5">
+                                              {isLoggedInOrder ? (
+                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                                                  <UserCheck className="w-3.5 h-3.5" />
+                                                  Logged In
+                                                </span>
+                                              ) : (
+                                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-neutral-200/80 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-400">
+                                                  <UserX className="w-3.5 h-3.5" />
+                                                  Guest (Not Logged In)
+                                                </span>
+                                              )}
+                                            </div>
+                                          </div>
+                                          <div>
+                                            <div className="text-xs text-neutral-500 dark:text-neutral-400">
+                                              {isLoggedInOrder ? 'User ID' : 'Visitor ID'}
+                                            </div>
+                                            <div className="font-mono text-xs text-neutral-700 dark:text-neutral-300 break-all">
+                                              {isLoggedInOrder ? order.user_id : (order.visitor_id || 'N/A')}
+                                            </div>
+                                          </div>
                                           <div><div className="text-xs text-neutral-500 dark:text-neutral-400">Name</div><div className="font-semibold text-neutral-900 dark:text-white">{order.full_name || 'Guest'}</div></div>
                                           <div><div className="text-xs text-neutral-500 dark:text-neutral-400">Email</div><div className="font-medium text-neutral-900 dark:text-white break-all">{order.email || 'N/A'}</div></div>
                                           <div><div className="text-xs text-neutral-500 dark:text-neutral-400">Phone</div><div className="font-medium text-neutral-900 dark:text-white">{order.phone || 'N/A'}</div></div>
